@@ -1,4 +1,5 @@
 import { module, test } from 'qunit';
+import { settled } from '@ember/test-helpers';
 import { setupTest } from 'client-v2/tests/helpers';
 import {
   CC,
@@ -103,5 +104,69 @@ module('Unit | Service | midi', function (hooks) {
     assert.deepEqual(stored.midiPorts[key], { on: false, channel: 2 });
     assert.true(key.includes('Pad'), 'by name');
     assert.true(key.includes('Acme'), 'and manufacturer');
+  });
+
+  for (const state of ['granted', 'prompt', 'denied', null, 'throws']) {
+    test(`reconnect on load with the permission ${state}: only "granted" goes live, and nothing else asks`, async function (assert) {
+      const midi = this.owner.lookup('service:midi');
+      let asked = 0;
+      midi.requestAccess = () => {
+        asked++;
+        return Promise.resolve(new FakeAccess(new FakeInput('a', 'Pad')));
+      };
+      midi.permission = () =>
+        state === 'throws'
+          ? Promise.reject(new Error('unsupported'))
+          : Promise.resolve(state);
+      await midi.reconnect(true);
+      assert.strictEqual(asked, state === 'granted' ? 1 : 0);
+      assert.strictEqual(midi.status, state === 'granted' ? 'ready' : 'idle');
+      assert.strictEqual(midi.inputs.length, state === 'granted' ? 1 : 0);
+    });
+  }
+
+  test('reconnect needs a mapping or MIDI used here before', async function (assert) {
+    const midi = this.owner.lookup('service:midi');
+    const view = this.owner.lookup('service:view');
+    let asked = 0;
+    midi.requestAccess = () => {
+      asked++;
+      return Promise.resolve(new FakeAccess());
+    };
+    midi.permission = () => Promise.resolve('granted');
+    await midi.reconnect(false);
+    assert.strictEqual(asked, 0, 'no mapping, never used');
+    view.markMidiOpened();
+    await midi.reconnect(false);
+    assert.strictEqual(asked, 1, 'used before');
+    const stored = JSON.parse(
+      window.localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}',
+    ) as { midiOpened?: boolean };
+    assert.true(stored.midiOpened);
+  });
+
+  test('opening a project with mappings reconnects', async function (assert) {
+    const midi = this.owner.lookup('service:midi');
+    const project = this.owner.lookup('service:project');
+    const map = this.owner.lookup('service:midi-map');
+    let asked = 0;
+    midi.requestAccess = () => {
+      asked++;
+      return Promise.resolve(new FakeAccess());
+    };
+    midi.permission = () => Promise.resolve('granted');
+    project.apply({
+      type: 'setMidiMapping',
+      mapping: {
+        target: 'transport:play',
+        source: { kind: 'cc', number: 1, channel: 1 },
+      },
+    });
+    const id = await project.newProject({ ...project.doc });
+    await project.openProject(id);
+    await project.newProject({ ...project.doc });
+    await settled();
+    assert.strictEqual(map.mappings.length, 1);
+    assert.strictEqual(asked, 1, 'asked once, silently');
   });
 });

@@ -47,6 +47,18 @@ export function portKey(name: string, manufacturer: string): string {
 
 type Listener = (message: MidiMessage, inputId: string) => void;
 
+async function realPermission(): Promise<string | null> {
+  if (typeof navigator === 'undefined' || !navigator.permissions) return null;
+  try {
+    const status = await navigator.permissions.query({
+      name: 'midi',
+    });
+    return status.state;
+  } catch {
+    return null;
+  }
+}
+
 function realRequest(): (() => Promise<MidiAccessLike>) | null {
   return typeof navigator !== 'undefined' &&
     typeof navigator.requestMIDIAccess === 'function'
@@ -79,6 +91,14 @@ export default class MidiService extends Service {
     ? null
     : realRequest();
 
+  /**
+   * The browser's permission for MIDI: 'granted', 'prompt', 'denied', or null where it cannot be asked
+   * (no Permissions API, or one that does not know MIDI). Tests replace it.
+   */
+  permission: () => Promise<string | null> = macroCondition(isTesting())
+    ? () => Promise.resolve(null)
+    : realPermission;
+
   @tracked private asked: 'idle' | 'requesting' | 'ready' | 'denied' = 'idle';
   /** the inputs present now, in the order the browser lists them */
   @tracked inputs: readonly MidiInputInfo[] = [];
@@ -101,8 +121,30 @@ export default class MidiService extends Service {
     return status !== 'unavailable' && status !== 'denied';
   }
 
-  /** Asks for access, once. Resolves when there is an answer; never rejects. */
+  /**
+   * On load, or when a project with mappings opens: if the person has used MIDI here before (or the
+   * project has mappings) and the browser already allows it, go live. Looks at the permission only:
+   * in any other state (prompt, denied, unknown) nothing is asked, so no prompt can open.
+   */
+  async reconnect(wanted: boolean): Promise<void> {
+    if (this.asked !== 'idle' || !this.requestAccess) return;
+    if (!wanted && !this.view.midiOpened) return;
+    let state: string | null = null;
+    try {
+      state = await this.permission();
+    } catch {
+      state = null;
+    }
+    if (state === 'granted') await this.#ask();
+  }
+
+  /** Asks for access, once (the person opened the panel or started a Learn). Never rejects. */
   request(): Promise<void> {
+    this.view.markMidiOpened();
+    return this.#ask();
+  }
+
+  #ask(): Promise<void> {
     if (this.asked === 'ready' || this.status === 'unavailable') {
       return Promise.resolve();
     }

@@ -61,6 +61,7 @@ export default class MidiMapService extends Service {
   now: () => number = () => performance.now();
 
   #off: () => void;
+  #offProject: () => void;
   #lookup:
     { for: readonly MidiMapping[]; map: Map<string, string> } | undefined;
   /** per target: when it last heard a message, and which run of messages that is */
@@ -75,13 +76,25 @@ export default class MidiMapService extends Service {
   constructor(...args: ConstructorParameters<typeof Service>) {
     super(...args);
     this.#off = this.midi.subscribe((message) => this.#handle(message));
+    this.#offProject = this.project.subscribe((change) => {
+      // another project opened or imported: its mappings should be live too
+      if (change.kind === 'replace' && change.reason === 'switch') {
+        this.reconnect();
+      }
+    });
   }
 
   willDestroy(): void {
     super.willDestroy();
     this.#off();
+    this.#offProject();
     this.#stopWatching();
   }
+
+  /** Goes live without a prompt where MIDI is already allowed (see `MidiService#reconnect`). */
+  reconnect = (): void => {
+    void this.midi.reconnect(this.mappings.length > 0);
+  };
 
   // --- the mappings --------------------------------------------------------------------------------
 

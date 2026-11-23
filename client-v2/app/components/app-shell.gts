@@ -20,6 +20,7 @@ import {
   newTrackId,
 } from 'client-v2/project/default-project';
 import { PROJECT_SCOPE, type TrackDocument } from 'client-v2/project/schema';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type SnapshotsService from 'client-v2/services/snapshots';
 import type HelpService from 'client-v2/services/help';
 import type AudioService from 'client-v2/services/audio';
@@ -55,6 +56,7 @@ export default class AppShell extends Component<AppShellSignature> {
   @service declare view: ViewService;
   @service declare help: HelpService;
   @service declare snapshots: SnapshotsService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   /** The rows show signal chains, not steps (the project bar's Seq / Signal). */
   get showChains(): boolean {
@@ -79,7 +81,11 @@ export default class AppShell extends Component<AppShellSignature> {
     super(owner as never, args);
     void this.audio.boot();
     // (a browser's first visit: once the project has loaded and found nothing saved)
-    void this.project.load().then(() => this.help.considerWelcome());
+    void this.project.load().then(() => {
+      this.help.considerWelcome();
+      // (looks at the permission only: a prompt is never opened on load)
+      this.midiMap.reconnect();
+    });
     this.view.openSounds = () => {
       this.sidebarOpen = true;
     };

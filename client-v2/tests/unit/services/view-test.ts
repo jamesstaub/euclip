@@ -71,6 +71,7 @@ module('Unit | Service | view', function (hooks) {
         referenceOpen: false,
         snapQuantise: 'bar',
         midiPorts: {},
+        midiOpened: false,
       },
     );
   });

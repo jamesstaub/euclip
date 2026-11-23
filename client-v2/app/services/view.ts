@@ -36,6 +36,7 @@ interface Stored {
   referenceOpen?: unknown;
   snapQuantise?: unknown;
   midiPorts?: unknown;
+  midiOpened?: unknown;
 }
 
 /** How tall the phone's track sheet is when it is open: half the screen, or up to the project bar. */
@@ -163,6 +164,15 @@ export default class ViewService extends Service {
   @tracked midiPorts: Readonly<Record<string, MidiPortSetting>> = readPorts(
     this.#stored.midiPorts,
   );
+
+  /** The person has used MIDI in this browser before: it may be reconnected on load, if still allowed. */
+  @tracked midiOpened = this.#stored.midiOpened === true;
+
+  markMidiOpened(): void {
+    if (this.midiOpened) return;
+    this.midiOpened = true;
+    this.#save();
+  }
 
   midiPort(key: string): MidiPortSetting {
     return this.midiPorts[key] ?? { on: true, channel: 0 };
@@ -598,6 +608,7 @@ export default class ViewService extends Service {
           referenceOpen: this.referenceOpen,
           snapQuantise: this.snapQuantise,
           midiPorts: this.midiPorts,
+          midiOpened: this.midiOpened,
           // (only a phone remembers whether the footer was open: elsewhere it starts open)
           sheetOpen: this.phone ? this.opened : this.#stored.sheetOpen,
         }),
