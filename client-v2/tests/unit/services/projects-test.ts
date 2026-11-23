@@ -378,3 +378,50 @@ module('Unit | Service | snapshots in files', function (hooks) {
     );
   });
 });
+
+module('Unit | Service | arrangement in files', function (hooks) {
+  setupTest(hooks);
+
+  test('the arrangement goes through export and import, and through duplicate', async function (assert) {
+    const project = this.owner.lookup('service:project');
+    project.storage = new MemoryStorage();
+    project.files = new MemoryFiles();
+    await project.load();
+    project.apply({
+      type: 'addSection',
+      section: { id: 'sec_1', snapshotId: 'snap_1', bars: 8 },
+    });
+    project.apply({ type: 'setPlayMode', mode: 'song' });
+    project.apply({ type: 'setArrangementLoop', loop: false });
+    const arrangement = project.doc.arrangement;
+    const file = await project.exportFile();
+    assert.deepEqual(file.project.arrangement, arrangement);
+    const other = this.owner.lookup('service:project');
+    await other.importFile(JSON.stringify(file));
+    assert.deepEqual(other.doc.arrangement, arrangement, 'imported');
+    const copy = await other.duplicateProject(other.currentId);
+    assert.deepEqual(
+      (await other.storage.readProject(copy!))?.doc.arrangement,
+      arrangement,
+      'duplicated',
+    );
+  });
+
+  test('undo takes a section, and a snapshot with its sections, back together', async function (assert) {
+    const project = this.owner.lookup('service:project');
+    project.storage = new MemoryStorage();
+    project.files = new MemoryFiles();
+    await project.load();
+    const snapshots = this.owner.lookup('service:snapshots');
+    const id = snapshots.take();
+    project.apply({
+      type: 'addSection',
+      section: { id: 'sec_1', snapshotId: id, bars: 4 },
+    });
+    project.apply({ type: 'removeSnapshot', id });
+    assert.strictEqual(project.doc.arrangement.sections.length, 0);
+    project.undo();
+    assert.strictEqual(project.doc.arrangement.sections.length, 1);
+    assert.strictEqual(project.doc.snapshots.length, 1);
+  });
+});

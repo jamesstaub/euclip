@@ -172,16 +172,28 @@ export default class ProjectService extends Service {
    * Applies one operation: the only way the document changes.
    * @param derived the operation follows from another change (the runner dropping an override the
    *   script has overtaken) and is not a step of its own to undo.
+   * @param silent a change made by playback (the arrangement's recall): not undoable, not saved by itself.
    * @param group a name for the gesture this is part of (one drag of a handle): every operation of the
    *   same target given the same name is one step to undo, however long the gesture takes.
    */
   apply(
     op: Operation,
-    { derived = false, group }: { derived?: boolean; group?: string } = {},
+    {
+      derived = false,
+      group,
+      silent = false,
+    }: { derived?: boolean; group?: string; silent?: boolean } = {},
   ): void {
     const before = this.doc;
     const after = applyOperation(before, op);
     if (after === before) return;
+    if (silent) {
+      // the song player's recall: heard and shown, but no step to undo, and the project is not
+      // marked changed (nothing is written for it, and the redo list is left as it is)
+      this.doc = after;
+      this.#tell({ kind: 'operation', op, derived: false });
+      return;
+    }
     if (!derived) {
       const last = this.past.at(-1);
       const now = Date.now();

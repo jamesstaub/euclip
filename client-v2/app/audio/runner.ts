@@ -484,7 +484,14 @@ export class ProjectRunner {
       case 'renameSnapshot':
       case 'setSnapshotValues':
       case 'removeSnapshot':
-        // (values kept in the document: nothing sounds differently)
+      case 'addSection':
+      case 'removeSection':
+      case 'moveSection':
+      case 'setSectionBars':
+      case 'setSectionSnapshot':
+      case 'setArrangementLoop':
+      case 'setPlayMode':
+        // (kept in the document: nothing sounds differently)
         break;
       case 'setScript':
       case 'renameTrack':

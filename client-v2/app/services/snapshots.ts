@@ -166,6 +166,21 @@ export default class SnapshotsService extends Service {
     if (snapshot) this.press(snapshot.id);
   }
 
+  /** Starts loading the sounds a snapshot names, so that a recall at a bar line finds them ready. */
+  preload(id: string): void {
+    const snapshot = findSnapshot(this.project.doc, id);
+    if (!snapshot) return;
+    const names = soundsOf(this.project.doc, snapshot);
+    if (!this.audio.soundsLoaded(names)) void this.audio.preloadSounds(names);
+  }
+
+  /** The sections of the arrangement that stand on a snapshot (what deleting it would take with it). */
+  sectionsUsing(id: string): number {
+    return this.project.doc.arrangement.sections.filter(
+      (sec) => sec.snapshotId === id,
+    ).length;
+  }
+
   cancelArm(): void {
     this.#cancelArm?.();
     this.#cancelArm = null;
@@ -177,7 +192,12 @@ export default class SnapshotsService extends Service {
    * sound still loading is waited for first), 'missing' for an id that is no snapshot. Any recall
    * already waiting is replaced.
    */
-  recall(id: string, when: RecallWhen = 'auto'): 'armed' | 'done' | 'missing' {
+  recall(
+    id: string,
+    when: RecallWhen = 'auto',
+    /** a recall the song player makes: no undo step, the project is not marked changed (see `project.apply`) */
+    { player = false, done }: { player?: boolean; done?: () => void } = {},
+  ): 'armed' | 'done' | 'missing' {
     const snapshot = findSnapshot(this.project.doc, id);
     if (!snapshot) return 'missing';
     this.cancelArm();
@@ -191,7 +211,7 @@ export default class SnapshotsService extends Service {
         () => {
           this.#cancelArm = null;
           this.armedId = null;
-          this.#recallNow(id);
+          this.#recallNow(id, player);
         },
         () => {
           this.#cancelArm = null;
@@ -204,26 +224,33 @@ export default class SnapshotsService extends Service {
         return 'armed';
       }
     }
-    this.#recallNow(id);
+    this.#recallNow(id, player, done);
     return 'done';
   }
 
-  /** Swaps the values in: after the sounds it names have loaded, as one step to undo. */
-  #recallNow(id: string): void {
+  /**
+   * Swaps the values in: after the sounds it names have loaded, as one step to undo (none for the
+   * player's). `done` is called once they are in.
+   */
+  #recallNow(id: string, player: boolean, done?: () => void): void {
     const snapshot = findSnapshot(this.project.doc, id);
-    if (!snapshot) return;
+    if (!snapshot) return done?.();
     const commit = (): void => {
       if (isDestroying(this)) return;
       // (looked at again: the project may have changed while a sound loaded)
       const latest = findSnapshot(this.project.doc, id);
-      if (!latest) return;
+      if (!latest) return done?.();
       const ops = recallOperations(this.#present, latest, (scope, key) =>
         this.audio.declares(scope, key),
       );
       if (ops.length > 0) {
-        this.project.apply({ type: 'recallSnapshot', id, ops });
+        this.project.apply(
+          { type: 'recallSnapshot', id, ops },
+          player ? { silent: true } : {},
+        );
       }
       this.currentId = id;
+      done?.();
     };
     const names = soundsOf(this.project.doc, snapshot);
     if (this.audio.soundsLoaded(names)) commit();

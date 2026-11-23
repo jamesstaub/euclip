@@ -36,6 +36,7 @@ import type {
   SampleSource,
   StoredValue,
 } from 'client-v2/project/schema';
+import type ArrangementService from 'client-v2/services/arrangement';
 import type ProjectService from 'client-v2/services/project';
 import type ChainMetersService from 'client-v2/services/chain-meters';
 import type SourceScopeService from 'client-v2/services/source-scope';
@@ -64,6 +65,7 @@ const text = (value: unknown, otherwise: string): string =>
  */
 export default class AudioService extends Service {
   @service declare project: ProjectService;
+  @service declare arrangement: ArrangementService;
   @service('chain-meters') declare meters: ChainMetersService;
   @service('source-scope') declare scopes: SourceScopeService;
 
@@ -200,6 +202,18 @@ export default class AudioService extends Service {
       void this.boot().then(() => this.engine && this.play());
       return;
     }
+    // Song mode: the arrangement applies its first section, then starts the transport (playNow)
+    if (this.arrangement.wantsSong()) {
+      this.arrangement.playSong();
+      return;
+    }
+    this.playNow();
+  }
+
+  /** Starts the transport (see `play`; the arrangement calls this once its first section is in). */
+  playNow(): void {
+    const engine = this.engine;
+    if (!engine) return;
     // not awaited: resume() must be called inside the gesture, and the transport starts on the audio
     // clock, which only runs once the context does
     if (!engine.offline) void engine.resume().catch(() => undefined);
@@ -218,6 +232,8 @@ export default class AudioService extends Service {
     if (this.runner) this.runner.silence();
     else this.engine?.transport.stop();
     this.playing = false;
+    // a Stop cancels what the song player had waiting and puts it back at the start
+    this.arrangement.reset();
   }
 
   toggle(): void {
@@ -260,6 +276,38 @@ export default class AudioService extends Service {
       onStopped?.();
     });
     return done;
+  }
+
+  /**
+   * Calls back at every bar line on the scheduler's clock, like `atNextBar` and in the same place in
+   * the order (before the bar's first step is read). Registered while the transport is stopped, the first
+   * call is at the start, bar 0. `time` is the audio time of the bar line. Returns a way to stop.
+   */
+  everyBar(callback: (event: { time: number }) => void): (() => void) | null {
+    const transport = this.engine?.transport;
+    if (!transport) return null;
+    return transport.every('1 bar', (event) => callback(event), {
+      order: -1000,
+    });
+  }
+
+  /** Calls back when the transport stops, however it was stopped. Returns a way to stop listening. */
+  onTransportStop(listener: () => void): (() => void) | null {
+    return this.engine?.transport.on('stop', listener) ?? null;
+  }
+
+  /** Stops at an audio time (a bar line the scheduler has just handed out), not before it. */
+  stopAt(time: number): () => void {
+    const context = this.#context;
+    const wait = context ? (time - context.currentTime) * 1000 : 0;
+    if (!(wait > 1)) {
+      this.stop();
+      return () => undefined;
+    }
+    const timer = setTimeout(() => {
+      if (!isDestroying(this)) this.stop();
+    }, wait);
+    return () => clearTimeout(timer);
   }
 
   /** Whether the named sounds of the pool are decoded: a recall that names only these swaps at once. */

@@ -397,7 +397,7 @@ module('Unit | Project | migration', function () {
 
     assert.ok(doc, 'it loads');
     assert.true(isProjectDocument(doc));
-    assert.strictEqual(doc?.schemaVersion, 7);
+    assert.strictEqual(doc?.schemaVersion, 8);
     assert.deepEqual(
       doc?.samples,
       {
@@ -456,7 +456,7 @@ module('Unit | Project | migration', function () {
       ],
     };
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 7);
+    assert.strictEqual(doc?.schemaVersion, 8);
     assert.strictEqual(doc?.script, "// the master\nstepGrid ('fills');\n");
     assert.deepEqual(doc?.values, {
       controls: { 'stepGrid › fills': { value: [1, 0] } },
@@ -490,7 +490,7 @@ module('Unit | Project | migration', function () {
     const current = arrayDefaultProject();
     assert.strictEqual(migrateProject(current), current);
     assert.strictEqual(
-      migrateProject({ ...current, schemaVersion: 8 }),
+      migrateProject({ ...current, schemaVersion: 9 }),
       null,
       'a newer version',
     );
@@ -509,7 +509,7 @@ module('Unit | Project | schema 7: snapshots', function () {
     const old: Record<string, unknown> = { ...current, schemaVersion: 6 };
     delete old['snapshots'];
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 7);
+    assert.strictEqual(doc?.schemaVersion, 8);
     assert.deepEqual(doc?.snapshots, []);
     assert.strictEqual(doc?.script, current.script);
     assert.deepEqual(doc?.tracks, current.tracks);
@@ -536,6 +536,112 @@ module('Unit | Project | schema 7: snapshots', function () {
     assert.strictEqual(
       migrateProject({ ...current, snapshots: undefined }),
       null,
+    );
+  });
+});
+
+module('Unit | Project | schema 8: arrangement', function () {
+  test('a version 7 document migrates to Loop mode with no sections, and nothing else changes', function (assert) {
+    const current = arrayDefaultProject();
+    const old: Record<string, unknown> = { ...current, schemaVersion: 7 };
+    delete old['arrangement'];
+    const doc = migrateProject(old);
+    assert.strictEqual(doc?.schemaVersion, 8);
+    assert.deepEqual(doc?.arrangement, {
+      mode: 'loop',
+      loop: true,
+      sections: [],
+    });
+    assert.deepEqual(doc?.snapshots, current.snapshots);
+    assert.deepEqual(doc?.tracks, current.tracks);
+  });
+
+  test('an arrangement of a current document is kept, and a malformed one is not opened', function (assert) {
+    const current = {
+      ...arrayDefaultProject(),
+      arrangement: {
+        mode: 'song' as const,
+        loop: false,
+        sections: [{ id: 'sec_1', snapshotId: 'snap_1', bars: 8 }],
+      },
+    };
+    assert.strictEqual(migrateProject(current), current);
+    for (const arrangement of [
+      undefined,
+      { ...current.arrangement, mode: 'both' },
+      { ...current.arrangement, loop: 'yes' },
+      {
+        ...current.arrangement,
+        sections: [{ id: 'sec_1', snapshotId: 'snap_1', bars: 65 }],
+      },
+      {
+        ...current.arrangement,
+        sections: [{ id: 'sec_1', snapshotId: 'snap_1', bars: 0 }],
+      },
+    ]) {
+      assert.strictEqual(migrateProject({ ...current, arrangement }), null);
+    }
+  });
+
+  test('the section operations: add, move, bars, snapshot, remove; bars stay between 1 and 64', function (assert) {
+    let doc = arrayDefaultProject();
+    const add = (id: string, snapshotId = 'snap_1', bars = 4, index?: number) =>
+      (doc = applyOperation(doc, {
+        type: 'addSection',
+        section: { id, snapshotId, bars },
+        ...(index === undefined ? {} : { index }),
+      }));
+    add('sec_1');
+    add('sec_2', 'snap_1');
+    add('sec_3', 'snap_2', 99, 0);
+    const ids = () => doc.arrangement.sections.map((sec) => sec.id);
+    assert.deepEqual(ids(), ['sec_3', 'sec_1', 'sec_2']);
+    assert.strictEqual(doc.arrangement.sections[0]!.bars, 64, 'clamped');
+    assert.strictEqual(add('sec_1'), doc, 'an id is not added twice');
+    doc = applyOperation(doc, { type: 'moveSection', id: 'sec_3', to: 9 });
+    assert.deepEqual(ids(), ['sec_1', 'sec_2', 'sec_3']);
+    doc = applyOperation(doc, { type: 'setSectionBars', id: 'sec_2', bars: 0 });
+    assert.strictEqual(doc.arrangement.sections[1]!.bars, 1);
+    doc = applyOperation(doc, {
+      type: 'setSectionSnapshot',
+      id: 'sec_2',
+      snapshotId: 'snap_9',
+    });
+    assert.strictEqual(doc.arrangement.sections[1]!.snapshotId, 'snap_9');
+    doc = applyOperation(doc, { type: 'removeSection', id: 'sec_1' });
+    assert.deepEqual(ids(), ['sec_2', 'sec_3']);
+    doc = applyOperation(doc, { type: 'setPlayMode', mode: 'song' });
+    doc = applyOperation(doc, { type: 'setArrangementLoop', loop: false });
+    assert.strictEqual(doc.arrangement.mode, 'song');
+    assert.false(doc.arrangement.loop);
+  });
+
+  test('removing a snapshot takes the sections that stand on it', function (assert) {
+    let doc = arrayDefaultProject();
+    for (const [id, snapshotId] of [
+      ['sec_1', 'snap_1'],
+      ['sec_2', 'snap_2'],
+      ['sec_3', 'snap_1'],
+    ] as const) {
+      doc = applyOperation(doc, {
+        type: 'addSection',
+        section: { id, snapshotId, bars: 4 },
+      });
+    }
+    doc = {
+      ...doc,
+      snapshots: ['snap_1', 'snap_2'].map((id) => ({
+        id,
+        name: id,
+        scope: 'project',
+        values: {},
+        createdAt: '2026-11-23T10:00:00Z',
+      })),
+    };
+    doc = applyOperation(doc, { type: 'removeSnapshot', id: 'snap_1' });
+    assert.deepEqual(
+      doc.arrangement.sections.map((sec) => sec.id),
+      ['sec_2'],
     );
   });
 });

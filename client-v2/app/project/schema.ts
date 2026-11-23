@@ -9,7 +9,7 @@
  */
 
 /** Bumped whenever the shape below changes in a way old documents need migrating for. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** A parameter's value, or a step grid's pattern. */
 export type StoredValue = number | boolean | string | number[];
@@ -171,6 +171,55 @@ export interface Snapshot {
   createdAt: string;
 }
 
+/** The longest a section may be, in bars. */
+export const SECTION_BARS_MAX = 64;
+/** What a new section is: four bars. */
+export const SECTION_BARS_DEFAULT = 4;
+
+/** How Play behaves: `loop` plays the pattern round (the arrangement is ignored), `song` walks the sections. */
+export type PlayMode = 'loop' | 'song';
+
+/** One place in the arrangement: a project-scope snapshot, held for some bars. Several may use one snapshot. */
+export interface ArrangementSection {
+  /** `sec_3`: never reused within an arrangement */
+  id: string;
+  snapshotId: string;
+  /** 1 to SECTION_BARS_MAX */
+  bars: number;
+}
+
+/** Snapshots placed in time (see docs/plans/euclip-v2-relaunch.md, 6a). One per project. */
+export interface Arrangement {
+  /** Loop (today's behaviour) or Song (the sections play in order). Stored with the project. */
+  mode: PlayMode;
+  /** after the last section, go back to the first (otherwise stop) */
+  loop: boolean;
+  sections: ArrangementSection[];
+}
+
+export function emptyArrangement(): Arrangement {
+  return { mode: 'loop', loop: true, sections: [] };
+}
+
+function isArrangement(value: unknown): value is Arrangement {
+  return (
+    isRecord(value) &&
+    (value['mode'] === 'loop' || value['mode'] === 'song') &&
+    typeof value['loop'] === 'boolean' &&
+    Array.isArray(value['sections']) &&
+    value['sections'].every(
+      (sec: unknown) =>
+        isRecord(sec) &&
+        typeof sec['id'] === 'string' &&
+        typeof sec['snapshotId'] === 'string' &&
+        typeof sec['bars'] === 'number' &&
+        Number.isInteger(sec['bars']) &&
+        sec['bars'] >= 1 &&
+        sec['bars'] <= SECTION_BARS_MAX,
+    )
+  );
+}
+
 export interface ProjectDocument {
   schemaVersion: typeof SCHEMA_VERSION;
   name: string;
@@ -187,6 +236,8 @@ export interface ProjectDocument {
   samples: Record<string, SampleSource>;
   /** Named copies of the values, in the order they are listed. */
   snapshots: Snapshot[];
+  /** The sections of a song, and whether Play walks them. */
+  arrangement: Arrangement;
 }
 
 /** The scope id of the project script (the engine's root scope). Track scopes use the track's id. */
@@ -219,6 +270,7 @@ export function isProjectDocument(value: unknown): value is ProjectDocument {
   }
   if (!isValues(value['values']) || !isRecord(value['samples'])) return false;
   if (!Array.isArray(value['tracks'])) return false;
+  if (!isArrangement(value['arrangement'])) return false;
   if (
     !Array.isArray(value['snapshots']) ||
     !value['snapshots'].every(
@@ -312,6 +364,7 @@ const V2_TO_OUT = ".to('out')";
  *            The old name is not kept as an alias.
  *   5 -> 6   A sound of the pool may be a file of the library. Nothing changes shape.
  *   6 -> 7   The document holds `snapshots`: named copies of the values. Old documents have none.
+ *   7 -> 8   The document holds `arrangement`: Loop mode, repeat on, no sections.
  */
 export function migrateProject(value: unknown): ProjectDocument | null {
   if (!isRecord(value)) return null;
@@ -393,6 +446,9 @@ export function migrateProject(value: unknown): ProjectDocument | null {
   }
   if (doc['schemaVersion'] === 6) {
     doc = { ...doc, schemaVersion: 7, snapshots: [] };
+  }
+  if (doc['schemaVersion'] === 7) {
+    doc = { ...doc, schemaVersion: 8, arrangement: emptyArrangement() };
   }
   return isProjectDocument(doc) ? doc : null;
 }

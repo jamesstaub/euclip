@@ -186,7 +186,7 @@ module('Unit | Service | project', function (hooks) {
     } finally {
       await real.clear();
     }
-    assert.strictEqual(project.doc.schemaVersion, 7);
+    assert.strictEqual(project.doc.schemaVersion, 8);
   });
 
   test('a storage that fails does not break the app', async function (assert) {

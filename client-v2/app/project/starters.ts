@@ -12,6 +12,7 @@ import {
 import {
   SCHEMA_VERSION,
   emptyValues,
+  emptyArrangement,
   type ProjectDocument,
   type TrackDocument,
 } from 'client-v2/project/schema';
@@ -43,6 +44,7 @@ function project(
     tracks,
     samples: builtInSamples(),
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
 }
 
@@ -209,6 +211,7 @@ export function emptyProject(): ProjectDocument {
     tracks: [],
     samples: builtInSamples(),
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
 }
 

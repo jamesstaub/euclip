@@ -5,6 +5,7 @@ import { applyOperation } from 'client-v2/project/operations';
 import {
   controlKey,
   emptyValues,
+  emptyArrangement,
   stepGridKey,
   LOOP_SAMPLE,
   LOOP_SLICES,
@@ -130,6 +131,7 @@ export function withPattern(
     tracks: [track],
     samples: {},
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -160,6 +162,7 @@ export function withLane(
     tracks: [track],
     samples: {},
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
   if (value !== undefined) {
     doc = applyOperation(doc, {
@@ -198,6 +201,7 @@ export function withSound(
     tracks: [track],
     samples: {},
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -430,6 +434,7 @@ export function defaultProject(): ProjectDocument {
     ],
     samples: builtInSamples(),
     snapshots: [],
+    arrangement: emptyArrangement(),
   };
 }
 

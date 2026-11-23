@@ -3,6 +3,11 @@
  * Nothing else writes the document, so this is the one place undo, redo and (later) collaboration hang
  * off. Operations are plain data: they can be logged, sent and replayed.
  */
+import {
+  SECTION_BARS_MAX,
+  type ArrangementSection,
+  type PlayMode,
+} from 'client-v2/project/schema';
 import type {
   ControlState,
   ControlUserOptions,
@@ -72,7 +77,16 @@ export type Operation =
    * Recalls a snapshot: `ops` are the changes it comes to (see project/snapshots.ts `recallOperations`),
    * made together, so that one undo takes them all back. The runner applies each as it would alone.
    */
-  | { type: 'recallSnapshot'; id: string; ops: Operation[] };
+  | { type: 'recallSnapshot'; id: string; ops: Operation[] }
+  /** A section of the arrangement, at the end (or at `index`). */
+  | { type: 'addSection'; section: ArrangementSection; index?: number }
+  | { type: 'removeSection'; id: string }
+  /** Moves a section to a place in the list (0 is the first). */
+  | { type: 'moveSection'; id: string; to: number }
+  | { type: 'setSectionBars'; id: string; bars: number }
+  | { type: 'setSectionSnapshot'; id: string; snapshotId: string }
+  | { type: 'setArrangementLoop'; loop: boolean }
+  | { type: 'setPlayMode'; mode: PlayMode };
 
 export type OperationType = Operation['type'];
 
@@ -145,6 +159,33 @@ function withSnapshot(
   const snapshots = [...doc.snapshots];
   snapshots[index] = after;
   return { ...doc, snapshots };
+}
+
+function clampBars(bars: number): number {
+  return Math.min(Math.max(Math.round(bars), 1), SECTION_BARS_MAX);
+}
+
+function withSections(
+  doc: ProjectDocument,
+  sections: ArrangementSection[],
+): ProjectDocument {
+  return { ...doc, arrangement: { ...doc.arrangement, sections } };
+}
+
+function mapSection(
+  doc: ProjectDocument,
+  id: string,
+  change: (section: ArrangementSection) => ArrangementSection,
+): ProjectDocument {
+  const sections = doc.arrangement.sections;
+  const index = sections.findIndex((sec) => sec.id === id);
+  const before = sections[index];
+  if (!before) return doc;
+  const after = change(before);
+  if (after === before) return doc;
+  const next = [...sections];
+  next[index] = after;
+  return withSections(doc, next);
 }
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -357,10 +398,77 @@ export function applyOperation(
           : { ...snap, values: op.values },
       );
 
-    case 'removeSnapshot':
-      return doc.snapshots.some((snap) => snap.id === op.id)
-        ? { ...doc, snapshots: doc.snapshots.filter((s) => s.id !== op.id) }
+    case 'removeSnapshot': {
+      if (!doc.snapshots.some((snap) => snap.id === op.id)) return doc;
+      // the sections that stood on it go with it: one step, so one undo brings both back
+      const sections = doc.arrangement.sections.filter(
+        (sec) => sec.snapshotId !== op.id,
+      );
+      return {
+        ...doc,
+        snapshots: doc.snapshots.filter((s) => s.id !== op.id),
+        arrangement:
+          sections.length === doc.arrangement.sections.length
+            ? doc.arrangement
+            : { ...doc.arrangement, sections },
+      };
+    }
+
+    case 'addSection': {
+      const sections = doc.arrangement.sections;
+      if (sections.some((sec) => sec.id === op.section.id)) return doc;
+      const next = [...sections];
+      next.splice(op.index ?? next.length, 0, {
+        ...op.section,
+        bars: clampBars(op.section.bars),
+      });
+      return { ...doc, arrangement: { ...doc.arrangement, sections: next } };
+    }
+
+    case 'removeSection': {
+      const sections = doc.arrangement.sections;
+      return sections.some((sec) => sec.id === op.id)
+        ? withSections(
+            doc,
+            sections.filter((sec) => sec.id !== op.id),
+          )
         : doc;
+    }
+
+    case 'moveSection': {
+      const sections = doc.arrangement.sections;
+      const from = sections.findIndex((sec) => sec.id === op.id);
+      const to = Math.min(Math.max(op.to, 0), sections.length - 1);
+      if (from < 0 || from === to) return doc;
+      const next = [...sections];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved!);
+      return withSections(doc, next);
+    }
+
+    case 'setSectionBars':
+      return mapSection(doc, op.id, (sec) =>
+        sec.bars === clampBars(op.bars)
+          ? sec
+          : { ...sec, bars: clampBars(op.bars) },
+      );
+
+    case 'setSectionSnapshot':
+      return mapSection(doc, op.id, (sec) =>
+        sec.snapshotId === op.snapshotId
+          ? sec
+          : { ...sec, snapshotId: op.snapshotId },
+      );
+
+    case 'setArrangementLoop':
+      return doc.arrangement.loop === op.loop
+        ? doc
+        : { ...doc, arrangement: { ...doc.arrangement, loop: op.loop } };
+
+    case 'setPlayMode':
+      return doc.arrangement.mode === op.mode
+        ? doc
+        : { ...doc, arrangement: { ...doc.arrangement, mode: op.mode } };
 
     case 'recallSnapshot':
       return op.ops.reduce(applyOperation, doc);
