@@ -50,6 +50,22 @@
 
 .project-bar__toggle {
   grid-area: toggle;
+  position: relative;
+}
+
+/* a new recording is waiting in My sounds: a small square at the button's corner, always there, shown or not */
+.project-bar__mark {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  visibility: hidden;
+
+  &[data-on="true"] {
+    visibility: visible;
+    background: var(--step-current);
+  }
 }
 
 .project-bar__left {

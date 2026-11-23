@@ -1,3 +1,4 @@
+import { NEW_RECORDING_LABEL } from 'client-v2/audio/recording/strings';
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
@@ -97,6 +98,14 @@ export default class AppHeader extends Component<AppHeaderSignature> {
           >
             <Icon @name="sound" />
             <span class="project-bar__toggle-label">Sounds</span>
+            {{! a take was saved while this was closed: a quiet mark, the same size on or off }}
+            <span
+              class="project-bar__mark"
+              data-on={{if this.view.newRecording "true" "false"}}
+              data-test-new-recording
+            >{{#if this.view.newRecording}}<span
+                  class="sr-only"
+                >{{NEW_RECORDING_LABEL}}</span>{{/if}}</span>
           </button>
 
           {{! one choice for the whole stage: every track row's steps, every row's signal chain, or the song }}

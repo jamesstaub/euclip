@@ -1,4 +1,4 @@
-/* The transport (play, stop, tempo). It sits in the project bar; see app-header.css for where. */
+/* The transport (play, stop, record, the take's time, tempo). It sits in the project bar; see app-header.css for where. */
 
 .transport {
   display: flex;
@@ -32,4 +32,45 @@
     padding-inline-end: var(--space-2);
     font-size: var(--font-size-7);
   }
+}
+
+/*
+ * Record: a filled circle. Armed (waiting for the start) the button pulses grey; recording, it is the
+ * red of the playing step. The take's time has a cell of its own, empty when there is no take, so the
+ * transport is the same width in every state.
+ */
+.transport__rec {
+  &[data-state="armed"] {
+    background: var(--black-10);
+    outline: var(--border-width-2) solid var(--mid-gray);
+    outline-offset: calc(-1 * var(--border-width-2));
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: transport-armed 1.2s ease-in-out infinite;
+    }
+  }
+
+  &[data-state="recording"] {
+    background: var(--step-current);
+    color: var(--white);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+@keyframes transport-armed {
+  50% {
+    background: var(--black-30);
+  }
+}
+
+.transport__time {
+  inline-size: 2.75rem;
+  flex: none;
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
 }

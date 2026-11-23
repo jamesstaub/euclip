@@ -34,6 +34,7 @@ import search from 'client-v2/assets/icons/search.svg?raw';
 import sound from 'client-v2/assets/icons/fi-sound.svg?raw';
 import squares from 'client-v2/assets/icons/fi-squares.svg?raw';
 import stop from 'client-v2/assets/icons/fi-stop.svg?raw';
+import record from 'client-v2/assets/icons/record.svg?raw';
 
 /**
  * The SVG files in app/assets/icons are copied unchanged from the v1 app, except arrow, chevron and
@@ -91,6 +92,7 @@ const ICONS = {
   sound: inline(sound),
   squares: inline(squares),
   stop: inline(stop),
+  record: inline(record),
 } as const;
 
 export type IconName = keyof typeof ICONS;

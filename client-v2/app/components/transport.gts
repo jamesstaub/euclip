@@ -4,7 +4,12 @@ import { service } from '@ember/service';
 import Icon from 'client-v2/components/icon';
 import ownText from 'client-v2/modifiers/own-text';
 import { BPM_MAX, BPM_MIN } from 'client-v2/project/operations';
+import {
+  RECORD_LABEL,
+  RECORD_TIME_LABEL,
+} from 'client-v2/audio/recording/strings';
 import type AudioService from 'client-v2/services/audio';
+import type RecorderService from 'client-v2/services/recorder';
 import type ProjectService from 'client-v2/services/project';
 
 export interface TransportSignature {
@@ -15,6 +20,7 @@ export interface TransportSignature {
 export default class Transport extends Component<TransportSignature> {
   @service declare audio: AudioService;
   @service declare project: ProjectService;
+  @service declare recorder: RecorderService;
 
   // play() is called straight from the click: that is where a browser lets audio start
   play = (): void => this.audio.play();
@@ -74,6 +80,33 @@ export default class Transport extends Component<TransportSignature> {
       >
         <Icon @name="stop" />
       </button>
+      <button
+        type="button"
+        class="icon-btn transport__btn transport__rec"
+        aria-label={{RECORD_LABEL}}
+        aria-pressed={{if this.recorder.busy "true" "false"}}
+        aria-describedby={{if this.recorder.unavailable "transport-rec-why"}}
+        disabled={{if this.recorder.canRecord false true}}
+        data-state={{this.recorder.state}}
+        data-test-transport-record
+        {{on "click" this.recorder.toggle}}
+      >
+        <Icon @name="record" />
+      </button>
+      {{#if this.recorder.unavailable}}
+        <span
+          class="sr-only"
+          id="transport-rec-why"
+          data-test-record-why
+        >{{this.recorder.unavailable}}</span>
+      {{/if}}
+      {{! the take's time: this cell is there, empty, in every state, so nothing moves when it fills }}
+      <span
+        class="transport__time"
+        role="timer"
+        aria-label={{RECORD_TIME_LABEL}}
+        data-test-transport-time
+      >{{this.recorder.time}}</span>
       <div class="transport__tempo">
         <input
           type="number"
