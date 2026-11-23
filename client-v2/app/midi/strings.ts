@@ -1,0 +1,43 @@
+/** Every word the MIDI panel, the Learn entries and the marks show or announce, in one place. */
+export const MIDI_STRINGS = {
+  /** the state of a browser with no Web MIDI, or where it was refused */
+  unavailable: 'MIDI is not available in this browser',
+  menuItem: 'MIDI…',
+  panel: 'MIDI',
+  back: '← Menu',
+  close: 'Close MIDI',
+  inputs: 'Inputs',
+  mappings: 'Mappings',
+  noInputs: 'No MIDI inputs found',
+  noMappings: 'No mappings',
+  requesting: 'Waiting for permission…',
+  inputOn: (name: string): string => `${name} on`,
+  channelFor: (name: string): string => `${name} channel`,
+  channelAll: 'All',
+  channelN: (n: number): string => String(n),
+  activity: (name: string): string => `${name} activity`,
+  removeMapping: (what: string): string => `Remove mapping for ${what}`,
+  remove: 'Remove',
+  removeAll: 'Remove all',
+  removeAllLabel: 'Remove all mappings',
+  missing: 'not in the script now',
+  /** the context menu entries */
+  learn: 'Learn MIDI',
+  cancelLearn: 'Cancel learn MIDI',
+  learning: 'Waiting for MIDI…',
+  mappedItem: (source: string): string => `MIDI: ${source} · Remove`,
+  menuFor: (what: string): string => `${what} MIDI menu`,
+  /** names of targets the panel lists */
+  level: 'Level',
+  pan: 'Pan',
+  mute: 'Mute',
+  solo: 'Solo',
+  play: 'Play',
+  stop: 'Stop',
+  snapshot: (name: string): string => `Snapshot ${name}`,
+  strip: (track: string, what: string): string => `${track} ${what}`,
+  /** a source as the panel says it */
+  cc: (n: number, ch: number): string => `CC ${n} ch ${ch}`,
+  note: (n: number, ch: number): string => `Note ${n} ch ${ch}`,
+  program: (n: number, ch: number): string => `Program ${n} ch ${ch}`,
+} as const;

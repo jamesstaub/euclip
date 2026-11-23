@@ -132,6 +132,7 @@ export function withPattern(
     samples: {},
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -163,6 +164,7 @@ export function withLane(
     samples: {},
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
   if (value !== undefined) {
     doc = applyOperation(doc, {
@@ -202,6 +204,7 @@ export function withSound(
     samples: {},
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -435,6 +438,7 @@ export function defaultProject(): ProjectDocument {
     samples: builtInSamples(),
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
 }
 

@@ -45,6 +45,7 @@ function project(
     samples: builtInSamples(),
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
 }
 
@@ -212,6 +213,7 @@ export function emptyProject(): ProjectDocument {
     samples: builtInSamples(),
     snapshots: [],
     arrangement: emptyArrangement(),
+    midiMappings: [],
   };
 }
 

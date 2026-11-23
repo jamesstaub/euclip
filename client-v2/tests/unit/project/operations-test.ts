@@ -397,7 +397,7 @@ module('Unit | Project | migration', function () {
 
     assert.ok(doc, 'it loads');
     assert.true(isProjectDocument(doc));
-    assert.strictEqual(doc?.schemaVersion, 8);
+    assert.strictEqual(doc?.schemaVersion, SCHEMA_VERSION);
     assert.deepEqual(
       doc?.samples,
       {
@@ -456,7 +456,7 @@ module('Unit | Project | migration', function () {
       ],
     };
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 8);
+    assert.strictEqual(doc?.schemaVersion, SCHEMA_VERSION);
     assert.strictEqual(doc?.script, "// the master\nstepGrid ('fills');\n");
     assert.deepEqual(doc?.values, {
       controls: { 'stepGrid › fills': { value: [1, 0] } },
@@ -490,7 +490,7 @@ module('Unit | Project | migration', function () {
     const current = arrayDefaultProject();
     assert.strictEqual(migrateProject(current), current);
     assert.strictEqual(
-      migrateProject({ ...current, schemaVersion: 9 }),
+      migrateProject({ ...current, schemaVersion: 10 }),
       null,
       'a newer version',
     );
@@ -509,7 +509,7 @@ module('Unit | Project | schema 7: snapshots', function () {
     const old: Record<string, unknown> = { ...current, schemaVersion: 6 };
     delete old['snapshots'];
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 8);
+    assert.strictEqual(doc?.schemaVersion, SCHEMA_VERSION);
     assert.deepEqual(doc?.snapshots, []);
     assert.strictEqual(doc?.script, current.script);
     assert.deepEqual(doc?.tracks, current.tracks);
@@ -546,7 +546,7 @@ module('Unit | Project | schema 8: arrangement', function () {
     const old: Record<string, unknown> = { ...current, schemaVersion: 7 };
     delete old['arrangement'];
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 8);
+    assert.strictEqual(doc?.schemaVersion, SCHEMA_VERSION);
     assert.deepEqual(doc?.arrangement, {
       mode: 'loop',
       loop: true,

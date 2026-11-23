@@ -35,10 +35,35 @@ interface Stored {
   welcomeSeen?: unknown;
   referenceOpen?: unknown;
   snapQuantise?: unknown;
+  midiPorts?: unknown;
 }
 
 /** How tall the phone's track sheet is when it is open: half the screen, or up to the project bar. */
 export type SheetSize = 'half' | 'full';
+
+/** One MIDI input's setting. */
+export interface MidiPortSetting {
+  on: boolean;
+  /** 0: every channel; 1 to 16 */
+  channel: number;
+}
+
+function readPorts(value: unknown): Record<string, MidiPortSetting> {
+  const ports: Record<string, MidiPortSetting> = {};
+  if (typeof value !== 'object' || value === null) return ports;
+  for (const [key, setting] of Object.entries(value)) {
+    if (typeof setting !== 'object' || setting === null) continue;
+    const { on, channel } = setting as Record<string, unknown>;
+    ports[key] = {
+      on: on !== false,
+      channel:
+        typeof channel === 'number' && channel >= 0 && channel <= 16
+          ? Math.floor(channel)
+          : 0,
+    };
+  }
+  return ports;
+}
 
 function readStored(): Stored {
   try {
@@ -127,6 +152,27 @@ export default class ViewService extends Service {
   setSnapQuantise(mode: 'bar' | 'off'): void {
     if (this.snapQuantise === mode) return;
     this.snapQuantise = mode;
+    this.#save();
+  }
+
+  /**
+   * The MIDI inputs' settings, by the device's name and manufacturer (`portKey`): on or off, and the
+   * channel it is listened to on (0: all). Remembered per browser: they belong to the person's gear, not
+   * to the project. A device not listed is on, on every channel.
+   */
+  @tracked midiPorts: Readonly<Record<string, MidiPortSetting>> = readPorts(
+    this.#stored.midiPorts,
+  );
+
+  midiPort(key: string): MidiPortSetting {
+    return this.midiPorts[key] ?? { on: true, channel: 0 };
+  }
+
+  setMidiPort(key: string, change: Partial<MidiPortSetting>): void {
+    this.midiPorts = {
+      ...this.midiPorts,
+      [key]: { ...this.midiPort(key), ...change },
+    };
     this.#save();
   }
 
@@ -551,6 +597,7 @@ export default class ViewService extends Service {
           welcomeSeen: this.welcomeSeen,
           referenceOpen: this.referenceOpen,
           snapQuantise: this.snapQuantise,
+          midiPorts: this.midiPorts,
           // (only a phone remembers whether the footer was open: elsewhere it starts open)
           sheetOpen: this.phone ? this.opened : this.#stored.sheetOpen,
         }),

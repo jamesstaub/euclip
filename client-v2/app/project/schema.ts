@@ -8,8 +8,10 @@
  * (see services/view.ts).
  */
 
+import type { MidiMapping } from 'client-v2/midi/mapping';
+
 /** Bumped whenever the shape below changes in a way old documents need migrating for. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** A parameter's value, or a step grid's pattern. */
 export type StoredValue = number | boolean | string | number[];
@@ -203,6 +205,23 @@ export function emptyArrangement(): Arrangement {
   return { mode: 'loop', loop: true, sections: [] };
 }
 
+function isMidiMappings(value: unknown): value is MidiMapping[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        typeof item['target'] === 'string' &&
+        isRecord(item['source']) &&
+        (item['source']['kind'] === 'cc' ||
+          item['source']['kind'] === 'note' ||
+          item['source']['kind'] === 'program') &&
+        Number.isInteger(item['source']['number']) &&
+        Number.isInteger(item['source']['channel']),
+    )
+  );
+}
+
 function isArrangement(value: unknown): value is Arrangement {
   return (
     isRecord(value) &&
@@ -240,6 +259,11 @@ export interface ProjectDocument {
   snapshots: Snapshot[];
   /** The sections of a song, and whether Play walks them. */
   arrangement: Arrangement;
+  /**
+   * MIDI mappings: which message drives which control (see midi/mapping.ts). Part of the project, never of
+   * a snapshot. A mapping whose target is not there now is kept: it works again if the target returns.
+   */
+  midiMappings: MidiMapping[];
 }
 
 /** The scope id of the project script (the engine's root scope). Track scopes use the track's id. */
@@ -273,6 +297,7 @@ export function isProjectDocument(value: unknown): value is ProjectDocument {
   if (!isValues(value['values']) || !isRecord(value['samples'])) return false;
   if (!Array.isArray(value['tracks'])) return false;
   if (!isArrangement(value['arrangement'])) return false;
+  if (!isMidiMappings(value['midiMappings'])) return false;
   if (
     !Array.isArray(value['snapshots']) ||
     !value['snapshots'].every(
@@ -367,6 +392,7 @@ const V2_TO_OUT = ".to('out')";
  *   5 -> 6   A sound of the pool may be a file of the library. Nothing changes shape.
  *   6 -> 7   The document holds `snapshots`: named copies of the values. Old documents have none.
  *   7 -> 8   The document holds `arrangement`: Loop mode, repeat on, no sections.
+ *   8 -> 9   The document holds `midiMappings`: none.
  */
 export function migrateProject(value: unknown): ProjectDocument | null {
   if (!isRecord(value)) return null;
@@ -451,6 +477,9 @@ export function migrateProject(value: unknown): ProjectDocument | null {
   }
   if (doc['schemaVersion'] === 7) {
     doc = { ...doc, schemaVersion: 8, arrangement: emptyArrangement() };
+  }
+  if (doc['schemaVersion'] === 8) {
+    doc = { ...doc, schemaVersion: 9, midiMappings: [] };
   }
   return isProjectDocument(doc) ? doc : null;
 }

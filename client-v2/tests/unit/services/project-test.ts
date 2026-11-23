@@ -1,6 +1,7 @@
 import { module, test } from 'qunit';
 import { setupTest } from 'client-v2/tests/helpers';
 import { defaultProject } from 'client-v2/project/default-project';
+import { SCHEMA_VERSION } from 'client-v2/project/schema';
 import { applyOperation } from 'client-v2/project/operations';
 import { IndexedDbStorage, MemoryStorage } from 'client-v2/project/storage';
 import type { ProjectChange } from 'client-v2/services/project';
@@ -186,7 +187,7 @@ module('Unit | Service | project', function (hooks) {
     } finally {
       await real.clear();
     }
-    assert.strictEqual(project.doc.schemaVersion, 8);
+    assert.strictEqual(project.doc.schemaVersion, SCHEMA_VERSION);
   });
 
   test('a storage that fails does not break the app', async function (assert) {

@@ -70,6 +70,7 @@ module('Unit | Service | view', function (hooks) {
         welcomeSeen: false,
         referenceOpen: false,
         snapQuantise: 'bar',
+        midiPorts: {},
       },
     );
   });

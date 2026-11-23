@@ -19,6 +19,7 @@ import type {
   StoredValue,
   TrackDocument,
 } from 'client-v2/project/schema';
+import { sameSource, type MidiMapping } from 'client-v2/midi/mapping';
 import { BUFFER_OPTION } from 'client-v2/controls/declarations';
 import { renameInScript } from 'client-v2/project/pool';
 import { PROJECT_SCOPE } from 'client-v2/project/schema';
@@ -86,7 +87,14 @@ export type Operation =
   | { type: 'setSectionBars'; id: string; bars: number }
   | { type: 'setSectionSnapshot'; id: string; snapshotId: string }
   | { type: 'setArrangementLoop'; loop: boolean }
-  | { type: 'setPlayMode'; mode: PlayMode };
+  | { type: 'setPlayMode'; mode: PlayMode }
+  /**
+   * Maps a message to a target. A target has one source and a source one target: whatever the target had,
+   * and whatever the source drove, is replaced (a mapping that is learned again moves).
+   */
+  | { type: 'setMidiMapping'; mapping: MidiMapping }
+  | { type: 'removeMidiMapping'; target: string }
+  | { type: 'clearMidiMappings' };
 
 export type OperationType = Operation['type'];
 
@@ -469,6 +477,34 @@ export function applyOperation(
       return doc.arrangement.mode === op.mode
         ? doc
         : { ...doc, arrangement: { ...doc.arrangement, mode: op.mode } };
+
+    case 'setMidiMapping': {
+      const kept = doc.midiMappings.filter(
+        (item) =>
+          item.target !== op.mapping.target &&
+          !sameSource(item.source, op.mapping.source),
+      );
+      return {
+        ...doc,
+        midiMappings: [
+          ...kept,
+          { ...op.mapping, source: { ...op.mapping.source } },
+        ],
+      };
+    }
+
+    case 'removeMidiMapping':
+      return doc.midiMappings.some((item) => item.target === op.target)
+        ? {
+            ...doc,
+            midiMappings: doc.midiMappings.filter(
+              (item) => item.target !== op.target,
+            ),
+          }
+        : doc;
+
+    case 'clearMidiMappings':
+      return doc.midiMappings.length === 0 ? doc : { ...doc, midiMappings: [] };
 
     case 'recallSnapshot':
       return op.ops.reduce(applyOperation, doc);
