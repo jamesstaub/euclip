@@ -21,8 +21,8 @@
 /* ---- a sequence in the sequence pane ---- */
 
 /*
- * The sequence pane: a card for each grid. A card is its header (name, the Length dial and the Step
- * menu, Reset), its generators (always shown), and under them its grid with any lanes in the same
+ * The sequence pane: a card for each grid. A card is its header (name, the Length and Swing dials and the
+ * Step menu, Reset), its generators (always shown), and under them its grid with any lanes in the same
  * columns.
  *
  * The grid is sixteen steps to a row, sized to the pane (a step is up to 2.5rem wide and a fixed
@@ -65,17 +65,17 @@
 
 /*
  * The card's header is the sequence itself, one grid of fixed cells, so nothing shifts as a value
- * changes or Reset comes and goes: its name, Length, Step, what the script says, Reset and the script
+ * changes or Reset comes and goes: its name, Length, Swing, Step, what the script says, Reset and the script
  * link. Narrow (the phone's sheet) the name and what the script says go to a quiet second line. The
  * generator is not here: it is a band of its own under the grid (.step-gen).
  */
 .sequence-card__head {
   grid-area: head;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "length step reset code"
-    "name says says says";
+    "length swing reset code"
+    "step step says says";
   align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: 0;
@@ -104,6 +104,10 @@
   grid-area: length;
 }
 
+.sequence-card__swing {
+  grid-area: swing;
+}
+
 .sequence-card__step {
   grid-area: step;
 }
@@ -124,8 +128,8 @@
   }
 
   .sequence-card__head {
-    grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "name length step says reset code";
+    grid-template-columns: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "name length swing step says reset code";
     gap: var(--space-1) var(--space-3);
   }
 }

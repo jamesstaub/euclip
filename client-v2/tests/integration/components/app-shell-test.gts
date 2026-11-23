@@ -835,6 +835,87 @@ stepGrid('ones');
       );
     });
 
+    test('a grid has a Swing dial: whole percent, stored with the grid, applied at once, one undo for a gesture, kept by Reset and snapshots', async function (assert) {
+      view.footerPane = 'sequence';
+      await render(<template><AppShell /></template>);
+      const card = '[data-test-pane="sequence"] [data-test-sequence="steps"]';
+      const sequence = () =>
+        audio.engine!.scope('t-kick').scope('script').transport.get('steps')!;
+      const options = (): Record<string, unknown> | undefined =>
+        project.doc.tracks[0]!.values.controls[STEPS]?.options as
+          Record<string, unknown> | undefined;
+      const entry = `${card} [data-test-grid-swing] [data-test-number-entry]`;
+      assert
+        .dom(`${card} [data-test-grid-swing] .sequence-card__label`)
+        .hasText('Swing');
+      assert.dom(entry).hasText('0%');
+      assert.strictEqual(sequence().options.swing, undefined, 'straight');
+
+      await click(entry);
+      await fillIn(
+        `${card} [data-test-grid-swing] [data-test-number-input]`,
+        '20%',
+      );
+      await triggerKeyEvent(
+        `${card} [data-test-grid-swing] [data-test-number-input]`,
+        'keydown',
+        'Enter',
+      );
+      assert.dom(entry).hasText('20%');
+      assert.strictEqual(options()?.['swing'], 0.2, 'stored with the grid');
+      assert.true(
+        Math.abs(sequence().options.swing! - 0.6) < 1e-9,
+        'on the live sequence',
+      );
+      assert
+        .dom(`${card} [data-test-grid-script]`)
+        .hasText('script: 0% swing', 'what the script says, said quietly');
+
+      // the dial by keys: a step of one percent; and it stops at 75
+      await triggerKeyEvent(
+        `${card} [data-test-grid-swing] [data-test-knob]`,
+        'keydown',
+        'ArrowUp',
+      );
+      assert.dom(entry).hasText('21%');
+      await triggerKeyEvent(
+        `${card} [data-test-grid-swing] [data-test-knob]`,
+        'keydown',
+        'End',
+      );
+      assert.dom(entry).hasText('75%');
+
+      project.undo();
+      await settled();
+      assert.dom(entry).hasText('21%', 'one undo for each press of a key');
+      project.undo();
+      await settled();
+      assert.dom(entry).hasText('20%');
+      project.undo();
+      await settled();
+      assert.dom(entry).hasText('0%', 'and the typed one');
+
+      // a snapshot carries it
+      await click(entry);
+      await fillIn(
+        `${card} [data-test-grid-swing] [data-test-number-input]`,
+        '30',
+      );
+      await triggerKeyEvent(
+        `${card} [data-test-grid-swing] [data-test-number-input]`,
+        'keydown',
+        'Enter',
+      );
+      assert.strictEqual(options()?.['swing'], 0.3);
+      await click(`${card} [data-test-steps-reset]`);
+      assert.strictEqual(options()?.['swing'], undefined, 'Reset forgets it');
+      assert.dom(entry).hasText('0%');
+      assert.strictEqual(sequence().options.swing, undefined);
+      project.undo();
+      await settled();
+      assert.dom(entry).hasText('30%', 'one undo for the Reset');
+    });
+
     test('a grid has a Length dial and a Step menu: stored with the grid, applied at once, and Reset returns to the script’s', async function (assert) {
       view.footerPane = 'sequence';
       await render(<template><AppShell /></template>);

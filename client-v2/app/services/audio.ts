@@ -976,7 +976,11 @@ export default class AudioService extends Service {
   setGridShape(
     scopeId: string,
     key: string,
-    shape: { length?: number | undefined; step?: string | undefined },
+    shape: {
+      length?: number | undefined;
+      step?: string | undefined;
+      swing?: number | undefined;
+    },
     group?: string,
   ): void {
     this.project.apply(
@@ -993,7 +997,7 @@ export default class AudioService extends Service {
         type: 'setControlOptions',
         scope: scopeId,
         key,
-        options: { length: undefined, step: undefined },
+        options: { length: undefined, step: undefined, swing: undefined },
       },
       { group },
     );

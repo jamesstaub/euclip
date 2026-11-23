@@ -41,7 +41,7 @@ function furnished(): ProjectDocument {
       type: 'setControlOptions',
       scope: KICK,
       key: STEPS,
-      options: { length: 8, step: '1/8' },
+      options: { length: 8, step: '1/8', swing: 0.3 },
     },
     { type: 'setTrackLevel', id: KICK, level: 0.6 },
     { type: 'setTrackPan', id: KICK, pan: -0.5 },
@@ -84,7 +84,7 @@ module('Unit | Project | snapshots', function () {
     assert.deepEqual(kick.lanes?.[CUTOFF], [100, null, 300, null], 'a lane');
     assert.deepEqual(
       kick.grid?.[STEPS],
-      { length: 8, step: '1/8' },
+      { length: 8, step: '1/8', swing: 0.3 },
       'grid options',
     );
     assert.strictEqual(kick.sound?.[SOUND], 'snare', 'the sound choice');
@@ -120,7 +120,7 @@ module('Unit | Project | snapshots', function () {
         type: 'setControlOptions',
         scope: KICK,
         key: STEPS,
-        options: { length: 16, step: '1/16' },
+        options: { length: 16, step: '1/16', swing: 0.6 },
       },
       { type: 'setTrackLevel', id: KICK, level: 1 },
       { type: 'setTrackPan', id: KICK, pan: 0.5 },
@@ -136,6 +136,11 @@ module('Unit | Project | snapshots', function () {
     assert.true(differsFromPresent(moved, snapshot));
     const back = recall(moved, snapshot);
     assert.deepEqual(captureValues(back, PROJECT_SCOPE), snapshot.values);
+    assert.strictEqual(
+      back.tracks[0]!.values.controls[STEPS]?.options?.swing,
+      0.3,
+      'the grid’s swing is back',
+    );
     assert.false(differsFromPresent(back, snapshot), 'nothing differs now');
     assert.strictEqual(back.script, moved.script, 'scripts are not touched');
     assert.strictEqual(back.bpm, moved.bpm, 'tempo is not touched');

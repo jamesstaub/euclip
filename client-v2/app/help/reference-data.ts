@@ -145,7 +145,7 @@ controls('#kick', ['speed', 'start']);`,
     section: 'editors',
     signature: 'stepGrid(name, options?)',
     summary:
-      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. The grid owns the pattern: it starts empty and keeps what is set in it.',
+      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. The grid owns the pattern: it starts empty and keeps what is set in it. The step count, step length and swing written in the sequence (swing 0 to 0.75: how far each off-beat step is delayed, in steps; 0.33 is a triplet feel) are the defaults for its Length, Step and Swing dials.',
     options: [
       LABEL,
       {
@@ -154,7 +154,7 @@ controls('#kick', ['speed', 'start']);`,
         description: 'How its steps are drawn: "toggles".',
       },
     ],
-    example: `__.transport.sequence('steps', { steps: 16, step: '1/16' }, cb);
+    example: `__.transport.sequence('steps', { steps: 16, step: '1/16', swing: 0.2 }, cb);
 stepGrid('steps');`,
   },
   {

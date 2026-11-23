@@ -130,6 +130,64 @@ module('Integration | Sequence pane layout', function (hooks) {
     assert.deepEqual(cells.map(rect), before);
   });
 
+  test('the Swing dial sits in the header with Length and Step: same size, and no cell moves when it changes', async function (assert) {
+    await render(<template><AppShell /></template>);
+
+    const length = `${card} [data-test-grid-length]`;
+    const swing = `${card} [data-test-grid-swing]`;
+    assert.dom(`${swing} [data-test-knob]`).exists();
+    assert.deepEqual(
+      [`${swing} [data-test-knob]`].map(rect).map((r) => r.slice(2)),
+      [`${length} [data-test-knob]`].map(rect).map((r) => r.slice(2)),
+      'the same dial, the same size',
+    );
+    const head = find(`${card} .sequence-card__head`)!.getBoundingClientRect();
+    const cells = findAll(`${card} .sequence-card__head > *`).filter(
+      (el) => el.getBoundingClientRect().width > 0,
+    );
+    for (let i = 0; i < cells.length; i++) {
+      const a = cells[i]!.getBoundingClientRect();
+      const inside = a.left >= head.left - 1 && a.right <= head.right + 1;
+      assert.true(inside, `${cells[i]!.className} is inside the header`);
+      for (let j = i + 1; j < cells.length; j++) {
+        assert.false(
+          overlap(a, cells[j]!.getBoundingClientRect()),
+          `${i} and ${j} apart`,
+        );
+      }
+    }
+    const tops = new Set(
+      [length, swing, `${card} [data-test-grid-step]`].map(
+        (selector) => rect(selector)[1],
+      ),
+    );
+    assert.strictEqual(tops.size, 1, 'Length, Swing and Step share a row');
+
+    const boxes = (): string =>
+      [
+        head,
+        ...findAll(`${card} .sequence-card__head > *`).map((el) =>
+          el.getBoundingClientRect(),
+        ),
+      ]
+        .map((box) => `${box.left}+${box.width}+${box.top}+${box.height}`)
+        .join(' ');
+    const set = async (text: string): Promise<void> => {
+      await click(`${swing} [data-test-number-entry]`);
+      await fillIn(`${swing} [data-test-number-input]`, text);
+      await triggerKeyEvent(
+        `${swing} [data-test-number-input]`,
+        'keydown',
+        'Enter',
+      );
+    };
+    await set('9');
+    const nine = boxes();
+    await set('75');
+    assert.strictEqual(boxes(), nine, '9% to 75%: nothing moves or resizes');
+    assert.dom(`${swing} [data-test-number-entry]`).hasText('75%');
+  });
+
   module('the phone sheet at every width below 48rem', function () {
     for (const width of [400, 480, 560, 650, 720, 767]) {
       test(`${width}px: tabs in one row, the strip lying down, nothing overlapping`, async function (assert) {
@@ -187,6 +245,71 @@ module('Integration | Sequence pane layout', function (hooks) {
             );
           }
         }
+      });
+    }
+
+    for (const width of [400, 560, 767]) {
+      test(`${width}px: the sequence header holds Length, Swing and Step without overlap or overflow`, async function (assert) {
+        view.phone = true;
+        view.sheetSize = 'half';
+        view.footerPane = 'sequence';
+        await render(
+          <template>
+            <div class="sweep-host">
+              <AppShell />
+            </div>
+          </template>,
+        );
+        sized(width);
+        await settled();
+        const head = find(`${card} .sequence-card__head`)!;
+        const box = head.getBoundingClientRect();
+        assert.true(
+          head.scrollWidth <= head.clientWidth + 1,
+          'nothing overflows',
+        );
+        const cells = findAll(`${card} .sequence-card__head > *`).filter(
+          (el) => el.getBoundingClientRect().width > 0,
+        );
+        for (let i = 0; i < cells.length; i++) {
+          const a = cells[i]!.getBoundingClientRect();
+          const inside = a.left >= box.left - 1 && a.right <= box.right + 1;
+          assert.true(inside, `${cells[i]!.className} stays inside`);
+          for (let j = i + 1; j < cells.length; j++) {
+            assert.false(
+              overlap(a, cells[j]!.getBoundingClientRect()),
+              `${cells[i]!.className} and ${cells[j]!.className}`,
+            );
+          }
+        }
+        const inHeader = (): string =>
+          [
+            find(`${card} .sequence-card__head`)!,
+            ...findAll(`${card} .sequence-card__head > *`).filter(
+              (el) => el.getBoundingClientRect().width > 0,
+            ),
+          ]
+            .map((el) => el.getBoundingClientRect())
+            .map(
+              (r, _i, all) =>
+                `${r.left - all[0]!.left}+${r.width}+${r.top - all[0]!.top}+${r.height}`,
+            )
+            .join(' ');
+        const before = inHeader();
+        const swing = `${card} [data-test-grid-swing]`;
+        await click(`${swing} [data-test-number-entry]`);
+        await fillIn(`${swing} [data-test-number-input]`, '75');
+        await triggerKeyEvent(
+          `${swing} [data-test-number-input]`,
+          'keydown',
+          'Enter',
+        );
+        assert.dom(`${card} [data-test-steps-reset]`).exists('Reset has come');
+        assert.strictEqual(
+          inHeader(),
+          before,
+          'no cell moves or resizes with another value and the Reset button',
+        );
       });
     }
 

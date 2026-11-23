@@ -44,6 +44,8 @@ export interface ControlUserOptions {
    */
   length?: number;
   step?: string;
+  /** A step grid: its swing, 0 (straight) to 0.75, where the person has set it. Absent: as the script says. */
+  swing?: number;
   /**
    * A slider, knob or toggle: the sequence its lane follows, where the person has chosen one; absent:
    * the script's `perStep`, else the first sequence with a grid. (`false` is an earlier version's

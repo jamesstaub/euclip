@@ -42,6 +42,9 @@ import {
   createControlApi,
   fitSteps,
   gridLength,
+  gridSwing,
+  librarySwing,
+  swingOfLibrary,
   type ControlHost,
 } from 'client-v2/controls/script-api';
 import { type Operation } from 'client-v2/project/operations';
@@ -280,6 +283,9 @@ export class ProjectRunner {
             ? { length: options.length }
             : {}),
           ...(typeof options?.step === 'string' ? { step: options.step } : {}),
+          ...(typeof options?.swing === 'number'
+            ? { swing: options.swing }
+            : {}),
         };
       },
       perStep: (key) => {
@@ -632,12 +638,18 @@ export class ProjectRunner {
         ? null
         : String(sequence.options.step);
     const lengthSame = sequence.steps.length === length;
+    // (swing is put on the live sequence: no script runs again, and the next step falls where it says)
+    const wantSwing = gridSwing(state?.options?.swing, scripted.swing ?? 0);
+    const swingSame =
+      Math.abs(swingOfLibrary(sequence.options.swing) - wantSwing) < 1e-9;
+    const swing = swingSame ? {} : { swing: librarySwing(wantSwing) };
     if (wantStep === null && nowStep !== (scripted.step ?? null)) {
       // (back to the script's step length: only the script says what that is)
       void this.run(runtime.id, true);
       return;
     }
-    if (lengthSame && (wantStep === null || wantStep === nowStep)) return;
+    if (lengthSame && swingSame && (wantStep === null || wantStep === nowStep))
+      return;
     const stored = state?.value;
     const steps = Array.from({ length }, (_, index) =>
       Array.isArray(stored)
@@ -647,6 +659,7 @@ export class ProjectRunner {
     sequence.update({
       steps,
       ...(wantStep === null ? {} : { step: wantStep as Duration }),
+      ...swing,
     });
   }
 
@@ -1117,6 +1130,7 @@ export class ProjectRunner {
       const options: NonNullable<ControlState['options']> = {};
       if (!grid.lengthStored) options.length = grid.scriptLength;
       if (!grid.stepStored && grid.step !== null) options.step = grid.step;
+      if (!grid.swingStored) options.swing = grid.scriptSwing;
       if (Object.keys(options).length > 0) entry.options = options;
       if (Object.keys(entry).length > 0) out[grid.key] = entry;
     }

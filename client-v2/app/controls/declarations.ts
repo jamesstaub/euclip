@@ -39,7 +39,12 @@ export interface ControlOptions {
    * A step grid: its sequence as the script made it (how many steps, and its step length or span), noted
    * when the grid was declared, before a length or step length set on the grid was applied.
    */
-  sequenceShape?: { length: number; step?: string; span?: string };
+  sequenceShape?: {
+    length: number;
+    step?: string;
+    span?: string;
+    swing?: number;
+  };
   /** the key of the control of its own whose value is this control's glide, read at every move */
   glideFrom?: string;
   /**
@@ -406,7 +411,8 @@ export const CONTROL_FUNCTIONS: readonly ControlFunction[] = [
     description:
       "Declares a step grid for a named sequence of this script: stepGrid('steps'). Put it after the " +
       "__.transport.sequence('steps', …) call. Give the sequence a count, { steps: 16 }, and the grid owns the pattern: it starts empty and plays what is set in it. " +
-      "The number of steps and the step length written there ({ steps: 16, step: '1/16' }) are the defaults: the grid has a Length dial and a Step menu, and what is set on them is kept in the project. " +
+      "The number of steps and the step length written there ({ steps: 16, step: '1/16' }) are the defaults: the grid has a Length dial, a Swing dial and a Step menu, and what is set on them is kept in the project. " +
+      "Swing, 0 to 0.75, delays each off-beat step by that much of a step ({ steps: 16, step: '1/16', swing: 0.2 }; 0.33 is a triplet feel). " +
       'Give it a pattern, { steps: [1, 0, 0, 0] }, and that is the default. Either way a pattern edited ' +
       'in the grid is stored in the project and applied here when the script runs. A sequence has a grid only if a stepGrid() line, or controls(), declares one; a count with no grid plays every step. ' +
       'Returns the control: .value is the steps, .set(steps) changes grid and sequence together. Options: label, view.',

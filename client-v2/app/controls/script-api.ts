@@ -69,7 +69,11 @@ export interface ControlHost {
    */
   perStep(key: string): { value: number | boolean } | null;
   /** a step grid's length and step length as set on the grid (the project's), where they have been */
-  gridShape(key: string): { length?: number; step?: string };
+  gridShape(key: string): {
+    length?: number;
+    step?: string;
+    swing?: number;
+  };
   /**
    * What the library says of a node type, for telling sources from the rest: whether it is a source of
    * sound (category 'source', or a synth macro), whether it is a macro, and whether notes are given to
@@ -764,6 +768,9 @@ export function createControlApi(
           ...(sequence.options.span === undefined
             ? {}
             : { span: String(sequence.options.span) }),
+          ...(sequence.options.swing === undefined
+            ? {}
+            : { swing: gridSwing(undefined, sequence.options.swing) }),
         }
       : undefined;
     host.declare({
@@ -790,14 +797,22 @@ export function createControlApi(
         shape.step !== undefined && scripted.span === undefined
           ? { step: shape.step as Duration }
           : {};
+      // The swing set on the grid wins over the script's. The script's own is in the grid's scale
+      // (0 to 0.75), and the sequence has it in the library's, so it is always put right here.
+      const wantSwing = gridSwing(shape.swing, scripted.swing ?? 0);
+      const swing =
+        scripted.swing !== undefined || wantSwing > 0
+          ? { swing: librarySwing(wantSwing) }
+          : {};
       if (Array.isArray(stored)) {
-        sequence.update({ steps: fitSteps(stored, code), ...step });
+        sequence.update({ steps: fitSteps(stored, code), ...step, ...swing });
       } else if (
         counted.has(name) ||
         length !== scripted.length ||
-        'step' in step
+        'step' in step ||
+        'swing' in swing
       ) {
-        sequence.update({ steps: code, ...step });
+        sequence.update({ steps: code, ...step, ...swing });
       }
     }
     return {
@@ -1183,6 +1198,35 @@ export function gridLength(set: number | undefined, scripted: number): number {
   return typeof set === 'number' && Number.isFinite(set)
     ? Math.min(GRID_LENGTH_MAX, Math.max(1, Math.round(set)))
     : scripted;
+}
+
+/** The most swing a grid's Swing dial gives: off-beat steps are put back by this much of a step. */
+export const GRID_SWING_MAX = 0.75;
+
+/** A grid's swing: what is set on the grid when something is, else the script's; held to 0..0.75. */
+export function gridSwing(set: number | undefined, scripted: number): number {
+  const value =
+    typeof set === 'number' && Number.isFinite(set) ? set : scripted;
+  return Number.isFinite(value)
+    ? Math.min(GRID_SWING_MAX, Math.max(0, value))
+    : 0;
+}
+
+/**
+ * A grid's swing as the library's sequence option has it. The grid's swing is how far an off-beat
+ * step is delayed, in steps (0.33 is a triplet feel); the library's is where the off-beat step falls
+ * in the pair, 0.5 being straight, and it delays the step by twice the distance past 0.5.
+ */
+export function librarySwing(swing: number): number {
+  return 0.5 + swing / 2;
+}
+
+/** The grid's swing of a sequence's library option (the inverse of `librarySwing`). */
+export function swingOfLibrary(option: number | undefined): number {
+  // (to four places: the sum of the two scales leaves a little dust)
+  return option === undefined
+    ? 0
+    : Math.round(gridSwing(undefined, (option - 0.5) * 2) * 1e4) / 1e4;
 }
 
 /**

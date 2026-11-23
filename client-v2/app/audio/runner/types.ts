@@ -216,6 +216,10 @@ export interface StepGridView {
   step: string | null;
   scriptStep: string | null;
   stepStored: boolean;
+  /** its swing now (0 straight, to 0.75), the script's, and whether the grid's own is set */
+  swing: number;
+  scriptSwing: number;
+  swingStored: boolean;
   /** made with `span` (so many steps spread over a length): its step length is not one to choose */
   span: string | null;
 }

@@ -2111,6 +2111,131 @@ ${more}`;
     });
   });
 
+  module('a grid’s swing', function () {
+    const KEY = stepGridKey('s');
+    // four sixteenths at 120 bpm: a step is 0.125 s. The callback notes the time each step is given.
+    const SCRIPT = (swing = ''): string =>
+      `__().sampler({ id: 's', buffer: 'loop' }).to('channel');
+__.transport.sequence('s', { steps: 4, step: '1/16'${swing} }, (ev) => {
+  globalThis.euclipSeen.push([ev.index, ev.time]);
+});
+stepGrid('s');`;
+    const seen = (): [number, number][] =>
+      (globalThis as unknown as { euclipSeen: [number, number][] }).euclipSeen;
+    const reset = (): void => {
+      (globalThis as unknown as { euclipSeen: unknown[] }).euclipSeen = [];
+    };
+    const setSwing = (h: Harness, swing: number | undefined): void =>
+      h.apply({
+        type: 'setControlOptions',
+        scope: ONE,
+        key: KEY,
+        options: { swing },
+      });
+    const seq = (h: Harness) =>
+      h.engine.scope(ONE).scope('script').transport.get('s')!;
+    const shown = (h: Harness) => {
+      const view = grid(h, ONE, 's');
+      return [view.swing, view.scriptSwing, view.swingStored];
+    };
+    /** How far past its straight place the second step falls, in steps of 0.125 s. */
+    const lateBy = (): number => {
+      const [first, second, third] = seen();
+      return (second![1] - first![1] - (third![1] - second![1])) / 2 / 0.125;
+    };
+
+    test('stored with the grid and applied to the running sequence without a run of the script', async function (assert) {
+      reset();
+      const h = await startProject(oneTrack(SCRIPT()), 1);
+      assert.deepEqual(shown(h), [0, 0, false], 'straight by default');
+      assert.strictEqual(seq(h).options.swing, undefined);
+
+      const before = seq(h);
+      setSwing(h, 0.4);
+      assert.strictEqual(
+        seq(h),
+        before,
+        'the same sequence: the script did not run again',
+      );
+      assert.deepEqual(shown(h), [0.4, 0, true]);
+      assert.strictEqual(
+        h.doc.tracks[0]!.values.controls[KEY]?.options?.swing,
+        0.4,
+      );
+      await h.render();
+      assert.true(
+        Math.abs(lateBy() - 0.4) < 1e-6,
+        `late by ${lateBy()} of a step`,
+      );
+      const [a, b, c, d] = seen();
+      assert.true(
+        Math.abs(c![1] - a![1] - 0.25) < 1e-6,
+        'the on-beat steps are where they were',
+      );
+      assert.true(
+        Math.abs(d![1] - b![1] - 0.25) < 1e-6,
+        'the off-beat steps keep their distance from each other',
+      );
+
+      setSwing(h, 5);
+      assert.strictEqual(shown(h)[0], 0.75, 'held to 0.75');
+      setSwing(h, -1);
+      assert.strictEqual(shown(h)[0], 0, 'and to 0');
+      setSwing(h, undefined);
+      assert.deepEqual(shown(h), [0, 0, false], 'forgotten');
+    });
+
+    test('the script’s swing is the default and what is stored wins, through every run', async function (assert) {
+      reset();
+      const h = await startProject(oneTrack(SCRIPT(', swing: 0.2')), 1);
+      assert.deepEqual(shown(h), [0.2, 0.2, false]);
+      await h.render();
+      assert.true(Math.abs(lateBy() - 0.2) < 1e-6, `the script's: ${lateBy()}`);
+
+      setSwing(h, 0.5);
+      assert.deepEqual(shown(h), [0.5, 0.2, true]);
+      await h.runner.run(ONE);
+      assert.deepEqual(shown(h), [0.5, 0.2, true], 'stored wins over a run');
+
+      // (another run of the engine to hear it: an offline engine renders once)
+      reset();
+      const heard = await startProject(oneTrack(SCRIPT(', swing: 0.2')), 1);
+      setSwing(heard, 0.5);
+      await heard.runner.run(ONE);
+      await heard.render();
+      assert.true(Math.abs(lateBy() - 0.5) < 1e-6, `the stored: ${lateBy()}`);
+
+      setSwing(h, 0);
+      await h.runner.run(ONE);
+      assert.deepEqual(
+        shown(h),
+        [0, 0.2, true],
+        'a stored 0 is straight, not the script’s',
+      );
+
+      setSwing(h, undefined);
+      assert.deepEqual(
+        shown(h),
+        [0.2, 0.2, false],
+        'forgotten: the script’s again',
+      );
+      assert.true(Math.abs(seq(h).options.swing! - 0.6) < 1e-9);
+    });
+
+    test('a snapshot-like effective value holds the script’s swing where none is stored', async function (assert) {
+      const h = await startProject(oneTrack(SCRIPT(', swing: 0.2')));
+      assert.strictEqual(
+        h.runner.effectiveValues(ONE)[KEY]?.options?.swing,
+        0.2,
+      );
+      setSwing(h, 0.3);
+      assert.strictEqual(
+        h.runner.effectiveValues(ONE)[KEY]?.options?.swing,
+        undefined,
+      );
+    });
+  });
+
   module('a value for every step', function () {
     const FREQ = '#f › frequency';
     // four steps, the first and third hits; the callback notes where the filter is on every step

@@ -14,7 +14,7 @@ import {
   readGenerator,
 } from 'client-v2/controls/generators';
 import { mapping } from 'client-v2/controls/modes';
-import { GRID_LENGTH_MAX } from 'client-v2/controls/script-api';
+import { GRID_LENGTH_MAX, GRID_SWING_MAX } from 'client-v2/controls/script-api';
 import selectOptions, {
   type SelectOption,
 } from 'client-v2/modifiers/select-options';
@@ -25,6 +25,20 @@ const Grid = stepGridWidget().component;
 
 /** How many steps a grid's Length dial gives: 1 to 64. */
 const LENGTH = mapping('stepped', { min: 1, max: GRID_LENGTH_MAX, step: 1 });
+
+/** The Swing dial's label, and what it is called to a screen reader. */
+export const SWING_LABEL = 'Swing';
+
+/** The Swing dial runs in whole percent, 0 (straight) to 75. */
+const SWING_PERCENT_MAX = Math.round(GRID_SWING_MAX * 100);
+const SWING = (() => {
+  const made = mapping('stepped', { min: 0, max: SWING_PERCENT_MAX, step: 1 });
+  // (a typed "20" or "20%")
+  return {
+    ...made,
+    parse: (text: string) => made.parse(text.replace('%', '')),
+  };
+})();
 
 /**
  * The step lengths the Step menu offers, in the library's own writing of a duration: a fraction of a
@@ -44,6 +58,9 @@ const STEP_LENGTHS: readonly SelectOption[] = [
 ];
 
 let shapeGestures = 0;
+
+/** A grid's swing as the whole percent the dial shows. */
+const percentOf = (swing: number): number => Math.round(swing * 100);
 
 export interface SequencePaneSignature {
   Element: HTMLElement;
@@ -72,7 +89,7 @@ export default class SequencePane extends Component<SequencePaneSignature> {
     this.audio.resetGrid(this.args.scopeId, grid.key);
 
   canReset = (grid: StepGridView): boolean =>
-    grid.stored || grid.lengthStored || grid.stepStored;
+    grid.stored || grid.lengthStored || grid.stepStored || grid.swingStored;
 
   lengthMapping = LENGTH;
 
@@ -99,6 +116,9 @@ export default class SequencePane extends Component<SequencePaneSignature> {
     }
     if (grid.stepStored && grid.step !== grid.scriptStep) {
       says.push(grid.scriptStep ?? 'the transport’s step');
+    }
+    if (grid.swingStored && grid.swing !== grid.scriptSwing) {
+      says.push(`${percentOf(grid.scriptSwing)}% swing`);
     }
     return says.length > 0 ? `script: ${says.join(', ')}` : '';
   };
@@ -152,6 +172,39 @@ export default class SequencePane extends Component<SequencePaneSignature> {
     const step = (event.target as HTMLSelectElement).value;
     if (step === '' || step === grid.step) return;
     this.audio.setGridShape(this.args.scopeId, grid.key, { step });
+  };
+
+  swingMapping = SWING;
+
+  swingPercent = (grid: StepGridView): number => percentOf(grid.swing);
+
+  swingText = (grid: StepGridView): string => `${percentOf(grid.swing)}%`;
+
+  #swingGesture = '';
+
+  newSwingGesture = (): void => {
+    this.#swingGesture = `swing-${++shapeGestures}`;
+  };
+
+  /** The Swing dial: the sequence's off-beat steps fall later from the next step on. One step to undo for the gesture. */
+  setSwing = (grid: StepGridView, percent: number): void => {
+    const swing = Math.round(percent) / 100;
+    if (Math.round(percent) === percentOf(grid.swing)) return;
+    if (this.#swingGesture === '') this.newSwingGesture();
+    this.audio.setGridShape(
+      this.args.scopeId,
+      grid.key,
+      { swing },
+      this.#swingGesture,
+    );
+  };
+
+  typeSwing = (grid: StepGridView, typed: string): boolean => {
+    const value = SWING.parse(typed);
+    if (value === null) return false;
+    this.newSwingGesture();
+    this.setSwing(grid, value);
+    return true;
   };
 
   lengthText = (grid: StepGridView): string => String(grid.steps.length);
@@ -229,6 +282,27 @@ export default class SequencePane extends Component<SequencePaneSignature> {
                   @onCommit={{fn this.typeLength grid}}
                 />
               </span>
+              <span
+                class="sequence-card__shape sequence-card__swing"
+                data-test-grid-swing
+                {{on "pointerdown" this.newSwingGesture capture=true}}
+                {{on "keydown" this.newSwingGesture capture=true}}
+              >
+                <span class="sequence-card__label">{{SWING_LABEL}}</span>
+                <Knob
+                  @value={{this.swingPercent grid}}
+                  @mapping={{this.swingMapping}}
+                  @label="{{grid.label}} swing in percent"
+                  @onChange={{fn this.setSwing grid}}
+                />
+                <NumberEntry
+                  @text={{this.swingText grid}}
+                  @label="{{grid.label}} swing in percent"
+                  @inputmode="numeric"
+                  @maxlength={{3}}
+                  @onCommit={{fn this.typeSwing grid}}
+                />
+              </span>
               <label class="sequence-card__shape sequence-card__step">
                 <span class="sequence-card__label">Step</span>
                 <select
@@ -252,7 +326,7 @@ export default class SequencePane extends Component<SequencePaneSignature> {
                 <button
                   type="button"
                   class="btn btn--s btn--on-yellow sequence-card__reset"
-                  aria-label="Reset {{grid.label}} to the script's pattern, length and step"
+                  aria-label="Reset {{grid.label}} to the script's pattern, length, step and swing"
                   data-test-steps-reset
                   {{on "click" (fn this.reset grid)}}
                 >Reset</button>

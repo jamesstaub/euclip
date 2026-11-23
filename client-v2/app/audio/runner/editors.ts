@@ -7,6 +7,7 @@
 import type { Node } from 'cracked-up';
 import { BUFFER_OPTION } from 'client-v2/controls/declarations';
 import { PROJECT_SCOPE, controlKey } from 'client-v2/project/schema';
+import { swingOfLibrary } from 'client-v2/controls/script-api';
 import {
   FOLLOW,
   OUT_BUS,
@@ -319,6 +320,10 @@ export class Editors {
         scriptStep: declaration.options.sequenceShape?.step ?? null,
         stepStored:
           typeof values?.controls[declaration.key]?.options?.step === 'string',
+        swing: swingOfLibrary(sequence.options.swing),
+        scriptSwing: declaration.options.sequenceShape?.swing ?? 0,
+        swingStored:
+          typeof values?.controls[declaration.key]?.options?.swing === 'number',
         span: declaration.options.sequenceShape?.span ?? null,
       });
     }
