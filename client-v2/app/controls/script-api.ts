@@ -770,7 +770,7 @@ export function createControlApi(
             : { span: String(sequence.options.span) }),
           ...(sequence.options.swing === undefined
             ? {}
-            : { swing: gridSwing(undefined, sequence.options.swing) }),
+            : { swing: sequence.options.swing }),
         }
       : undefined;
     host.declare({
@@ -797,13 +797,12 @@ export function createControlApi(
         shape.step !== undefined && scripted.span === undefined
           ? { step: shape.step as Duration }
           : {};
-      // The swing set on the grid wins over the script's. The script's own is in the grid's scale
-      // (0 to 0.75), and the sequence has it in the library's, so it is always put right here.
-      const wantSwing = gridSwing(shape.swing, scripted.swing ?? 0);
+      // The swing set on the grid (an amount, 0 to 0.75) wins over the script's, which is the
+      // library's own and is left as it is where nothing is set.
       const swing =
-        scripted.swing !== undefined || wantSwing > 0
-          ? { swing: librarySwing(wantSwing) }
-          : {};
+        shape.swing === undefined
+          ? {}
+          : { swing: librarySwing(gridSwing(shape.swing, 0)) };
       if (Array.isArray(stored)) {
         sequence.update({ steps: fitSteps(stored, code), ...step, ...swing });
       } else if (

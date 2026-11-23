@@ -321,7 +321,7 @@ export class Editors {
         stepStored:
           typeof values?.controls[declaration.key]?.options?.step === 'string',
         swing: swingOfLibrary(sequence.options.swing),
-        scriptSwing: declaration.options.sequenceShape?.swing ?? 0,
+        scriptSwing: swingOfLibrary(declaration.options.sequenceShape?.swing),
         swingStored:
           typeof values?.controls[declaration.key]?.options?.swing === 'number',
         span: declaration.options.sequenceShape?.span ?? null,

@@ -2187,7 +2187,7 @@ stepGrid('s');`;
 
     test('the script’s swing is the default and what is stored wins, through every run', async function (assert) {
       reset();
-      const h = await startProject(oneTrack(SCRIPT(', swing: 0.2')), 1);
+      const h = await startProject(oneTrack(SCRIPT(', swing: 0.6')), 1);
       assert.deepEqual(shown(h), [0.2, 0.2, false]);
       await h.render();
       assert.true(Math.abs(lateBy() - 0.2) < 1e-6, `the script's: ${lateBy()}`);
@@ -2199,7 +2199,7 @@ stepGrid('s');`;
 
       // (another run of the engine to hear it: an offline engine renders once)
       reset();
-      const heard = await startProject(oneTrack(SCRIPT(', swing: 0.2')), 1);
+      const heard = await startProject(oneTrack(SCRIPT(', swing: 0.6')), 1);
       setSwing(heard, 0.5);
       await heard.runner.run(ONE);
       await heard.render();
@@ -2222,8 +2222,23 @@ stepGrid('s');`;
       assert.true(Math.abs(seq(h).options.swing! - 0.6) < 1e-9);
     });
 
+    test('in a script swing is the library’s own: 0.5 is straight, and a value the library refuses is a script error', async function (assert) {
+      const straight = await startProject(oneTrack(SCRIPT(', swing: 0.5')));
+      assert.deepEqual(shown(straight), [0, 0, false], 'shown as 0%');
+      assert.strictEqual(seq(straight).options.swing, 0.5, 'left as written');
+      const wide = await startProject(oneTrack(SCRIPT(', swing: 0.9')));
+      assert.strictEqual(seq(wide).options.swing, 0.9, 'left as written');
+      assert.strictEqual(shown(wide)[0], 0.75, 'the dial shows up to 75%');
+      const refused = await startProject(oneTrack(SCRIPT(', swing: 0')));
+      assert.notStrictEqual(
+        refused.runner.error(ONE),
+        null,
+        'the library refuses 0',
+      );
+    });
+
     test('a snapshot-like effective value holds the script’s swing where none is stored', async function (assert) {
-      const h = await startProject(oneTrack(SCRIPT(', swing: 0.2')));
+      const h = await startProject(oneTrack(SCRIPT(', swing: 0.6')));
       assert.strictEqual(
         h.runner.effectiveValues(ONE)[KEY]?.options?.swing,
         0.2,

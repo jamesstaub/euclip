@@ -44,7 +44,6 @@ import {
   gridLength,
   gridSwing,
   librarySwing,
-  swingOfLibrary,
   type ControlHost,
 } from 'client-v2/controls/script-api';
 import { type Operation } from 'client-v2/project/operations';
@@ -639,10 +638,15 @@ export class ProjectRunner {
         : String(sequence.options.step);
     const lengthSame = sequence.steps.length === length;
     // (swing is put on the live sequence: no script runs again, and the next step falls where it says)
-    const wantSwing = gridSwing(state?.options?.swing, scripted.swing ?? 0);
+    // (what is stored is an amount; the script's is the library's own, and 0.5 is straight)
+    const storedSwing = state?.options?.swing;
+    const wantSwing =
+      typeof storedSwing === 'number'
+        ? librarySwing(gridSwing(storedSwing, 0))
+        : (scripted.swing ?? 0.5);
     const swingSame =
-      Math.abs(swingOfLibrary(sequence.options.swing) - wantSwing) < 1e-9;
-    const swing = swingSame ? {} : { swing: librarySwing(wantSwing) };
+      Math.abs((sequence.options.swing ?? 0.5) - wantSwing) < 1e-9;
+    const swing = swingSame ? {} : { swing: wantSwing };
     if (wantStep === null && nowStep !== (scripted.step ?? null)) {
       // (back to the script's step length: only the script says what that is)
       void this.run(runtime.id, true);
