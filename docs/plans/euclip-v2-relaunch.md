@@ -30,7 +30,7 @@ Audio output is not limited. A feedback delay or a widened range can be very lou
 ### Structural
 
 - **Three files carry too much.** `app/audio/runner.ts` is 3,156 lines, `waveform/editor.gts` 2,431 and `signal-chain-pane.gts` 2,036. The runner holds building, stored values, per-step listeners, sync, lanes, sources and silence. Split it by concern before adding MIDI, snapshots and recording, all of which would land there.
-- **v1 client code is still in the code base.** Remove it (Phase 0/1). The Rails app stays as the server.
+- **v1 client code is still in the code base.** Done in Phase 0. The Rails app stays as the server.
 - **Tests.** Lost browser tests are not a concern. The rule from now on: every new feature adds tests to the suite in the repo, and the suite runs in CI.
 - **Scripts run in the page.** That is right for your own code. It is not acceptable for anyone else's. Opening a shared project must never run its script with access to the page, the session or the API. The library's sandbox exists; the app does not use it yet. This gates every sharing feature (section 6).
 - **Stored values grow without bound.** Values are kept for nodes that no longer exist so undo can restore them. Add pruning on save, and a size budget for the document. Snapshots keep values for removed controls on purpose (section 6a), so the budget must count them.
@@ -68,41 +68,66 @@ What the leaders have that Euclip lacks: share by link, a gallery of examples, a
 
 ## 4. Order of work
 
-### Phase 0. Make it safe to show (before launch)
+### Phase 0. Make it safe to show
 
-1. Push both repos. Make the deploy build work from a git dependency or a packed tarball for cracked-up.
-2. Confirm Safari and Firefox coverage against the owner's findings, and fix what they show.
-3. Loop guard.
-4. Local projects: several projects, export and import as a file, autosave state shown.
-5. Undo and redo buttons in the project toolbar, including on the phone.
-6. Split the runner. From now on every new feature adds tests to the repo suite, which runs in CI.
-7. Remove the v1 client code from the code base.
-8. First-run experience: three or four starter projects, a short guided tour, an in-app reference for the script functions.
-9. Read limits and robots measures for the library and audio paths (section 6), before the library is public.
-10. Add the LICENSE file (AGPL-3.0) and a licence note to the README.
+Done:
 
-### Phase 1. Public launch of the client-only app at euclip.app
+- The LICENSE file (AGPL-3.0) and a licence note in the README.
+- Mute and solo on each track's channel strip.
+- The v1 client code is removed, and the build and CI run on `client-v2`.
+- The runner is split by concern. Every new feature adds tests to the repo suite, which runs in CI.
+- The loop guard.
+- Local projects: several projects, export and import as a file, autosave state shown.
+- Undo and redo buttons in the project toolbar, including on the phone.
+- First-run experience: the welcome, a short guided tour, the in-app script reference and the starter projects.
 
-- Stay on Heroku for euclip.app through this phase. The client-only launch is static files and puts no new load on it. Hosting is looked at again in Phase 2 (section 6). The root address opens the app on a starter project. v1 is retired; there is no v1 path to keep.
-- New top bar with a menu and the project toolbar (section 5).
-- Audio export of the loop as a WAV, done for real with the library's offline render.
-- Mute and solo on each track's channel strip (section 5).
-- Record button and a recordings list (section 5).
+Still open:
+
+- A check that the Docker build works.
+- Safari and Firefox: confirm coverage against the owner's findings, and fix what they show.
+
+### Phase 1. Lock down the feature set
+
+The aim is to finish the instrument and to freeze what other people's projects will depend on, before launch.
+
+- Snapshots (section 6a).
+- Arrangement: snapshots placed in time (section 6a).
+- Recording: a record button in the transport, a recordings list, and recordings in the sound browser (section 5).
+- MIDI: configuration, and MIDI learn and mapping to the UI. Clock later, if it is cheap (section 5).
+- The swing dial (section 5).
 - More New Track presets, built as the same template format that sharing will use later.
+- Finish the top bar and menu (section 5).
+- Audio export of the loop as a WAV, done for real with the library's offline render.
+- Freeze the decisions that projects will come to depend on:
+  - the script API: function names and options;
+  - the pending cracked-up renames: `bus.chain()` becomes send or branch, and `to(null)` becomes detach;
+  - whether a pattern mini-language goes in the grid (section 9);
+  - the `.euclip` file format;
+  - the snapshot and arrangement model in section 6a, including whether scripts are ever part of it;
+  - the track preset format;
+  - the signal-chain toolbar icon pass.
+
+### Phase 2. Prepare for launch
+
+- Launch the client-only app at euclip.app on Heroku. It is static files and puts no new load on it. The root address opens the app on a starter project. v1 is retired; there is no v1 path to keep.
 - False-door prompts for the features that need accounts (section 7), with a mailing list behind them.
 - Privacy-respecting usage counts and error reports, so the false doors and the crash rate can be read.
+- Read limits and robots measures for the library and audio paths (section 6), before the library is public.
 - cracked-up published to npm once stable, and installed properly in Euclip.
-- Before launch, check the welcome, the tour, the script reference and the starter projects against the interface as it then is. The interface is still changing, and the help text was written early.
+- Verify the help content against the final UI: the welcome, the tour, the script reference and the starter projects. The interface is still changing, and the help text was written early.
+- A cross-browser and device pass.
+- A performance budget, measured (section 2).
+- An accessibility pass.
+- The sandbox for files opened from other people (section 6). Importing a `.euclip` file from someone else must not run its script with access to the page.
 
-### Phase 2. Accounts and saving
+### Phase 3. Accounts and saving
 
-- Sign-in, cloud save, My projects, private and unlisted projects.
-- Uploads move from the browser to the account.
-- Arrangement: snapshots placed in time (section 6a). Snapshots themselves are built earlier and stay where they are.
-- Decide where to host, when the `/v2` API is built (section 6).
+- Sign-in by email link, Google and GitHub.
+- Cloud save, My projects, private and unlisted projects. Uploads move from the browser to the account.
 - Project versions and read-only share links that play in the sandbox, with "Remix" making a copy (section 6a).
+- Build the `/v2` API and look into Kamal as the alternative to Heroku (section 6). Storage is described in section 6b.
 
-### Phase 3. Community
+### Phase 4. Community
 
 - A listen page: published projects that play without opening the editor.
 - Shared track templates, macros and sound packs, each with an author and a licence.
@@ -110,27 +135,30 @@ What the leaders have that Euclip lacks: share by link, a gallery of examples, a
 - An embeddable player.
 - A Discourse forum on its own host at a subdomain, signed in through Euclip accounts with DiscourseConnect (section 6).
 - Internationalisation: move text out of templates and code into translation files with ember-intl.
+- Moderation and takedown before the listen page opens.
 
-### Phase 4. Collaboration and premium
+### Phase 5. Collaboration and premium
 
 - Realtime editing of one project by several people.
-- Premium launches once Phase 2 shows what people use.
+- Premium launches once Phase 3 shows what people use.
 
 ## 5. Features to design
 
 **Top bar and menu.** Left: logo and the project name, editable in place (it lost its home when the title left the project bar). Right: a menu button. In the built app this is the project menu, in the app-level bar at the top; that bar holds project-level concerns, which is accepted because it is a better use of space. The menu holds project matters (new, open, duplicate, export file, export audio, share) and personal ones (sign in, My projects, My sounds, MIDI, settings, help). On a phone the menu is the only item beside the logo.
 
-**Project toolbar.** A new project-level toolbar, separate from the signal-chain toolbar. It holds undo and redo, project versions (save a version, browse and restore versions) and the share link (which points at one version). Undo and redo are built first, in Phase 0; versions and the share link follow with accounts. On a phone the toolbar stays reachable and undo and redo are always visible. The data model behind it is in section 6a.
+**Project toolbar.** A new project-level toolbar, separate from the signal-chain toolbar. It holds undo and redo, project versions (save a version, browse and restore versions) and the share link (which points at one version). Undo and redo are built (Phase 0); versions and the share link follow with accounts (Phase 3). On a phone the toolbar stays reachable and undo and redo are always visible. The data model behind it is in section 6a.
 
-**Mute and solo.** Each track's channel strip gets a mute and a solo button (Phase 1). They are stored values, so they belong to the snapshot (section 6a), not to the arrangement.
+**Mute and solo.** Each track's channel strip has a mute and a solo button (done, Phase 0). They are stored values, so they belong to the snapshot (section 6a), not to the arrangement.
 
 **Record.** A record button beside Stop. It records the main output from the next bar until stopped, using the library's recorder on the main bus. A recording lands in My sounds under "Recordings", can be named, auditioned, downloaded, and used on a sampler like any sound. Later: record a single track or bus (stems).
 
 **Snapshots.** The button already sits in the project bar. A snapshot is a named copy of the project's *values* (control values, patterns, lanes, grid options, sound choices), never its scripts, which fits the model exactly. The full design, including recall rules and how snapshots feed arrangement, is in section 6a.
 
+The UI is the owner's direction: a drawer that opens in the space between the project bar and the track rows, toggled from the snapshots button in the project bar. Suggested contents (a suggestion, not decided): one row of snapshot pads (recall, save new, update), and one row for the arrangement (sections as blocks whose width is their bar count, a playhead, and a Loop/Song switch). The drawer has a fixed height, so opening it moves the track list by a known amount and nothing inside it changes its height. It scrolls sideways. On the phone it is a single compact row, with the arrangement behind a switch.
+
 **Swing.** A dial on the stepGrid UI, per sequence, stored with the grid's options like the Length dial. Time signature is not planned now; keep it as "later".
 
-**MIDI.** A MIDI panel from the menu: input and output ports, clock in and out, and a table of current mappings. Learn from any control's menu ("Learn MIDI" is already a placeholder there); a mapping is stored with the control's options and jumps on first move, as agreed. Note input plays the selected track's source and can write into the synth's step strip. Mappings are part of the project, with a device profile kept per browser.
+**MIDI.** A MIDI panel from the menu: input and output ports, clock in and out, and a table of current mappings. Learn from any control's menu ("Learn MIDI" is already a placeholder there); a mapping is stored with the control's options and jumps on first move, as agreed. Note input plays the selected track's source and can write into the synth's step strip. Mappings are part of the project, with a device profile kept per browser. Web MIDI is not available in Safari or on iOS as far as is known (to be verified), so every MIDI feature must degrade to "not available in this browser".
 
 **New Track presets.** One format for a track template (script, starting values, required sounds, name, author, licence). Built-in presets, the user's own saved templates, and later shared ones are the same thing from three sources. A track-scope snapshot supplies a shareable preset's values (section 6a).
 
@@ -146,7 +174,7 @@ What the leaders have that Euclip lacks: share by link, a gallery of examples, a
 
 This rule must be in place before the first share link ships. It also bounds the cost of an XSS: the session cookie is not readable, and the sandbox origin has nothing to steal.
 
-**Server and hosting.** Keep Rails. The owner pays about $17 a month on Heroku with no active users and is open to moving if there is a good alternative. Decided: stay on Heroku. In Phase 2, when the `/v2` API is built, look into Kamal as the alternative: one or two small virtual servers (for example Hetzner or DigitalOcean), with the Rails app and Postgres deployed by Kamal and Discourse on its own server (its official install is Docker on a host with at least 2 GB of memory). That would likely cost about the same as Heroku today and would also cover the forum. Prices are to be checked at the time. Moving means taking on backups, updates and monitoring that Heroku does now. Add a `/v2` API beside the existing endpoints with: accounts, projects (document blob, versions, visibility, parent for remixes), assets (hash, size, type, owner, licence), templates and macros (same shape as projects, smaller), and later follows, likes and reports. Audio is served from object storage with correct cross-origin headers for the app and the sandbox origins.
+**Server and hosting.** Keep Rails. The owner pays about $17 a month on Heroku with no active users and is open to moving if there is a good alternative. Decided: stay on Heroku. In Phase 3, when the `/v2` API is built, look into Kamal as the alternative: one or two small virtual servers (for example Hetzner or DigitalOcean), with the Rails app and Postgres deployed by Kamal and Discourse on its own server (its official install is Docker on a host with at least 2 GB of memory). That would likely cost about the same as Heroku today and would also cover the forum. Prices are to be checked at the time. Moving means taking on backups, updates and monitoring that Heroku does now. Add a `/v2` API beside the existing endpoints with: accounts, projects (document blob, versions, visibility, parent for remixes), assets (hash, size, type, owner, licence), templates and macros (same shape as projects, smaller), and later follows, likes and reports. Audio is served from object storage with correct cross-origin headers for the app and the sandbox origins.
 
 **Audio delivery and read limits.** The sample packs are all cleared (original synthesised sound-alikes), so rights are not the issue; cost is. The free tier needs read limits so that bucket egress does not run up costs. Design:
 
@@ -175,13 +203,45 @@ This deters well-behaved and casual crawlers. It does not stop a determined scra
 - **cracked-up: stays MIT.**
 - **Shared projects and templates** carry a content licence, CC BY or CC0, chosen per shared item at the point of sharing.
 
-The LICENSE file and a README note are a Phase 0 task.
+The LICENSE file and a README note are done (Phase 0).
 
 **Contributors.** cracked-up is on GitHub and should be the public face for code contributors: published package, contribution guide, issue templates, the docs site, and a documented way to add a node type or a macro.
 
-**Forum.** Discourse (decided), signed in through Euclip accounts with DiscourseConnect, with Euclip's Rails app as the sign-on provider (Phase 3). It is not supported on Heroku, because it needs its own Docker host, so it runs on its own host at a subdomain. Where that host lives is part of the hosting decision above.
+**Forum.** Discourse (decided), signed in through Euclip accounts with DiscourseConnect, with Euclip's Rails app as the sign-on provider (Phase 4). It is not supported on Heroku, because it needs its own Docker host, so it runs on its own host at a subdomain. Where that host lives is part of the hosting decision above.
 
-**Internationalisation.** In Phase 3, text moves out of templates and code into translation files using ember-intl. From now on, new strings should be written so that they are easy to extract: no sentence building by concatenation.
+**Internationalisation.** In Phase 4, text moves out of templates and code into translation files using ember-intl. From now on, new strings should be written so that they are easy to extract: no sentence building by concatenation.
+
+## 6b. Storage and infrastructure
+
+**Today.** Everything is in the browser. Project documents are JSON objects in IndexedDB, and sounds are blobs in IndexedDB. v2 uses no server storage; the server only serves the read-only sound library.
+
+**Recommendation: no new database.** No DynamoDB or other document store. Use the Postgres the Rails app already has, with the project document in a JSONB column. The reasons:
+
+- A document is small: scripts plus values, tens of kilobytes. Snapshots and the arrangement are inside it, so they need no tables of their own.
+- One database keeps accounts, ownership, sharing and documents in one transaction.
+- A second data store adds cost and operations for no gain at this size.
+
+**Tables (sketch).**
+
+- `users`.
+- `projects`: id, owner, name, visibility, parent_id for remixes, current document (jsonb), updated_at.
+- `project_versions`: id, project_id, created_at, label, kind (`autosave`, `named` or `shared`), content_hash, document (jsonb) or a pointer to it.
+- `assets`: hash, size, type, owner, licence. The bytes are in object storage, never in Postgres.
+
+**Versions are the only thing that grows.** The rules:
+
+- A version is immutable and identified by a content hash. Identical saves make no new row.
+- Keep every named and shared version.
+- Thin autosaves, for example keep the last 20, then one a day.
+- Gzip the body.
+- If version bodies ever outgrow the database plan, move bodies to object storage keyed by hash and keep only the metadata row. Design the column so that is possible: `document` is nullable, beside a `body_url`.
+- Check the row and size limits of the Heroku Postgres plan before choosing it. This has not been verified.
+
+**Audio is the real cost, not documents.** User uploads and recordings go to object storage with per-account quotas, signed URLs, and the read limits already described.
+
+**Realtime collaboration (Phase 5)** is the one thing that may need more than Postgres: a websocket service and a CRDT update log. Decide then; nothing in this design blocks it.
+
+**Browser side.** Recordings are large: a minute of 16-bit stereo WAV is about 10 MB. Store recordings as blobs on the "My sounds" shelf, show the storage used, ask the browser for persistent storage, and offer export.
 
 ## 6a. Snapshots, arrangement and versions: data model
 
@@ -228,7 +288,7 @@ A track-scope snapshot is also the basis of a shareable track preset's values.
 
 ### Arrangement
 
-One per project to start. Built in Phase 2. A section is `{ id, snapshotId, bars }`; what is muted or soloed in a section comes from its snapshot.
+One per project to start. Built in Phase 1. A section is `{ id, snapshotId, bars }`; what is muted or soloed in a section comes from its snapshot.
 
 ```json
 {
@@ -246,12 +306,33 @@ One per project to start. Built in Phase 2. A section is `{ id, snapshotId, bars
 - Playback walks the sections, recalling each at its bar boundary. Loop mode (no arrangement playing) is today's behaviour.
 - Editing values while a section plays edits the live values, not the snapshot, until "update snapshot" is pressed.
 
+### Scripts and sections
+
+Recommended, owner to confirm.
+
+Scripts stay out of snapshots and sections. The reasons:
+
+- Changing a script rebuilds that track's graph, which cuts reverb and delay tails and risks a timing gap exactly on the bar line.
+- Values are keyed to controls, so each script copy would need its own values.
+- A bug fixed in one copy stays in the others.
+- Edits made through the signal-chain UI would have to ask "which copy?".
+
+Per-section logic is given three ways instead:
+
+1. **The script can read the current section.** A read-only `section` object, `{ name, index, bars, bar }`, is available in scripts and on sequence events (`ev.section`), plus `onSection(fn)`, called at each section boundary. With no arrangement playing, `section` is null.
+2. **Script variables.** A control bound to no audio parameter, declared by the script (working name `variable(name, opts)`, with the same options as other controls) and read with `value(name)`. Because it is a stored value, snapshots capture it, so "fill on in the chorus" works by snapshot, and also by hand with no arrangement.
+3. **Alternate tracks.** Mute is a snapshot value, so two tracks with different scripts can be swapped per section with no rebuild. The cost is CPU for the silent track.
+
+The alternative is to put scripts inside snapshots and sections. That gives full per-section code, at the cost of every problem listed above, and it duplicates what a Version already is: a whole-project state including scripts.
+
+MIDI mappings are not in snapshots. Port settings are per browser, and control mappings are per project, keyed by control.
+
 ### Not in the first version
 
 - Automation curves between sections.
 - Per-section tempo.
 - Several arrangements per project.
-- Scripts per section. Scripts are never per-section: structure is one thing per project version.
+- Scripts per section (see "Scripts and sections" above): structure is one thing per project version.
 
 ## 7. False doors
 
@@ -266,7 +347,7 @@ Use them where the feature needs an account, and say so plainly. A false door th
 | **Share** | Not available. | "Sharing by link is coming. Leave your email to be first." |
 | **My projects on other devices** | Not available. | The same. |
 
-Count each prompt shown and each sign-up. Those numbers decide the order of Phase 2 and what premium contains.
+Count each prompt shown and each sign-up. Those numbers decide the order of Phase 3 and what premium contains.
 
 ## 8. Premium
 
@@ -276,17 +357,21 @@ Do not design it in detail yet. Principles: the instrument is free and complete;
 
 Not in the list given, and needed:
 
-- **Arrangement** (Phase 2): see section 6a. Without it projects stay eight-bar loops and the listen page will be thin.
+- **Arrangement** (Phase 1): see section 6a. Without it projects stay eight-bar loops and the listen page will be thin.
 - **A mixer view**: all channel strips and meters side by side.
 - **Time signature**, later. Swing is covered in section 5.
 - **Sync**: MIDI clock both ways first; Ableton Link is not available to browsers.
 - **Offline use**: install as a web app, with the built-in sounds cached.
 - **Keyboard shortcuts and a command palette.**
 - **A performance view**: full-screen, large controls, snapshots on pads.
-- **Moderation and takedown** before the listen page opens.
+- **Moderation and takedown** before the listen page opens (Phase 4).
 - **A pattern mini-language** for step values, if the aim is to be taken seriously by live coders. cracked-up already parses pattern strings; exposing more of that in the grid is cheap.
 - **An assistant that writes scripts from a description**, as a later premium candidate. The script API is small and documented, which suits it.
 
 ## 10. Decisions still needed from the owner
 
-None at present. Hosting stays on Heroku, with Kamal to be looked into in Phase 2 (section 6).
+- **Scripts in snapshots.** The recommendation is no (section 6a, "Scripts and sections"). Confirm.
+- **Names** for `section`, `onSection`, `variable` and `value` (working names, section 6a).
+- **MIDI clock.** Whether it is in Phase 1 or later.
+
+Hosting stays on Heroku, with Kamal to be looked into in Phase 3 (section 6).
