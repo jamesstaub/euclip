@@ -444,6 +444,29 @@
   font-size: var(--font-size-6);
 }
 
+/* how much room My sounds takes: one quiet line, a line high whether or not it is filled in */
+.sound-storage {
+  min-block-size: 1lh;
+  margin: 0;
+  padding: 0 var(--space-4);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-7);
+  opacity: 0.8;
+}
+
+/* a recording's name, being changed where it is: the same height as the name it replaces */
+.sound-row__rename {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-block-end: var(--border-width-1) solid currentcolor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
 /* the sampler Use gives to, chosen among a track's several */
 .target-card__select {
   flex: 0 1 auto;

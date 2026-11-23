@@ -11,6 +11,21 @@ import Hint from 'client-v2/components/ui/hint';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import type { WaveformView } from 'client-v2/audio/runner';
 import {
+  DELETE_CANCEL,
+  DELETE_CONFIRM,
+  RECORDINGS_GROUP,
+  RENAME_LABEL,
+  ROW_DELETE,
+  ROW_DISCARD,
+  ROW_DOWNLOAD,
+  ROW_NOT_SAVED,
+  ROW_RENAME,
+  ROW_SAVE_AGAIN,
+  deleteQuestion,
+  storageLine,
+} from 'client-v2/audio/recording/strings';
+import { clock } from 'client-v2/audio/recording/wav';
+import {
   crumbsOf,
   folderPath,
   parentOf,
@@ -21,6 +36,7 @@ import { MAX_FILE_TEXT } from 'client-v2/project/pool';
 import type { ShelfEntry } from 'client-v2/project/storage';
 import type { PoolEntry, SoundRef } from 'client-v2/services/audio';
 import type AudioService from 'client-v2/services/audio';
+import type RecorderService from 'client-v2/services/recorder';
 import type ViewService from 'client-v2/services/view';
 import type { SoundsTab } from 'client-v2/services/view';
 
@@ -46,8 +62,16 @@ const searchWaiter = buildWaiter('euclip:sound-search');
 interface Row {
   id: string;
   name: string;
+  /** a folder (of the library, or a group of My sounds) rather than a sound */
+  isFolder?: boolean;
   /** a folder of the library: its path */
   folder?: string;
+  /** a group of My sounds (Recordings): its name */
+  group?: string;
+  /** a recording: its shelf id (or a take's, when it was not saved) */
+  shelfId?: string;
+  /** a take that could not be kept: it is in memory only */
+  unsaved?: boolean;
   sound?: SoundRef;
   /** a quieter second line: where a search result is, how long one of the person's files is */
   detail?: string;
@@ -83,9 +107,9 @@ function seconds(value: number | null): string {
 }
 
 function megabytes(bytes: number): string {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 function isLast(index: number, list: readonly unknown[]): boolean {
@@ -131,6 +155,7 @@ const focusNow = modifier<{ Element: HTMLInputElement }>((element) => {
 export default class SoundBrowser extends Component<SoundBrowserSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
+  @service declare recorder: RecorderService;
 
   /** the row the keys (or the last press) are on */
   @tracked selected = -1;
@@ -168,13 +193,21 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
   @tracked renameProblem: string | null = null;
   @tracked removing: string | null = null;
 
+  // recordings: renaming in place, and deleting
+  @tracked shelfRenaming: string | null = null;
+  @tracked shelfRenameText = '';
+  @tracked deleting: Row | null = null;
+  @tracked storage = '';
+
   constructor(owner: unknown, args: SoundBrowserSignature['Args']) {
     super(owner as never, args);
+    this.view.soundsOpen = true;
     void this.open('/');
   }
 
   willDestroy(): void {
     super.willDestroy();
+    this.view.soundsOpen = false;
     this.#cancelLongPress();
     this.#endSearchWait();
     this.#searching?.abort();
@@ -191,7 +224,28 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
     this.#anchor = -1;
     this.chosen = new Set();
     this.notice = null;
-    if (tab === 'mine') void this.readShelf();
+    this.shelfRenaming = null;
+    this.deleting = null;
+    if (tab === 'mine') {
+      this.view.shelfGroup = null;
+      void this.readShelf();
+    }
+  };
+
+  /** The folder of My sounds that is open, or null. */
+  get group(): string | null {
+    return this.tab === 'mine' ? this.view.shelfGroup : null;
+  }
+
+  openGroup = (name: string | null): void => {
+    this.view.shelfGroup = name;
+    this.selected = -1;
+    this.#anchor = -1;
+    this.chosen = new Set();
+    this.notice = null;
+    this.shelfRenaming = null;
+    this.deleting = null;
+    void this.readShelf();
   };
 
   // --- where Use puts a sound --------------------------------------------------------------------------
@@ -262,13 +316,17 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
     if (this.tab === 'mine') {
       // (asked for again when a file is added or supplied)
       if (this.#shelfSeen !== this.audio.shelfRevision) void this.readShelf();
-      return this.shelf.map((file) => {
+      const row = (file: ShelfEntry): Row => {
         const entry = this.#known.get(`file:${file.id}`);
+        const recording = file.group !== undefined;
         return {
           id: `file:${file.id}`,
           name: file.name,
           sound: { kind: 'mine', id: file.id, name: file.name },
-          detail: megabytes(file.size),
+          detail: recording
+            ? `${file.duration === undefined ? '' : `${clock(file.duration)} · `}${megabytes(file.size)}`
+            : megabytes(file.size),
+          ...(recording ? { shelfId: file.id } : {}),
           ...(entry
             ? {
                 inProject: entry.name,
@@ -277,7 +335,36 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
               }
             : {}),
         };
-      });
+      };
+      const recordings = this.shelf.filter(
+        (file) => file.group === RECORDINGS_GROUP,
+      );
+      if (this.group === RECORDINGS_GROUP) {
+        return [
+          ...this.recorder.unsaved.map((take): Row => ({
+            id: take.id,
+            name: take.name,
+            shelfId: take.id,
+            unsaved: true,
+            detail: `${ROW_NOT_SAVED} · ${clock(take.duration)} · ${megabytes(take.size)}`,
+          })),
+          // newest first: the take just made is at the top
+          ...recordings.slice().reverse().map(row),
+        ];
+      }
+      return [
+        ...(recordings.length + this.recorder.unsaved.length > 0
+          ? [
+              {
+                id: `group:${RECORDINGS_GROUP}`,
+                name: RECORDINGS_GROUP,
+                isFolder: true,
+                group: RECORDINGS_GROUP,
+              } satisfies Row,
+            ]
+          : []),
+        ...this.shelf.filter((file) => file.group === undefined).map(row),
+      ];
     }
     if (this.searching) {
       return (this.found ?? []).map((file) =>
@@ -290,6 +377,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
       ...folder.folders.map((name) => ({
         id: `folder:${folder.path}${name}/`,
         name,
+        isFolder: true,
         folder: `${folder.path}${name}/`,
       })),
       ...folder.files.map((file) => this.#libraryRow(file)),
@@ -454,7 +542,8 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
   };
 
   activate = (row: Row, index: number): void => {
-    if (row.folder !== undefined) void this.open(row.folder);
+    if (row.group !== undefined) this.openGroup(row.group);
+    else if (row.folder !== undefined) void this.open(row.folder);
     else this.hear(row, index);
   };
 
@@ -638,7 +727,10 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
       case 'ArrowUp':
         return move(this.selected - 1);
       case 'ArrowRight':
-        if (row?.folder !== undefined) {
+        if (row?.group !== undefined) {
+          event.preventDefault();
+          this.openGroup(row.group);
+        } else if (row?.folder !== undefined) {
           event.preventDefault();
           void this.open(row.folder);
         }
@@ -647,6 +739,9 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
         if (this.tab === 'library' && !this.searching && !this.atRoot) {
           event.preventDefault();
           this.up();
+        } else if (this.group !== null) {
+          event.preventDefault();
+          this.openGroup(null);
         }
         return;
       case 'a':
@@ -661,7 +756,8 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
         // (on a button, Enter is that button's)
         if (!row || target.closest('button')) return;
         event.preventDefault();
-        if (row.folder !== undefined) void this.open(row.folder);
+        if (row.group !== undefined) this.openGroup(row.group);
+        else if (row.folder !== undefined) void this.open(row.folder);
         else this.use(row, this.selected);
         return;
     }
@@ -687,7 +783,132 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
   readShelf = async (): Promise<void> => {
     this.#shelfSeen = this.audio.shelfRevision;
     const shelf = await waitForPromise(this.audio.shelf());
-    if (!isDestroying(this)) this.shelf = shelf;
+    if (isDestroying(this)) return;
+    this.shelf = shelf;
+    const sum = shelf.reduce((total, file) => total + file.size, 0);
+    this.storage = storageLine(megabytes(sum));
+    void this.#estimate(sum);
+    // the take just made, when it is here: shown selected. Seeing Recordings clears the mark on Sounds.
+    if (this.tab === 'mine' && this.group === RECORDINGS_GROUP) {
+      this.view.newRecording = false;
+      const id = this.view.showRecording;
+      const at = id === null ? -1 : this.rows.findIndex((row) => row.id === id);
+      if (at >= 0) {
+        this.#selectOnly(at);
+        this.view.showRecording = null;
+      }
+    }
+  };
+
+  /** The browser's own figure for how much of its room is used, when it will say. */
+  async #estimate(mine: number): Promise<void> {
+    try {
+      const found = await navigator.storage?.estimate?.();
+      if (
+        isDestroying(this) ||
+        found?.usage === undefined ||
+        found.quota === undefined
+      )
+        return;
+      this.storage = storageLine(
+        megabytes(mine),
+        megabytes(found.usage),
+        megabytes(found.quota),
+      );
+    } catch {
+      // (not said: the line keeps the sum)
+    }
+  }
+
+  // --- recordings: rename in place, download, delete -------------------------------------------------------
+
+  shelfMenuItems = (row: Row): MenuItem[] =>
+    row.unsaved
+      ? [
+          {
+            label: ROW_SAVE_AGAIN,
+            onSelect: () => void this.recorder.saveAgain(row.shelfId!),
+          },
+          {
+            label: ROW_DOWNLOAD,
+            onSelect: () =>
+              void this.recorder.downloadFile(row.shelfId!, row.name),
+          },
+          {
+            label: ROW_DISCARD,
+            separated: true,
+            onSelect: () => this.recorder.discard(row.shelfId!),
+          },
+        ]
+      : [
+          { label: ROW_RENAME, onSelect: () => this.startShelfRename(row) },
+          {
+            label: ROW_DOWNLOAD,
+            onSelect: () =>
+              void this.recorder.downloadFile(row.shelfId!, row.name),
+          },
+          {
+            label: ROW_DELETE,
+            separated: true,
+            onSelect: () => (this.deleting = row),
+          },
+        ];
+
+  saveAgain = (row: Row): void => {
+    if (row.shelfId) void this.recorder.saveAgain(row.shelfId);
+  };
+
+  startShelfRename = (row: Row): void => {
+    this.shelfRenaming = row.id;
+    this.shelfRenameText = row.name;
+  };
+
+  onShelfRenameInput = (event: Event): void => {
+    this.shelfRenameText = (event.target as HTMLInputElement).value;
+  };
+
+  commitShelfRename = (row: Row): void => {
+    // (Enter ends it, and the field going away may report a blur as well: once)
+    if (this.shelfRenaming !== row.id) return;
+    this.shelfRenaming = null;
+    const text = this.shelfRenameText.trim();
+    if (text === '' || text === row.name) return;
+    void this.recorder.rename(row.shelfId!, text);
+  };
+
+  onShelfRenameKey = (row: Row, event: KeyboardEvent): void => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.commitShelfRename(row);
+    } else if (event.key === 'Escape') {
+      event.stopPropagation();
+      this.shelfRenaming = null;
+    }
+  };
+
+  get deletingUsed(): boolean {
+    return this.deleting?.inProject !== undefined;
+  }
+
+  get deleteText(): string {
+    const row = this.deleting;
+    return row ? deleteQuestion(row.name, this.deletingUsed) : '';
+  }
+
+  confirmDelete = (): void => {
+    const row = this.deleting;
+    this.deleting = null;
+    if (!row?.shelfId) return;
+    if (this.chosen.has(row.id)) {
+      const next = new Set(this.chosen);
+      next.delete(row.id);
+      this.chosen = next;
+    }
+    void this.recorder.remove(row.shelfId);
+  };
+
+  cancelDelete = (): void => {
+    this.deleting = null;
   };
 
   pickFile = (event: Event): void => {
@@ -1032,10 +1253,49 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
             />
           </label>
         </div>
+        {{#if this.group}}
+          <nav class="breadcrumbs" aria-label="Folder">
+            <button
+              type="button"
+              class="icon-btn breadcrumbs__up"
+              aria-label="Up one folder"
+              data-test-shelf-up
+              {{on "click" (fn this.openGroup null)}}
+            >
+              <Icon @name="chevron" class="icon--back" />
+            </button>
+            <ol>
+              <li>
+                <button
+                  type="button"
+                  class="breadcrumbs__crumb"
+                  {{on "click" (fn this.openGroup null)}}
+                >My sounds</button>
+              </li>
+              <li>
+                <Icon @name="chevron" class="icon--s" />
+                <button
+                  type="button"
+                  class="breadcrumbs__crumb"
+                  aria-current="location"
+                  data-test-shelf-group={{this.group}}
+                >{{this.group}}</button>
+              </li>
+            </ol>
+          </nav>
+        {{/if}}
         {{#unless this.rows.length}}
-          <p class="sound-status" role="status" data-test-shelf-empty>You have
-            added no sounds yet.</p>
+          <p class="sound-status" role="status" data-test-shelf-empty>{{if
+              this.group
+              "No recordings yet."
+              "You have added no sounds yet."
+            }}</p>
         {{/unless}}
+        {{! one quiet line, always there on this tab, so the list does not move when it is filled in }}
+        <p
+          class="sound-storage truncate"
+          data-test-shelf-storage
+        >{{this.storage}}</p>
       {{/if}}
 
       {{#if this.notice}}
@@ -1138,6 +1398,31 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
         </div>
       {{/if}}
 
+      {{#if this.deleting}}
+        <div
+          class="sound-rename"
+          role="alertdialog"
+          aria-label="Delete {{this.deleting.name}}"
+          data-test-shelf-delete
+        >
+          <p class="sound-rename__problem">{{this.deleteText}}</p>
+          <div class="sound-rename__actions">
+            <button
+              type="button"
+              class="btn btn--s btn--solid"
+              data-test-shelf-delete-confirm
+              {{on "click" this.confirmDelete}}
+            >{{DELETE_CONFIRM}}</button>
+            <button
+              type="button"
+              class="btn btn--s btn--quiet"
+              data-test-shelf-delete-cancel
+              {{on "click" this.cancelDelete}}
+            >{{DELETE_CANCEL}}</button>
+          </div>
+        </div>
+      {{/if}}
+
       {{! template-lint-disable no-invalid-interactive no-pointer-down-event-binding }}
       <ul
         class="sound-list scroll-y"
@@ -1150,7 +1435,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
         {{on "keydown" this.onListKey}}
       >
         {{#each this.rows key="id" as |row index|}}
-          {{#if row.folder}}
+          {{#if row.isFolder}}
             <li
               class="sound-row"
               data-selected={{if (eq index this.selected) "true"}}
@@ -1195,6 +1480,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                   'Hear'
                 }} {{row.name}}"
                 aria-pressed={{if (this.isHearing row) "true" "false"}}
+                disabled={{row.unsaved}}
                 data-test-sound-hear={{row.name}}
                 {{on "click" (fn this.hear row index)}}
                 {{on "focus" (fn this.select index)}}
@@ -1220,9 +1506,25 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                   </svg></span>
               </button>
               <span class="sound-row__text">
-                <span class="sound-row__title truncate">{{row.name}}{{#if
-                    (this.isChosen row)
-                  }}<span class="sr-only">, selected</span>{{/if}}</span>
+                {{#if (eq this.shelfRenaming row.id)}}
+                  <input
+                    type="text"
+                    class="sound-row__rename"
+                    aria-label={{RENAME_LABEL}}
+                    autocomplete="off"
+                    spellcheck="false"
+                    value={{this.shelfRenameText}}
+                    data-test-shelf-rename-field
+                    {{focusNow}}
+                    {{on "input" this.onShelfRenameInput}}
+                    {{on "keydown" (fn this.onShelfRenameKey row)}}
+                    {{on "blur" (fn this.commitShelfRename row)}}
+                  />
+                {{else}}
+                  <span class="sound-row__title truncate">{{row.name}}{{#if
+                      (this.isChosen row)
+                    }}<span class="sr-only">, selected</span>{{/if}}</span>
+                {{/if}}
                 <span
                   class="sound-row__detail truncate"
                   title={{row.usedFull}}
@@ -1284,6 +1586,13 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                       {{on "click" (fn this.audio.retrySound row.name)}}
                     >Retry</button>
                   {{/if}}
+                {{else if row.unsaved}}
+                  <button
+                    type="button"
+                    class="btn btn--s btn--quiet sound-row__add"
+                    data-test-take-save-again={{row.name}}
+                    {{on "click" (fn this.saveAgain row)}}
+                  >{{ROW_SAVE_AGAIN}}</button>
                 {{else if (this.failure row)}}
                   <button
                     type="button"
@@ -1316,7 +1625,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                   this.target
                   "The selected track has no sampler to give a sound to"
                 }}
-                disabled={{if this.target false true}}
+                disabled={{if this.target (if row.unsaved true false) true}}
                 data-test-sound-use={{row.name}}
                 {{on "click" (fn this.use row index)}}
               >Use</button>
@@ -1327,6 +1636,14 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                   @items={{this.menuItems row.entry}}
                   @open={{this.isMenuOpen row.name}}
                   @onOpenChange={{fn this.setMenu row.name}}
+                />
+              {{else if row.shelfId}}
+                <PopupMenu
+                  class="sound-row__menu"
+                  @label="{{row.name}} menu"
+                  @items={{this.shelfMenuItems row}}
+                  @open={{this.isMenuOpen row.id}}
+                  @onOpenChange={{fn this.setMenu row.id}}
                 />
               {{/if}}
             </li>
