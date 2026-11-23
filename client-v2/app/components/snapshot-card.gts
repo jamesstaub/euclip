@@ -14,6 +14,8 @@ import {
 } from 'client-v2/project/schema';
 import { snapshotLetter } from 'client-v2/project/snapshot-picture';
 import type ArrangementService from 'client-v2/services/arrangement';
+import { snapshotTarget } from 'client-v2/midi/mapping';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type ProjectService from 'client-v2/services/project';
 import type SnapshotsService from 'client-v2/services/snapshots';
 
@@ -38,6 +40,7 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
   @service declare project: ProjectService;
   @service declare snapshots: SnapshotsService;
   @service declare arrangement: ArrangementService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked menuOpen = false;
   @tracked renaming = false;
@@ -157,7 +160,12 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
         separated: true,
         onSelect: this.askDelete,
       },
+      ...this.midiMap.menuItems(this.midiTarget),
     ];
+  }
+
+  get midiTarget(): string {
+    return snapshotTarget(this.snapshot.id);
   }
 
   /** Deleting asks first, in the card, when sections stand on the snapshot; otherwise it is one undo step away. */
@@ -220,6 +228,7 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
       class="card"
       data-state={{this.state}}
       data-scope={{if this.isProject "project" "track"}}
+      data-midi-learning={{if (this.midiMap.isLearning this.midiTarget) "true"}}
       data-test-snapshot={{this.snapshot.id}}
       ...attributes
     >

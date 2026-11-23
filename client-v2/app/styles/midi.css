@@ -1,0 +1,128 @@
+/*
+ * MIDI: the panel in the project menu, the mark of a target that is waiting for a message, and the
+ * menus of the strip and the transport, which open from a right click (and from the keyboard).
+ * Every mark has a cell of its own, so nothing moves when one blinks.
+ */
+
+.midi-panel {
+  display: block;
+}
+
+.midi-panel__state {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-6);
+  white-space: normal;
+}
+
+.midi-panel__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 40vh;
+  overflow-y: auto;
+}
+
+.midi-panel__input,
+.midi-panel__mapping {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-2);
+  min-inline-size: 0;
+}
+
+.midi-panel__toggle {
+  flex: none;
+}
+
+.midi-panel__name,
+.midi-panel__what {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  font-size: var(--font-size-6);
+}
+
+.midi-panel__channel {
+  flex: none;
+  inline-size: 4rem;
+  min-block-size: var(--target-min);
+}
+
+/* the activity mark: a square that is dim and blinks bright; the same size always */
+.midi-panel__activity {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  background: var(--light-blue);
+  opacity: 0.25;
+}
+
+.midi-panel__mappings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: var(--space-2);
+}
+
+.midi-panel__remove-all {
+  flex: none;
+}
+
+.midi-panel__source {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-7);
+  white-space: nowrap;
+}
+
+.midi-panel__cell {
+  flex: none;
+  inline-size: 4.25rem;
+  padding-inline: var(--space-1);
+}
+
+/* a mapping whose target is not in the script now: kept, and greyed */
+.midi-panel__mapping[data-missing] {
+  opacity: 0.5;
+}
+
+/* what is waiting for a message: an outline inside the box, which changes no size */
+[data-midi-learning="true"] {
+  outline: var(--border-width-3) solid var(--light-blue);
+  outline-offset: calc(-1 * var(--border-width-3));
+}
+
+/*
+ * The menu of a thing with no room for a button of its own (a channel strip's four controls, Play and
+ * Stop): its button is not drawn until it has the keyboard's focus; a right click (a long press, on a
+ * phone) opens the list, which hangs from the thing's corner.
+ */
+.midi-menu {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
+
+  & > .popup-menu__button:not(:focus-visible) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+  }
+
+  & > .menu {
+    inset-inline: 0 auto;
+  }
+}
+
+.channel-strip,
+.transport {
+  position: relative;
+}

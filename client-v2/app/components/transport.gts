@@ -1,7 +1,11 @@
 import Component from '@glimmer/component';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
+import { tracked } from '@glimmer/tracking';
 import Icon from 'client-v2/components/icon';
+import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
+import { transportTarget } from 'client-v2/midi/mapping';
+import { MIDI_STRINGS } from 'client-v2/midi/strings';
 import ownText from 'client-v2/modifiers/own-text';
 import { BPM_MAX, BPM_MIN } from 'client-v2/project/operations';
 import {
@@ -9,6 +13,7 @@ import {
   RECORD_TIME_LABEL,
 } from 'client-v2/audio/recording/strings';
 import type AudioService from 'client-v2/services/audio';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type RecorderService from 'client-v2/services/recorder';
 import type ProjectService from 'client-v2/services/project';
 
@@ -21,6 +26,46 @@ export default class Transport extends Component<TransportSignature> {
   @service declare audio: AudioService;
   @service declare project: ProjectService;
   @service declare recorder: RecorderService;
+  @service('midi-map') declare midiMap: MidiMapService;
+
+  /** The MIDI menu of Play and Stop: from a right click on either (a long press, on a phone), or its button. */
+  @tracked midiOpen = false;
+  @tracked midiOnly: 'play' | 'stop' | null = null;
+
+  get midiItems(): MenuItem[] {
+    const only = this.midiOnly;
+    return this.midiMap.sectionItems(
+      (only ? [only] : (['play', 'stop'] as const)).map((action) => ({
+        name: action === 'play' ? MIDI_STRINGS.play : MIDI_STRINGS.stop,
+        target: transportTarget(action),
+      })),
+    );
+  }
+
+  openPlayMenu = (event: Event): void => {
+    event.preventDefault();
+    this.midiOnly = 'play';
+    this.midiOpen = true;
+  };
+
+  openStopMenu = (event: Event): void => {
+    event.preventDefault();
+    this.midiOnly = 'stop';
+    this.midiOpen = true;
+  };
+
+  setMidiOpen = (open: boolean): void => {
+    this.midiOpen = open;
+    if (!open) this.midiOnly = null;
+  };
+
+  get learnPlay(): boolean {
+    return this.midiMap.isLearning(transportTarget('play'));
+  }
+
+  get learnStop(): boolean {
+    return this.midiMap.isLearning(transportTarget('stop'));
+  }
 
   // play() is called straight from the click: that is where a browser lets audio start
   play = (): void => this.audio.play();
@@ -60,13 +105,22 @@ export default class Transport extends Component<TransportSignature> {
       data-test-transport
       ...attributes
     >
+      <PopupMenu
+        class="midi-menu"
+        @label={{MIDI_STRINGS.menuFor "Transport"}}
+        @items={{this.midiItems}}
+        @open={{this.midiOpen}}
+        @onOpenChange={{this.setMidiOpen}}
+      />
       <button
         type="button"
         class="icon-btn transport__btn"
         aria-label="Play"
         aria-pressed={{if this.audio.playing "true" "false"}}
+        data-midi-learning={{if this.learnPlay "true"}}
         data-test-transport-play
         {{on "click" this.play}}
+        {{on "contextmenu" this.openPlayMenu}}
       >
         <Icon @name="play" />
       </button>
@@ -75,8 +129,10 @@ export default class Transport extends Component<TransportSignature> {
         class="icon-btn transport__btn"
         aria-label="Stop"
         title="Stop"
+        data-midi-learning={{if this.learnStop "true"}}
         data-test-transport-stop
         {{on "click" this.stop}}
+        {{on "contextmenu" this.openStopMenu}}
       >
         <Icon @name="stop" />
       </button>

@@ -5,7 +5,9 @@ import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import type { LaneView } from 'client-v2/audio/runner';
 import { GLIDE_MAPPING } from 'client-v2/controls/modes';
 import { glideBlockedItems, unitMenuItems } from 'client-v2/controls/unit-menu';
+import { controlTarget } from 'client-v2/midi/mapping';
 import type AudioService from 'client-v2/services/audio';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type ViewService from 'client-v2/services/view';
 
 export interface LaneMenuSignature {
@@ -26,6 +28,7 @@ export interface LaneMenuSignature {
 export default class LaneMenu extends Component<LaneMenuSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked open = false;
 
@@ -98,7 +101,7 @@ export default class LaneMenu extends Component<LaneMenuSignature> {
           }
         },
       },
-      { label: 'Learn MIDI (coming)', disabled: true },
+      ...this.midiMap.menuItems(controlTarget(scopeId, control.key)),
       ...follows,
       {
         id: 'reset-lane',

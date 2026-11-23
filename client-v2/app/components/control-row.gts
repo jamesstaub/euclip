@@ -17,7 +17,9 @@ import { mappingOf, numberOf } from 'client-v2/controls/view';
 import intoView from 'client-v2/modifiers/into-view';
 import onEscape from 'client-v2/modifiers/on-escape';
 import onOutside from 'client-v2/modifiers/on-outside';
+import { controlTarget } from 'client-v2/midi/mapping';
 import type AudioService from 'client-v2/services/audio';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type ViewService from 'client-v2/services/view';
 
 const Grid = stepGridWidget().component;
@@ -38,7 +40,7 @@ export interface ControlRowSignature {
 
 /**
  * One declared control in the controls pane: its label, the widget its kind names (from the registry),
- * a readout that can be typed into, and its menu (slider mode, reset, and MIDI learn to come). The menu
+ * a readout that can be typed into, and its menu (slider mode, glide, reset, MIDI learn). The menu
  * opens from its own button, and from a long press or a right click on the widget.
  *
  * A slider, knob or toggle on a parameter has a lane: its lane button (the multislider) opens it under
@@ -48,6 +50,7 @@ export interface ControlRowSignature {
 export default class ControlRow extends Component<ControlRowSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked menuOpen = false;
   /** the box that sets the control's glide is showing (opened from the menu) */
@@ -171,8 +174,13 @@ export default class ControlRow extends Component<ControlRowSignature> {
         disabled: control.line === undefined,
         onSelect: this.showInScript,
       },
-      { label: 'Learn MIDI (coming)', disabled: true },
+      ...this.midiMap.menuItems(this.midiTarget),
     ];
+  }
+
+  /** The key its MIDI mapping is kept under (midi/mapping.ts). */
+  get midiTarget(): string {
+    return controlTarget(this.args.scopeId, this.args.control.key);
   }
 
   /** Its lane, where it has one and the sequence it follows is in the script. */
@@ -262,6 +270,7 @@ export default class ControlRow extends Component<ControlRowSignature> {
       data-moved={{if this.effectiveText "true"}}
       data-linked={{if this.linked "true"}}
       data-waiting={{if @control.waiting "true"}}
+      data-midi-learning={{if (this.midiMap.isLearning this.midiTarget) "true"}}
       data-mode={{@control.mode}}
       title={{@control.waiting}}
       data-test-control={{@control.key}}

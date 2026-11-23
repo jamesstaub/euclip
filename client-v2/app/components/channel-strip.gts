@@ -3,16 +3,21 @@ import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
 import { modifier } from 'ember-modifier';
 import { service } from '@ember/service';
+import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import Slider from 'client-v2/components/ui/slider';
-import { mapping } from 'client-v2/controls/modes';
+import { LEVEL, PAN } from 'client-v2/controls/strip';
+import {
+  STRIP_PARTS,
+  stripTarget,
+  type StripPart,
+} from 'client-v2/midi/mapping';
+import { MIDI_STRINGS } from 'client-v2/midi/strings';
 import type { TrackDocument } from 'client-v2/project/schema';
 import type AudioService from 'client-v2/services/audio';
 import type ChainMetersService from 'client-v2/services/chain-meters';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type ProjectService from 'client-v2/services/project';
 
-/** The level fader: decibels, from silence to a little above unity. */
-const LEVEL = mapping('decibels', { min: 0, max: 1.5 });
-const PAN = mapping('linear', { min: -1, max: 1 });
 /** The strip as a column is 7rem wide; as a row it is the width of the footer. */
 const UPRIGHT_BELOW_PX = 200;
 
@@ -43,6 +48,52 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
   @service declare audio: AudioService;
   @service declare project: ProjectService;
   @service('chain-meters') declare meters: ChainMetersService;
+  @service('midi-map') declare midiMap: MidiMapService;
+
+  /** The MIDI menu is open, and for which of the four (null: all four, from its button). */
+  @tracked midiOpen = false;
+  @tracked midiPart: StripPart | null = null;
+
+  get midiItems(): MenuItem[] {
+    const parts = this.midiPart ? [this.midiPart] : STRIP_PARTS;
+    return this.midiMap.sectionItems(
+      parts.map((part) => ({
+        name: MIDI_STRINGS[part],
+        target: stripTarget(this.args.track.id, part),
+      })),
+    );
+  }
+
+  openMidi = (part: StripPart, event?: Event): void => {
+    event?.preventDefault();
+    this.midiPart = part;
+    this.midiOpen = true;
+  };
+
+  openLevelMenu = (): void => this.openMidi('level');
+  openPanMenu = (): void => this.openMidi('pan');
+  openMuteMenu = (event: Event): void => this.openMidi('mute', event);
+  openSoloMenu = (event: Event): void => this.openMidi('solo', event);
+
+  setMidiOpen = (open: boolean): void => {
+    this.midiOpen = open;
+    if (!open) this.midiPart = null;
+  };
+
+  learning = (part: StripPart): boolean =>
+    this.midiMap.isLearning(stripTarget(this.args.track.id, part));
+  get learnLevel(): boolean {
+    return this.learning('level');
+  }
+  get learnPan(): boolean {
+    return this.learning('pan');
+  }
+  get learnMute(): boolean {
+    return this.learning('mute');
+  }
+  get learnSolo(): boolean {
+    return this.learning('solo');
+  }
 
   /** Nothing the track's script makes goes to `channel`: the strip's level and pan do nothing. */
   get idle(): boolean {
@@ -126,19 +177,30 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             class="btn channel-strip__switch channel-strip__switch--mute"
             aria-pressed={{if @track.mute "true" "false"}}
             aria-label="Mute track"
+            data-midi-learning={{if this.learnMute "true"}}
             data-test-strip-mute
             {{on "click" this.toggleMute}}
+            {{on "contextmenu" this.openMuteMenu}}
           >M</button>
           <button
             type="button"
             class="btn channel-strip__switch channel-strip__switch--solo"
             aria-pressed={{if @track.solo "true" "false"}}
             aria-label="Solo track"
+            data-midi-learning={{if this.learnSolo "true"}}
             data-test-strip-solo
             {{on "click" this.toggleSolo}}
+            {{on "contextmenu" this.openSoloMenu}}
           >S</button>
         </div>
       </div>
+      <PopupMenu
+        class="midi-menu"
+        @label={{MIDI_STRINGS.menuFor "Channel"}}
+        @items={{this.midiItems}}
+        @open={{this.midiOpen}}
+        @onOpenChange={{this.setMidiOpen}}
+      />
       {{#if this.idle}}
         <p
           class="channel-strip__idle"
@@ -162,6 +224,8 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
               @orientation={{if this.upright "vertical" "horizontal"}}
               @onChange={{this.setLevel}}
               @onReset={{this.resetLevel}}
+              @onMenu={{this.openLevelMenu}}
+              data-midi-learning={{if this.learnLevel "true"}}
               data-test-strip-level
             />
             {{! post fader: what leaves the strip, after its level and pan }}
@@ -183,6 +247,8 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             @label="Track pan"
             @onChange={{this.setPan}}
             @onReset={{this.resetPan}}
+            @onMenu={{this.openPanMenu}}
+            data-midi-learning={{if this.learnPan "true"}}
             data-test-strip-pan
           />
           <output>{{panText @track.pan}}</output>

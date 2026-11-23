@@ -4,6 +4,8 @@ import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import Icon from 'client-v2/components/icon';
+import MidiPanel from 'client-v2/components/midi-panel';
+import { MIDI_STRINGS } from 'client-v2/midi/strings';
 import onOutside from 'client-v2/modifiers/on-outside';
 import ownText from 'client-v2/modifiers/own-text';
 import {
@@ -16,6 +18,7 @@ import { WELCOME_TEXT } from 'client-v2/help/welcome-text';
 import { REFERENCE_TEXT } from 'client-v2/help/reference-text';
 import { TOUR_TEXT } from 'client-v2/help/tour-text';
 import type HelpService from 'client-v2/services/help';
+import type MidiService from 'client-v2/services/midi';
 import { STARTERS, emptyProject } from 'client-v2/project/starters';
 import { STARTERS_TEXT, STARTER_TEXTS } from 'client-v2/help/starters-text';
 import type { ProjectInfo } from 'client-v2/project/storage';
@@ -62,9 +65,11 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
   @service declare help: HelpService;
+  @service declare midi: MidiService;
 
   @tracked open = false;
-  @tracked panel: 'menu' | 'projects' | 'new' | 'help' = 'menu';
+  @tracked panel: 'menu' | 'projects' | 'new' | 'help' | 'midi' = 'menu';
+  midiText = MIDI_STRINGS;
   helpText = {
     ...WELCOME_TEXT,
     tour: TOUR_TEXT.menuItem,
@@ -176,6 +181,12 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
       this.confirming = undefined;
       this.panel = 'projects';
     });
+
+  /** The MIDI panel: opening it is what asks the browser for MIDI (nothing is asked before). */
+  showMidi = (): void => {
+    this.panel = 'midi';
+    void this.midi.request();
+  };
 
   showHelp = (): void => {
     this.panel = 'help';
@@ -377,6 +388,24 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
             <button
               type="button"
               class="menu__item menu__separated"
+              disabled={{if this.midi.usable false true}}
+              aria-describedby={{unless
+                this.midi.usable
+                "project-menu-midi-why"
+              }}
+              data-test-midi-menu
+              {{on "click" this.showMidi}}
+            >{{this.midiText.menuItem}}</button>
+            {{#unless this.midi.usable}}
+              <span
+                class="sr-only"
+                id="project-menu-midi-why"
+                data-test-midi-why
+              >{{this.midiText.unavailable}}</span>
+            {{/unless}}
+            <button
+              type="button"
+              class="menu__item"
               data-test-help
               {{on "click" this.showHelp}}
             >{{this.helpText.helpMenu}}…</button>
@@ -386,6 +415,8 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
                 role="status"
               >{{this.saveText}}</span>
             </p>
+          {{else if (is this.panel "midi")}}
+            <MidiPanel @onBack={{this.showMenu}} />
           {{else if (is this.panel "help")}}
             <button
               type="button"

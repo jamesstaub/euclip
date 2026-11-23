@@ -1214,7 +1214,7 @@ stepGrid('ones');
           'Reset glide',
           'Reset',
           'Show in script',
-          'Learn MIDI (coming)',
+          'MIDI is not available in this browser',
         ],
       );
       assert
@@ -1224,7 +1224,7 @@ stepGrid('ones');
         .dom('[data-test-menu-item="Reset"]')
         .hasAria('disabled', 'true', 'nothing stored: nothing to reset');
       assert
-        .dom('[data-test-menu-item="Learn MIDI (coming)"]')
+        .dom('[data-test-menu-item="MIDI is not available in this browser"]')
         .hasAria('disabled', 'true');
 
       await click('[data-test-menu-item="Note"]');
@@ -1820,7 +1820,7 @@ slider(__.bus('drums'), 'gain');
               !/glide/i.test(label ?? '') &&
               !/^(Single value|Per step)/.test(label ?? '') &&
               label !== 'Show in script' &&
-              label !== 'Learn MIDI (coming)',
+              label !== 'MIDI is not available in this browser',
           );
         await triggerKeyEvent('[role="menu"]', 'keydown', 'Escape');
         return items;
