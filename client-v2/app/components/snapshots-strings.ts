@@ -39,4 +39,48 @@ export const SNAPSHOT_STRINGS = {
   stateCurrent: 'current',
   stateChanged: 'current, changed since',
   stateArmed: 'armed: recalls at the next bar. Press again to cancel',
+  /** deleting a snapshot that sections stand on: asked in the pad itself */
+  deleteUsed: (sections: number): string =>
+    sections === 1 ? 'Removes 1 section' : `Removes ${sections} sections`,
+  deleteAsk: (name: string, sections: number): string =>
+    `Delete ${name}? It also removes ${sections === 1 ? '1 section' : `${sections} sections`} of the arrangement`,
+  deleteConfirm: 'Delete',
+  deleteCancel: 'Keep',
+  /** the arrangement (the drawer's second row) */
+  arrangement: 'Arrangement',
+  sections: 'Sections',
+  playMode: 'Play mode',
+  modeLoop: 'Loop',
+  modeSong: 'Song',
+  modeLoopLabel: 'Loop: play the pattern round, ignoring the arrangement',
+  modeSongLabel: 'Song: play the sections in order',
+  repeat: 'Repeat',
+  repeatLabel: 'Repeat: go back to the first section after the last',
+  addSection: 'Add section',
+  addSectionShort: '+',
+  /** the phone's switch between the drawer's two rows */
+  viewGroup: 'Drawer view',
+  viewSnapshots: 'Snapshots',
+  viewArrangement: 'Arrangement',
+  barsText: (bars: number): string => (bars === 1 ? '1 bar' : `${bars} bars`),
+  barsField: (name: string): string => `Bars of ${name}`,
+  sectionMenu: (name: string): string => `Menu for section ${name}`,
+  noSnapshot: 'No snapshot',
+  menuSnapshot: 'Snapshot',
+  moveLeft: 'Move left',
+  moveRight: 'Move right',
+  duplicate: 'Duplicate',
+  removeSection: 'Remove',
+  /** the section's accessible name */
+  sectionLabel: (
+    name: string,
+    bars: number,
+    order: number,
+    of: number,
+    state: string | null,
+  ): string =>
+    `${name}, ${bars === 1 ? '1 bar' : `${bars} bars`}, section ${order} of ${of}${state ? `, ${state}` : ''}`,
+  stateSelected: 'selected: Play starts here',
+  statePlaying: (bar: number, bars: number): string =>
+    `playing, bar ${bar} of ${bars}`,
 } as const;

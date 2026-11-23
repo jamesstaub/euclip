@@ -1,11 +1,11 @@
 /*
  * The snapshots drawer: between the project bar and the track rows. Its height is fixed (the pads' row
- * and, when there is one, the arrangement's row), so opening it moves the track list by a known amount
- * and nothing inside it changes height: not with no pads, not with thirty. The pads scroll sideways;
- * + / Update / Quantise stay where they are.
+ * and the arrangement's row, both always there), so opening it moves the track list by a known amount
+ * and nothing inside it changes height: not with no pads, not with thirty, not with forty sections.
+ * The pads and the sections scroll sideways; + / Update / Quantise and the arrangement's controls stay
+ * where they are.
  *
- * Room for the arrangement: the second row of the drawer's grid (`.snapshots__arrangement`). It has no
- * height until there is something to put in it: the arrangement sets --arrangement-height when it exists.
+ * The phone has one compact row: a two-option switch flips it between the pads and the arrangement.
  */
 
 .snapshots {
@@ -13,10 +13,14 @@
   --snapshot-pad-h: 4.5rem;
   --snapshot-scroll: 0.75rem; /* below the pads: the sideways scroll bar's place, empty or not */
   --snapshot-pad-y: var(--space-2); /* the drawer's padding above and below */
-  --arrangement-height: 0rem;
+  --arrangement-height: calc(
+    var(--snapshot-pad-h) + var(--snapshot-scroll)
+  ); /* always there */
 
   display: grid;
-  grid-template-rows: auto var(--arrangement-height);
+  grid-template-rows: calc(var(--snapshot-pad-h) + var(--snapshot-scroll)) var(
+      --arrangement-height
+    );
   block-size: calc(
     var(--snapshot-pad-h) + var(--snapshot-scroll) + var(--snapshot-pad-y) * 2 +
       var(--arrangement-height)
@@ -170,9 +174,206 @@
   color: var(--text-muted);
 }
 
+/* the phone's switch: not on a wide screen */
+.snapshots__view {
+  display: none;
+  flex: none;
+  gap: var(--space-1);
+}
+
+/* the question asked in a pad before a delete that takes sections with it: the pad's size, over the pad */
+.snapshots__confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template:
+    "text text" 1fr
+    "yes no" auto / 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-accent);
+  background: var(--near-black);
+  color: var(--text-on-dark);
+}
+
+.snapshots__confirm-text {
+  grid-area: text;
+  overflow: hidden;
+  font-size: var(--font-size-7);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snapshots__confirm .btn {
+  min-inline-size: 0;
+  padding-inline: var(--space-1);
+}
+
+/* ---- the arrangement: the drawer's second row ---- */
+
 .snapshots__arrangement {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
   min-block-size: 0;
   min-inline-size: 0;
+}
+
+.arrangement {
+  --section-bar-w: 3.5rem; /* a bar's width in a block */
+  --section-min-w: 7rem; /* what one bar still gets: its name, its count and its menu fit */
+}
+
+.arrangement__tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 15rem;
+}
+
+.arrangement__mode {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* the bar counter ("3/8"): a fixed cell, so the controls beside it never move */
+.arrangement__bar {
+  inline-size: 3rem;
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.arrangement__sections {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  padding-block-end: var(--snapshot-scroll);
+  block-size: calc(var(--snapshot-pad-h) + var(--snapshot-scroll));
+  list-style: none;
+}
+
+/* one section: as wide as its bars (and no less than a pressable block) */
+.arrangement__block {
+  position: relative;
+  flex: none;
+  inline-size: max(
+    var(--section-min-w),
+    calc(var(--bars, 1) * var(--section-bar-w))
+  );
+  block-size: var(--snapshot-pad-h);
+  overflow: hidden;
+}
+
+.arrangement__block:has(.menu) {
+  overflow: visible; /* (the menu opens above, outside the block) */
+}
+
+.arrangement__pick {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-accent);
+  background: var(--medium-gray);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+  text-align: start;
+
+  &:hover,
+  &:active {
+    background: var(--black-30);
+  }
+
+  /* the one Play starts at */
+  &[aria-pressed="true"] {
+    background: var(--yellow);
+    color: var(--text-on-accent);
+  }
+
+  /* the one that sounds */
+  &[aria-current="true"] {
+    border-color: var(--light-blue);
+  }
+
+  &[data-missing="true"] {
+    color: var(--text-muted);
+  }
+}
+
+.arrangement__name {
+  display: block;
+  padding-inline-end: var(--target-min);
+  overflow: hidden;
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the bar count is the number entry, at the foot of the block */
+.arrangement__bars {
+  position: absolute;
+  inset-block-end: var(--border-width-2);
+  inset-inline-start: var(--border-width-2);
+  inline-size: 4.5rem;
+  color: inherit;
+}
+
+.arrangement__block:has([aria-pressed="true"]) .arrangement__bars {
+  color: var(--text-on-accent);
+}
+
+.arrangement__menu {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: var(--yellow);
+}
+
+.arrangement__block:has([aria-pressed="true"]) .arrangement__menu {
+  color: var(--text-on-accent);
+}
+
+/* the playhead: a line carried across the block by a transform alone, once per section */
+.arrangement__head {
+  position: absolute;
+  inset: var(--border-width-2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.arrangement__line {
+  position: absolute;
+  inset: 0;
+  border-inline-end: var(--border-width-2) solid var(--light-blue);
+  animation: arrangement-playhead calc(var(--section-seconds, 2) * 1s) linear
+    infinite;
+}
+
+@keyframes arrangement-playhead {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrangement__line {
+    animation: none;
+    display: none; /* the block's blue outline and the bar counter say where it is */
+  }
 }
 
 /* the phone: one compact row at the smallest target's height */
@@ -228,5 +429,71 @@
 
   & .snapshots__rename {
     block-size: calc(var(--target-min) - var(--border-width-2) * 2);
+  }
+
+  /* one row, one view at a time */
+  --arrangement-height: 0rem;
+
+  grid-template-rows: var(--target-min);
+
+  & .snapshots__view {
+    display: flex;
+  }
+
+  & .snapshots__arrangement {
+    display: none;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  &[data-view="arrangement"] .snapshots__row {
+    display: none;
+  }
+
+  &[data-view="arrangement"] .snapshots__arrangement {
+    display: flex;
+  }
+
+  & .arrangement {
+    --section-bar-w: 2.5rem;
+    --section-min-w: 9.5rem;
+  }
+
+  & .arrangement__tools {
+    flex-wrap: nowrap;
+    max-inline-size: none;
+    gap: var(--space-1);
+  }
+
+  & .arrangement__bar {
+    inline-size: 2.25rem;
+  }
+
+  & .arrangement__sections {
+    --snapshot-scroll: 0rem;
+
+    align-items: stretch;
+    scrollbar-width: none;
+  }
+
+  & .arrangement__sections::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* name, then the count, then the menu: one line at the target's height */
+  & .arrangement__name {
+    display: block;
+    padding-inline-end: calc(4.5rem + var(--target-min));
+    line-height: calc(var(--target-min) - var(--space-2));
+  }
+
+  & .arrangement__pick {
+    padding-block: 0;
+  }
+
+  & .arrangement__bars {
+    inset-inline: auto var(--target-min);
+    inset-block: 0 auto;
+    inline-size: 4rem;
   }
 }
