@@ -16,6 +16,8 @@ import {
   type SourceView,
 } from 'client-v2/audio/runner';
 import config from 'client-v2/config/environment';
+import { CaptureTap, type Tap } from 'client-v2/audio/recording/tap';
+import { NO_WORKLET, TAP_FAILED } from 'client-v2/audio/recording/strings';
 import { LibraryClient } from 'client-v2/library/client';
 import { newTrack } from 'client-v2/project/default-project';
 import {
@@ -106,6 +108,15 @@ export default class AudioService extends Service {
 
   @tracked ready = false;
   @tracked playing = false;
+
+  /**
+   * The recording tap on the main output, once it is made; null before that, or when it could not be
+   * (then `tapError` says why). Tests put a stand-in here.
+   */
+  @tracked tap: Tap | null = null;
+  @tracked tapError: string | null = null;
+  #capture: CaptureTap | undefined;
+  readonly #stopListeners = new Set<() => void>();
   @tracked private revision = 0;
   @tracked private playheadRevision = 0;
 
@@ -160,6 +171,8 @@ export default class AudioService extends Service {
       engine.transport.on('stop', () => (this.playing = false)),
     );
     await runner.start();
+    await this.#makeTap(engine);
+    if (isDestroying(this)) return;
     if (!engine.offline) {
       // For poking at the running project from the browser's console, and for the scripts that drive
       // the real app: `euclip.engine.transport.position`, `euclip.project()`.
@@ -175,8 +188,36 @@ export default class AudioService extends Service {
     this.#changed();
   }
 
+  /**
+   * The tap is a side branch of the main bus's output, which is after everything (every track, the main
+   * script's inserts, the main level) and outside every script's scope: a script rebuilt during a take
+   * does not touch it. It listens; what the main bus feeds is not changed.
+   */
+  async #makeTap(engine: Engine): Promise<void> {
+    if (!engine.context.audioWorklet) {
+      this.tapError = NO_WORKLET;
+      return;
+    }
+    try {
+      const capture = await CaptureTap.create(
+        engine.context,
+        engine.bus('main').output,
+      );
+      if (isDestroying(this)) {
+        capture.dispose();
+        return;
+      }
+      this.#capture = capture;
+      this.tap ??= capture;
+    } catch (error) {
+      console.warn('Euclip: recording is not available.', error);
+      this.tapError = TAP_FAILED;
+    }
+  }
+
   willDestroy(): void {
     super.willDestroy();
+    this.#capture?.dispose();
     clearTimeout(this.#hearTimer);
     for (const { timer, token } of this.#pending.values()) {
       clearTimeout(timer);
@@ -234,6 +275,13 @@ export default class AudioService extends Service {
     this.playing = false;
     // a Stop cancels what the song player had waiting and puts it back at the start
     this.arrangement.reset();
+    for (const listener of [...this.#stopListeners]) listener();
+  }
+
+  /** Calls back whenever `stop` is called (by hand, at the end of a song, or by the loop guard). */
+  onStop(listener: () => void): () => void {
+    this.#stopListeners.add(listener);
+    return () => this.#stopListeners.delete(listener);
   }
 
   toggle(): void {
@@ -249,7 +297,7 @@ export default class AudioService extends Service {
    * running (nothing is waiting for a bar then).
    */
   atNextBar(
-    callback: () => void,
+    callback: (event: { time: number }) => void,
     /** the transport stopped before the bar came: nothing will call back */
     onStopped?: () => void,
   ): (() => void) | null {
@@ -263,10 +311,10 @@ export default class AudioService extends Service {
     };
     const off = transport.every(
       '1 bar',
-      () => {
+      (event) => {
         if (fired) return;
         done();
-        callback();
+        callback(event);
       },
       { order: -1000 },
     );

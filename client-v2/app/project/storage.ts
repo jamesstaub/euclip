@@ -83,6 +83,8 @@ export abstract class ProjectStorage {
 export interface FileStorage {
   /** Resolves true when the bytes were written. */
   put(id: string, file: StoredFile): Promise<boolean>;
+  /** Changes a kept file's name (nothing else of it). Resolves true when it was. */
+  rename(id: string, name: string): Promise<boolean>;
   get(id: string): Promise<StoredFile | null>;
   delete(id: string): Promise<void>;
   /**
@@ -102,6 +104,10 @@ export interface ShelfEntry {
   size: number;
   /** when it was added (ms since 1970); 0 for a file added before that was kept */
   added: number;
+  /** the folder of My sounds it is in ("Recordings"); none for a file the person added */
+  group?: string;
+  /** seconds, when it is known without decoding (a recording's is) */
+  duration?: number;
 }
 
 export interface StoredFile {
@@ -112,6 +118,8 @@ export interface StoredFile {
   type: string;
   /** when it was added (ms since 1970) */
   added?: number;
+  group?: string;
+  duration?: number;
 }
 
 const STORE = 'projects';
@@ -347,6 +355,8 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
             name: file.name,
             type: file.type,
             added: file.added ?? Date.now(),
+            ...(file.group === undefined ? {} : { group: file.group }),
+            ...(file.duration === undefined ? {} : { duration: file.duration }),
           },
           id,
         );
@@ -361,7 +371,16 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
     }
   }
 
-  async get(id: string): Promise<StoredFile | null> {
+  async rename(id: string, name: string): Promise<boolean> {
+    const file = await this.#read(id);
+    return file ? this.put(id, { ...file, name }) : false;
+  }
+
+  get(id: string): Promise<StoredFile | null> {
+    return this.#read(id);
+  }
+
+  async #read(id: string): Promise<StoredFile | null> {
     try {
       const db = await this.#open();
       try {
@@ -375,6 +394,10 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
               name: String(file.name ?? ''),
               type: String(file.type ?? ''),
               added: Number(file.added ?? 0),
+              ...(typeof file.group === 'string' ? { group: file.group } : {}),
+              ...(typeof file.duration === 'number'
+                ? { duration: file.duration }
+                : {}),
             }
           : null;
       } finally {
@@ -424,6 +447,12 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
                 type: String(file.type ?? ''),
                 size: file.bytes.byteLength,
                 added: Number(file.added ?? 0),
+                ...(typeof file.group === 'string'
+                  ? { group: file.group }
+                  : {}),
+                ...(typeof file.duration === 'number'
+                  ? { duration: file.duration }
+                  : {}),
               });
             }
             cursor.continue();
@@ -467,6 +496,13 @@ export class MemoryFiles implements FileStorage {
     );
   }
 
+  rename(id: string, name: string): Promise<boolean> {
+    const file = this.files.get(id);
+    if (!file) return Promise.resolve(false);
+    this.files.set(id, { ...file, name });
+    return Promise.resolve(true);
+  }
+
   delete(id: string): Promise<void> {
     this.files.delete(id);
     return Promise.resolve();
@@ -480,6 +516,8 @@ export class MemoryFiles implements FileStorage {
         type: file.type,
         size: file.bytes.byteLength,
         added: file.added ?? 0,
+        ...(file.group === undefined ? {} : { group: file.group }),
+        ...(file.duration === undefined ? {} : { duration: file.duration }),
       })),
     );
   }

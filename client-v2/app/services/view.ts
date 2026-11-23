@@ -341,6 +341,32 @@ export default class ViewService extends Service {
   /** Opens the sidebar: set by the app shell, which owns whether it is open. */
   openSounds: (() => void) | null = null;
 
+  /** The folder of My sounds that is open ("Recordings"), or null for the shelf's top. */
+  @tracked shelfGroup: string | null = null;
+
+  /** Whether the sound browser is on screen: kept by the browser itself. */
+  @tracked soundsOpen = false;
+
+  /** A recording was saved while the browser was closed, and has not been seen: the Sounds button says so. */
+  @tracked newRecording = false;
+
+  /** A shelf file (its id) the browser should select once it lists it: the take just saved. */
+  @tracked showRecording: string | null = null;
+
+  /**
+   * A take was saved. If the browser is open it goes to the take (My sounds, Recordings, the take
+   * selected); if not, it is only marked, and the mark goes when the take has been seen.
+   */
+  recordingSaved(id: string, group: string): void {
+    if (this.soundsOpen) {
+      this.soundsTab = 'mine';
+      this.shelfGroup = group;
+      this.showRecording = id;
+    } else {
+      this.newRecording = true;
+    }
+  }
+
   /** Browse… from a sampler's picker: the library, aimed at that sampler. */
   browseSounds(scopeId: string, key: string): void {
     this.soundTarget = { scopeId, key };

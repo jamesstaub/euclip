@@ -27,7 +27,10 @@ export function sampleNameFor(
   fileName: string,
   taken: Iterable<string>,
 ): string {
-  const stem = fileName.replace(/\.[a-z0-9]{1,5}$/i, '');
+  const stem = fileName.replace(
+    /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|aif|aiff|webm)$/i,
+    '',
+  );
   let base = stem
     .normalize('NFKD')
     .replace(/[^\x20-\x7e]/g, '')
