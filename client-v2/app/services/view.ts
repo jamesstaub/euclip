@@ -34,6 +34,8 @@ interface Stored {
   selectedTrack?: unknown;
   welcomeSeen?: unknown;
   referenceOpen?: unknown;
+  snapshotsOpen?: unknown;
+  snapQuantise?: unknown;
 }
 
 /** How tall the phone's track sheet is when it is open: half the screen, or up to the project bar. */
@@ -113,6 +115,28 @@ export default class ViewService extends Service {
   setReferenceOpen(open: boolean): void {
     if (this.referenceOpen === open) return;
     this.referenceOpen = open;
+    this.#save();
+  }
+
+  /** Whether the snapshots drawer is open under the project bar. Remembered with the rest of the view. */
+  @tracked snapshotsOpen = this.#stored.snapshotsOpen === true;
+
+  setSnapshotsOpen(open: boolean): void {
+    if (this.snapshotsOpen === open) return;
+    this.snapshotsOpen = open;
+    this.#save();
+  }
+
+  /**
+   * Whether recalling a snapshot while playing waits for the next bar ('bar', the default) or is at
+   * once ('off'). Remembered; a setting of the person and the device, not of the project.
+   */
+  @tracked snapQuantise: 'bar' | 'off' =
+    this.#stored.snapQuantise === 'off' ? 'off' : 'bar';
+
+  setSnapQuantise(mode: 'bar' | 'off'): void {
+    if (this.snapQuantise === mode) return;
+    this.snapQuantise = mode;
     this.#save();
   }
 
@@ -509,6 +533,8 @@ export default class ViewService extends Service {
           selectedTrack: this.selectedTrack,
           welcomeSeen: this.welcomeSeen,
           referenceOpen: this.referenceOpen,
+          snapshotsOpen: this.snapshotsOpen,
+          snapQuantise: this.snapQuantise,
           // (only a phone remembers whether the footer was open: elsewhere it starts open)
           sheetOpen: this.phone ? this.opened : this.#stored.sheetOpen,
         }),

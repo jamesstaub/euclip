@@ -31,7 +31,11 @@ import {
 import type { ShelfEntry } from 'client-v2/project/storage';
 import { setLiveCatalog } from 'client-v2/editor/live-catalog';
 import type { DeclarationWarning } from 'client-v2/controls/declarations';
-import type { SampleSource, StoredValue } from 'client-v2/project/schema';
+import type {
+  ControlState,
+  SampleSource,
+  StoredValue,
+} from 'client-v2/project/schema';
 import type ProjectService from 'client-v2/services/project';
 import type ChainMetersService from 'client-v2/services/chain-meters';
 import type SourceScopeService from 'client-v2/services/source-scope';
@@ -219,6 +223,64 @@ export default class AudioService extends Service {
   toggle(): void {
     if (this.playing) this.stop();
     else this.play();
+  }
+
+  /**
+   * Calls back once at the next bar line of the transport, on the scheduler's clock: the callback runs
+   * as the sequences' step callbacks do, ahead of the sound by the look-ahead, and before the first
+   * step of that bar is read (it is ordered first among what is scheduled for the same moment), so
+   * what it changes is in time for that bar. Returns a way to cancel; null when the transport is not
+   * running (nothing is waiting for a bar then).
+   */
+  atNextBar(
+    callback: () => void,
+    /** the transport stopped before the bar came: nothing will call back */
+    onStopped?: () => void,
+  ): (() => void) | null {
+    const transport = this.engine?.transport;
+    if (!transport || transport.state !== 'started') return null;
+    let fired = false;
+    const done = (): void => {
+      fired = true;
+      off();
+      offStop();
+    };
+    const off = transport.every(
+      '1 bar',
+      () => {
+        if (fired) return;
+        done();
+        callback();
+      },
+      { order: -1000 },
+    );
+    const offStop = transport.on('stop', () => {
+      if (fired) return;
+      done();
+      onStopped?.();
+    });
+    return done;
+  }
+
+  /** Whether the named sounds of the pool are decoded: a recall that names only these swaps at once. */
+  soundsLoaded(names: readonly string[]): boolean {
+    return this.runner?.soundsLoaded(names) ?? true;
+  }
+
+  /** Resolves once the named sounds have loaded (or failed): a recall waits for this, then swaps. */
+  async preloadSounds(names: readonly string[]): Promise<void> {
+    await this.runner?.preloadSounds(names);
+  }
+
+  /** What the running scripts give the controls the project holds nothing for (see the runner's `effectiveValues`). */
+  effectiveValues(scopeId: string): Record<string, ControlState> {
+    return this.runner?.effectiveValues(scopeId) ?? {};
+  }
+
+  /** Whether the running script of a scope declares a control by its key (true before any script has built). */
+  declares(scopeId: string, key: string): boolean {
+    if (!this.runner?.isBuilt(scopeId)) return true;
+    return this.runner.declares(scopeId, key);
   }
 
   // --- What the UI shows ----------------------------------------------------------------------------

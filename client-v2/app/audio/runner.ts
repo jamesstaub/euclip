@@ -48,6 +48,7 @@ import { type Operation } from 'client-v2/project/operations';
 import {
   PROJECT_SCOPE,
   stepGridKey,
+  type ControlState,
   type StoredValue,
 } from 'client-v2/project/schema';
 import type {
@@ -474,6 +475,17 @@ export class ProjectRunner {
         }
         break;
       }
+      case 'recallSnapshot':
+        // each change as it would be alone: a control follows with its usual smoothing, a strip
+        // moves, a grid takes its shape. No script runs again.
+        for (const part of op.ops) this.handle(part, fromScript);
+        break;
+      case 'addSnapshot':
+      case 'renameSnapshot':
+      case 'setSnapshotValues':
+      case 'removeSnapshot':
+        // (values kept in the document: nothing sounds differently)
+        break;
       case 'setScript':
       case 'renameTrack':
       case 'setProjectName':
@@ -1073,6 +1085,59 @@ export class ProjectRunner {
 
   stopHearing(): void {
     this.#parts.sounds.stopHearing();
+  }
+
+  /**
+   * What the running script gives a scope's controls where the project holds nothing for them: a
+   * control's value, a grid's steps and its shape, a lane's (empty) steps. A snapshot takes these with
+   * the stored values, so that recalling it puts a control that has since been moved back to where it
+   * was, which is the script's value, not "no value".
+   */
+  effectiveValues(scopeId: string): Record<string, ControlState> {
+    const out: Record<string, ControlState> = {};
+    const held = valuesOf(this.#host.getDoc(), scopeId)?.controls ?? {};
+    for (const view of this.allControls(scopeId)) {
+      const entry: ControlState = {};
+      if (!view.stored) entry.value = view.value;
+      if (view.lane && held[view.key]?.options?.stepValues === undefined) {
+        entry.options = { stepValues: [] };
+      }
+      if (Object.keys(entry).length > 0) out[view.key] = entry;
+    }
+    for (const grid of this.stepGrids(scopeId)) {
+      const entry: ControlState = {};
+      if (!grid.stored) entry.value = [...grid.steps];
+      const options: NonNullable<ControlState['options']> = {};
+      if (!grid.lengthStored) options.length = grid.scriptLength;
+      if (!grid.stepStored && grid.step !== null) options.step = grid.step;
+      if (Object.keys(options).length > 0) entry.options = options;
+      if (Object.keys(entry).length > 0) out[grid.key] = entry;
+    }
+    return out;
+  }
+
+  /** Whether the running script of a scope declares a control (a step grid too) by its key. */
+  declares(scopeId: string, key: string): boolean {
+    const runtime = this.#scopes.get(scopeId);
+    return runtime?.declarations.some((d) => d.key === key) ?? false;
+  }
+
+  /** Whether the named sounds of the pool are all decoded: what a recall that names them can swap in at once. */
+  soundsLoaded(names: readonly string[]): boolean {
+    return names.every((name) => {
+      const ref = this.engine.buffers.get(name);
+      return ref !== undefined && ref.buffer !== null;
+    });
+  }
+
+  /** Resolves when the named sounds have loaded (or failed): a recall waits for this, then swaps. */
+  async preloadSounds(names: readonly string[]): Promise<void> {
+    this.#parts.sounds.loadSamples(this.#host.getDoc());
+    await Promise.allSettled(
+      names.map(
+        (name) => this.engine.buffers.get(name)?.ready ?? Promise.resolve(),
+      ),
+    );
   }
 
   /** Resolves when every sound of the pool has loaded (or failed). For tests and offline rendering. */
