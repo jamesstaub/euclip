@@ -6,6 +6,7 @@ import AppHeader from 'client-v2/components/app-header';
 import ScriptReference from 'client-v2/components/script-reference';
 import Tour from 'client-v2/components/tour';
 import WelcomeDialog from 'client-v2/components/welcome-dialog';
+import SongView from 'client-v2/components/song-view';
 import SoundBrowser from 'client-v2/components/sound-browser';
 import TrackFooter from 'client-v2/components/track-footer';
 import TrackRail from 'client-v2/components/track-rail';
@@ -58,6 +59,11 @@ export default class AppShell extends Component<AppShellSignature> {
   /** The rows show signal chains, not steps (the project bar's Seq / Signal). */
   get showChains(): boolean {
     return this.view.rowsView === 'chain';
+  }
+
+  /** The stage shows the Song view (the project bar's Song), not the track rows. */
+  get showSong(): boolean {
+    return this.view.rowsView === 'song';
   }
 
   @tracked sidebarOpen =
@@ -266,26 +272,31 @@ export default class AppShell extends Component<AppShellSignature> {
         />
       {{/if}}
 
-      {{#if this.view.phone}}
-        <TrackRail
-          class="app-shell__rail"
+      {{#if this.showSong}}
+        {{! the Song view is the whole stage: the rail has no track to choose here }}
+        <SongView class="app-shell__song" />
+      {{else}}
+        {{#if this.view.phone}}
+          <TrackRail
+            class="app-shell__rail"
+            @tracks={{this.project.tracks}}
+            @selectedId={{this.selectedId}}
+            @onSelect={{this.select}}
+            @onNewTrack={{this.addTrack}}
+          />
+        {{/if}}
+
+        <TrackList
+          class="app-shell__tracks"
           @tracks={{this.project.tracks}}
           @selectedId={{this.selectedId}}
           @onSelect={{this.select}}
-          @onNewTrack={{this.addTrack}}
+          @onRemove={{this.removeTrack}}
+          @onDuplicate={{this.duplicateTrack}}
+          @projectError={{this.projectError}}
+          @chains={{this.showChains}}
         />
       {{/if}}
-
-      <TrackList
-        class="app-shell__tracks"
-        @tracks={{this.project.tracks}}
-        @selectedId={{this.selectedId}}
-        @onSelect={{this.select}}
-        @onRemove={{this.removeTrack}}
-        @onDuplicate={{this.duplicateTrack}}
-        @projectError={{this.projectError}}
-        @chains={{this.showChains}}
-      />
 
       {{#if this.notice}}
         <p class="app-shell__notice" role="status" data-test-notice>

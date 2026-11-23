@@ -74,6 +74,12 @@
   min-block-size: 0;
 }
 
+.app-shell__song {
+  grid-area: tracks;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .app-shell__footer {
   grid-area: footer;
   min-inline-size: 0;
@@ -183,6 +189,11 @@
 
   & .app-shell__rail {
     grid-area: rail;
+  }
+
+  /* the Song view has no rail: it takes the width of the rail's column too */
+  & .app-shell__song {
+    grid-area: 2 / 1 / 3 / 3;
   }
 
   & .app-shell__footer {

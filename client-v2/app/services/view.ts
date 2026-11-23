@@ -34,7 +34,6 @@ interface Stored {
   selectedTrack?: unknown;
   welcomeSeen?: unknown;
   referenceOpen?: unknown;
-  snapshotsOpen?: unknown;
   snapQuantise?: unknown;
 }
 
@@ -115,15 +114,6 @@ export default class ViewService extends Service {
   setReferenceOpen(open: boolean): void {
     if (this.referenceOpen === open) return;
     this.referenceOpen = open;
-    this.#save();
-  }
-
-  /** Whether the snapshots drawer is open under the project bar. Remembered with the rest of the view. */
-  @tracked snapshotsOpen = this.#stored.snapshotsOpen === true;
-
-  setSnapshotsOpen(open: boolean): void {
-    if (this.snapshotsOpen === open) return;
-    this.snapshotsOpen = open;
     this.#save();
   }
 
@@ -220,13 +210,14 @@ export default class ViewService extends Service {
   }
 
   /**
-   * What every track's row shows where its step grid is: 'steps' or the signal 'chain' drawn from the
-   * running script. One choice for all the rows, from the project bar; nothing to undo. Not remembered:
-   * the app always opens on the steps (the owner's choice, 2026-11-20).
+   * What the stage shows (the project bar's Seq / Signal / Song): every track's row with its step grid
+   * ('steps'), every row with the signal 'chain' drawn from the running script, or the 'song' view in
+   * place of the rows (the timeline and the snapshot cards). One choice for the whole stage; nothing to
+   * undo. Not remembered: the app always opens on the steps (the owner's choice, 2026-11-20).
    */
-  @tracked rowsView: 'steps' | 'chain' = 'steps';
+  @tracked rowsView: 'steps' | 'chain' | 'song' = 'steps';
 
-  setRowsView(view: 'steps' | 'chain'): void {
+  setRowsView(view: 'steps' | 'chain' | 'song'): void {
     this.rowsView = view;
   }
 
@@ -533,7 +524,6 @@ export default class ViewService extends Service {
           selectedTrack: this.selectedTrack,
           welcomeSeen: this.welcomeSeen,
           referenceOpen: this.referenceOpen,
-          snapshotsOpen: this.snapshotsOpen,
           snapQuantise: this.snapQuantise,
           // (only a phone remembers whether the footer was open: elsewhere it starts open)
           sheetOpen: this.phone ? this.opened : this.#stored.sheetOpen,

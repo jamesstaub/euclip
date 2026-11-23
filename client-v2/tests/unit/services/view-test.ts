@@ -69,7 +69,6 @@ module('Unit | Service | view', function (hooks) {
         sheetSize: 'half',
         welcomeSeen: false,
         referenceOpen: false,
-        snapshotsOpen: false,
         snapQuantise: 'bar',
       },
     );

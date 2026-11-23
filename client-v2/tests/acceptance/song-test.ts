@@ -4,6 +4,7 @@ import {
   click,
   fillIn,
   find,
+  findAll,
   settled,
   triggerEvent,
   triggerKeyEvent,
@@ -13,7 +14,7 @@ import { setupApplicationTest } from 'client-v2/tests/helpers';
 import { VIEW_STORAGE_KEY } from 'client-v2/services/view';
 import { controlKey } from 'client-v2/project/schema';
 
-const DRAWER = '[data-test-snapshots]';
+const SONG = '[data-test-song]';
 const CUTOFF = controlKey('#filter', 'frequency');
 
 function size(selector: string): { width: number; height: number } {
@@ -21,102 +22,81 @@ function size(selector: string): { width: number; height: number } {
   return { width: box.width, height: box.height };
 }
 
-module('Acceptance | snapshots drawer', function (hooks) {
+async function open(owner: Owner) {
+  await visit('/');
+  await click('[data-test-rows-view-option="song"]');
+  return {
+    snapshots: owner.lookup('service:snapshots'),
+    arrangement: owner.lookup('service:arrangement'),
+    project: owner.lookup('service:project'),
+    view: owner.lookup('service:view'),
+    audio: owner.lookup('service:audio'),
+  };
+}
+
+module('Acceptance | Song view', function (hooks) {
   setupApplicationTest(hooks);
 
-  test('the button opens the drawer, says so, and is remembered', async function (assert) {
+  test('Seq, Signal and Song are one three-option control; Song replaces the rows, and is not remembered', async function (assert) {
     await visit('/');
-    assert.dom('[data-test-snapshots-toggle]').hasAria('expanded', 'false');
-    assert.dom(DRAWER).doesNotExist();
-    await click('[data-test-snapshots-toggle]');
-    assert.dom('[data-test-snapshots-toggle]').hasAria('expanded', 'true');
-    assert.dom(DRAWER).exists();
+    assert
+      .dom('[data-test-rows-view-option]')
+      .exists({ count: 3 }, 'one control of three');
+    assert.dom('[data-test-rows-view-option="seq"]').hasAria('pressed', 'true');
+    assert.dom(SONG).doesNotExist();
+    assert.dom('[data-test-track-list]').exists();
+    assert.dom('[data-test-snapshots-toggle]').doesNotExist('no drawer button');
+
+    await click('[data-test-rows-view-option="song"]');
+    assert
+      .dom('[data-test-rows-view-option="song"]')
+      .hasAria('pressed', 'true');
+    assert
+      .dom('[data-test-rows-view-option="seq"]')
+      .hasAria('pressed', 'false');
+    assert.dom(SONG).exists();
+    assert.dom('[data-test-track-list]').doesNotExist('in place of the rows');
     const stored = JSON.parse(
       window.localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}',
-    ) as { snapshotsOpen?: boolean };
-    assert.true(stored.snapshotsOpen);
-    await click('[data-test-snapshots-toggle]');
-    assert.dom(DRAWER).doesNotExist();
+    ) as { rowsView?: string };
+    assert.strictEqual(stored.rowsView, undefined, 'not remembered');
+
+    await click('[data-test-rows-view-option="signal"]');
+    assert.dom(SONG).doesNotExist();
+    assert.dom('[data-test-track-list]').exists();
   });
 
-  test('the drawer is the same height with 0, 1 and 30 snapshots, and moves the rows by that much', async function (assert) {
-    await visit('/');
-    const snapshots = this.owner.lookup('service:snapshots');
-    const rows = () =>
-      find('[data-test-track-list]')!.getBoundingClientRect().top;
-    const closed = rows();
-    await click('[data-test-snapshots-toggle]');
-    const none = size(DRAWER);
-    const pads = size('.snapshots__pads');
-    const opened = rows();
-    assert.true(opened > closed, 'the rows are lower by the drawer');
-    assert.strictEqual(
-      Math.round(opened - closed),
-      Math.round(none.height),
-      'by exactly its height',
-    );
-
-    snapshots.take();
-    await settled();
-    assert.deepEqual(size(DRAWER), none, 'with one');
-    assert.deepEqual(size('.snapshots__pads'), pads);
-    assert.strictEqual(rows(), opened);
-
-    for (let i = 0; i < 29; i++) snapshots.take();
-    await settled();
-    assert.dom('[data-test-snapshot-pad]').exists({ count: 30 });
-    assert.deepEqual(size(DRAWER), none, 'with thirty');
-    assert.deepEqual(size('.snapshots__pads'), pads);
-    assert.strictEqual(rows(), opened, 'the track list has not moved');
-    const scroller = find('.snapshots__pads')!;
-    assert.true(
-      scroller.scrollWidth > scroller.clientWidth,
-      'they scroll sideways',
-    );
-    const pad = size('[data-test-snapshot-pad]');
-    const last = find(
-      '[data-test-snapshot="snap_30"] [data-test-snapshot-pad]',
-    )!;
-    assert.strictEqual(
-      last.getBoundingClientRect().width,
-      pad.width,
-      'pads keep their width',
-    );
-    assert.dom('[data-test-arrangement]').exists();
-  });
-
-  test('on the phone it is one compact row, the same height with 0 and 30 snapshots', async function (assert) {
-    await visit('/');
-    const view = this.owner.lookup('service:view');
-    const snapshots = this.owner.lookup('service:snapshots');
+  test('on the phone the track rail is not drawn in the Song view', async function (assert) {
+    const { view } = await open(this.owner);
     view.phone = true;
     await settled();
-    await click('[data-test-snapshots-toggle]');
-    const none = size(DRAWER);
-    for (let i = 0; i < 30; i++) snapshots.take();
-    await settled();
-    assert.deepEqual(size(DRAWER), none);
-    const probe = document.createElement('div');
-    probe.style.blockSize = 'var(--target-min)';
-    find(DRAWER)!.append(probe);
-    const target = probe.getBoundingClientRect().height;
-    probe.remove();
-    assert.strictEqual(
-      size('[data-test-snapshot-pad]').height,
-      target,
-      'a pad is --target-min tall',
-    );
-    assert.true(none.height < 64, 'a single compact row');
+    assert.dom('[data-test-track-rail]').doesNotExist();
+    assert.dom(SONG).isVisible();
+    await click('[data-test-rows-view-option="seq"]');
+    assert.dom('[data-test-track-rail]').exists();
   });
 
-  test('a pad recalls; the mark says current, then changed; the pad’s menu renames and deletes', async function (assert) {
-    await visit('/');
-    const project = this.owner.lookup('service:project');
-    await click('[data-test-snapshots-toggle]');
+  test('empty: only the New snapshot card, a dashed empty timeline, and a disabled Song option', async function (assert) {
+    await open(this.owner);
+    assert.dom('[data-test-snapshot-save]').hasText('New snapshot');
+    assert.dom('[data-test-snapshot]').doesNotExist();
+    assert.dom('.song__empty').exists();
+    assert.dom('[data-test-section]').doesNotExist();
+    assert.dom('[data-test-play-mode="song"]').isDisabled();
+    assert.dom('[data-test-play-mode="loop"]').isNotDisabled();
+    assert.dom('[data-test-arrangement-repeat]').isDisabled();
+    assert.dom('[data-test-section-tools]').exists();
+    assert.dom('[data-test-track-snapshot-cards]').doesNotExist();
+  });
+
+  test('New snapshot saves the present state; the card recalls it; the mark says Now, then Changed', async function (assert) {
+    const { project } = await open(this.owner);
     await click('[data-test-snapshot-save]');
-    const pad = '[data-test-snapshot="snap_1"]';
-    assert.dom(`${pad} [data-test-snapshot-mark]`).hasText('Now');
-    assert.dom('[data-test-snapshot-update]').isDisabled();
+    const card = '[data-test-snapshot="snap_1"]';
+    assert.dom(`${card} [data-test-snapshot-letter]`).hasText('A');
+    assert.dom(`${card} [data-test-snapshot-name]`).hasText('Snapshot 1');
+    assert.dom(`${card} [data-test-snapshot-mark]`).hasText('Now');
+    assert.dom('[data-test-snapshot-update]').doesNotExist();
 
     project.apply({
       type: 'setControlValue',
@@ -125,50 +105,196 @@ module('Acceptance | snapshots drawer', function (hooks) {
       value: 400,
     });
     await settled();
-    assert.dom(`${pad} [data-test-snapshot-mark]`).hasText('Changed');
-    assert.dom('[data-test-snapshot-update]').isNotDisabled();
-    const mark = size(`${pad} [data-test-snapshot-mark]`);
-    await click(`${pad} [data-test-snapshot-pad]`);
-
-    assert.dom(`${pad} [data-test-snapshot-mark]`).hasText('Now');
-    assert.deepEqual(
-      size(`${pad} [data-test-snapshot-mark]`),
-      mark,
-      'the mark is a fixed box',
-    );
+    assert.dom(`${card} [data-test-snapshot-mark]`).hasText('Changed');
+    assert.dom(`${card} [data-test-snapshot-update]`).hasText('Update');
+    const mark = size(`${card} [data-test-snapshot-mark]`);
+    const before = size(card);
+    await click(`${card} [data-test-snapshot-pad]`);
+    assert.dom(`${card} [data-test-snapshot-mark]`).hasText('Now');
+    assert.deepEqual(size(`${card} [data-test-snapshot-mark]`), mark);
+    assert.deepEqual(size(card), before, 'the card keeps its size');
     assert.notStrictEqual(
       project.tracks[0]!.values.controls[CUTOFF]?.value,
       400,
+      'recalled',
+    );
+  });
+
+  test('Update appears on the current card only while changed, in a place kept for it, and saves the present values', async function (assert) {
+    const { project, snapshots } = await open(this.owner);
+    await click('[data-test-snapshot-save]');
+    const card = '[data-test-snapshot="snap_1"]';
+    const slot = `${card} .card__update-slot`;
+    const empty = size(slot);
+    const add = find(
+      `${card} [data-test-snapshot-add]`,
+    )!.getBoundingClientRect();
+    project.apply({
+      type: 'setControlValue',
+      scope: 't-kick',
+      key: CUTOFF,
+      value: 400,
+    });
+    await settled();
+    assert.deepEqual(size(slot), empty, 'the slot does not change');
+    assert.deepEqual(
+      find(`${card} [data-test-snapshot-add]`)!.getBoundingClientRect(),
+      add,
+      'nothing beside it moves',
+    );
+    await click(`${card} [data-test-snapshot-update]`);
+    assert.dom(`${card} [data-test-snapshot-mark]`).hasText('Now');
+    assert.dom(`${card} [data-test-snapshot-update]`).doesNotExist();
+    assert.strictEqual(
+      snapshots.all[0]!.values['t-kick']?.controls?.[CUTOFF],
+      400,
+    );
+  });
+
+  test('while playing a press is armed for the next bar (the card says so) and pressed again it is cancelled', async function (assert) {
+    const { snapshots, audio } = await open(this.owner);
+    await click('[data-test-snapshot-save]');
+    await audio.boot();
+    await settled();
+    audio.play();
+    await settled();
+    const card = '[data-test-snapshot="snap_1"]';
+    await click(`${card} [data-test-snapshot-pad]`);
+    assert.strictEqual(snapshots.armedId, 'snap_1');
+    assert.dom(card).hasAttribute('data-state', 'armed');
+    assert.dom(`${card} [data-test-snapshot-mark]`).hasText('Next bar');
+    await click(`${card} [data-test-snapshot-pad]`);
+    assert.strictEqual(snapshots.armedId, null, 'cancelled');
+    assert
+      .dom(`${card} [data-test-snapshot-mark]`)
+      .doesNotIncludeText('Next bar');
+    audio.stop();
+    await settled();
+  });
+
+  test('the card’s menu renames in place; letters do not change when one is renamed or another is deleted', async function (assert) {
+    const { project, snapshots } = await open(this.owner);
+    snapshots.take();
+    snapshots.take();
+    snapshots.take();
+    await settled();
+    const letter = (id: string) =>
+      find(
+        `[data-test-snapshot="${id}"] [data-test-snapshot-letter]`,
+      )?.textContent?.trim();
+    assert.deepEqual(
+      [letter('snap_1'), letter('snap_2'), letter('snap_3')],
+      ['A', 'B', 'C'],
     );
 
-    await click(`${pad} [data-test-menu-button]`);
+    const card = '[data-test-snapshot="snap_2"]';
+    await click(`${card} [data-test-menu-button]`);
     await click('[data-test-menu-item="Rename"]');
-    await fillIn(`${pad} [data-test-snapshot-rename]`, 'Verse');
+    await fillIn(`${card} [data-test-snapshot-rename]`, 'Verse');
     await triggerKeyEvent(
-      `${pad} [data-test-snapshot-rename]`,
+      `${card} [data-test-snapshot-rename]`,
       'keydown',
       'Enter',
     );
-    assert.strictEqual(project.doc.snapshots[0]?.name, 'Verse');
-    assert.dom(`${pad} .snapshots__name`).hasText('Verse');
+    assert.strictEqual(project.doc.snapshots[1]?.name, 'Verse');
+    assert.dom(`${card} [data-test-snapshot-name]`).hasText('Verse');
+    assert.strictEqual(letter('snap_2'), 'B', 'still B after the rename');
 
-    await click(`${pad} [data-test-menu-button]`);
+    await click('[data-test-snapshot="snap_1"] [data-test-menu-button]');
     await click('[data-test-menu-item="Delete"]');
-    assert.dom('[data-test-snapshot-pad]').doesNotExist();
+    assert.dom('[data-test-snapshot="snap_1"]').doesNotExist();
+    assert.strictEqual(letter('snap_2'), 'B', 'still B after A is deleted');
+    assert.strictEqual(letter('snap_3'), 'C', 'and C stays C');
     project.undo();
     await settled();
-    assert.dom('[data-test-snapshot-pad]').exists({ count: 1 });
+    assert.dom('[data-test-snapshot]').exists({ count: 3 });
   });
 
-  test('the track row menu saves a track snapshot', async function (assert) {
+  test('the card’s menu updates the snapshot', async function (assert) {
+    const { project, snapshots } = await open(this.owner);
+    snapshots.take();
+    project.apply({
+      type: 'setControlValue',
+      scope: 't-kick',
+      key: CUTOFF,
+      value: 400,
+    });
+    await settled();
+    const card = '[data-test-snapshot="snap_1"]';
+    await click(`${card} [data-test-menu-button]`);
+    await click('[data-test-menu-item="Update"]');
+    assert.strictEqual(
+      snapshots.all[0]!.values['t-kick']?.controls?.[CUTOFF],
+      400,
+    );
+  });
+
+  test('each card has a picture: one row of 16 cells per track', async function (assert) {
+    const { project, snapshots } = await open(this.owner);
+    snapshots.take();
+    await settled();
+    const card = '[data-test-snapshot="snap_1"]';
+    assert
+      .dom(`${card} .picture__row`)
+      .exists({ count: project.tracks.length });
+    assert.dom(`${card} .picture__row:first-child .picture__cell`).exists({
+      count: 16,
+    });
+    assert.dom(`${card} [data-cell="on"]`).exists('lit where the steps are on');
+  });
+
+  test('a card is the same size with and without a long name, and the grid wraps', async function (assert) {
+    const { snapshots } = await open(this.owner);
+    for (let i = 0; i < 9; i++) snapshots.take();
+    snapshots.rename(
+      'snap_2',
+      'A name that is very much longer than a card is wide',
+    );
+    await settled();
+    assert.deepEqual(
+      size('[data-test-snapshot="snap_2"]'),
+      size('[data-test-snapshot="snap_1"]'),
+    );
+    const rounded = (selector: string) => {
+      const { width, height } = size(selector);
+      return { width: Math.round(width), height: Math.round(height) };
+    };
+    assert.deepEqual(
+      rounded('.card--new'),
+      rounded('[data-test-snapshot="snap_1"]'),
+      'New snapshot is card-sized',
+    );
+    const tops = new Set(
+      findAll('[data-test-snapshot]').map(
+        (el) => el.getBoundingClientRect().top,
+      ),
+    );
+    assert.true(tops.size > 1, 'more than one row: it wraps');
+  });
+
+  test('the track row menu saves a track snapshot; its card carries the track’s number, under Tracks, with no Add to song', async function (assert) {
     await visit('/');
     const project = this.owner.lookup('service:project');
     await click('[data-test-track="2"] [data-test-menu-button]');
     await click('[data-test-menu-item="Save track snapshot"]');
     assert.strictEqual(project.doc.snapshots[0]?.scope, 't-snare');
+    await click('[data-test-rows-view-option="song"]');
+    assert.dom('[data-test-track-snapshot-cards] [data-test-snapshot]').exists({
+      count: 1,
+    });
+    const card = '[data-test-track-snapshot-cards] [data-test-snapshot]';
+    assert.dom(`${card} [data-test-snapshot-letter]`).hasText('2');
+    assert.dom(`${card} [data-test-snapshot-add]`).doesNotExist();
+    assert
+      .dom('[data-test-snapshot-cards] [data-test-snapshot]')
+      .doesNotExist();
+    const headings = findAll('.song__heading').map((el) =>
+      el.textContent?.trim(),
+    );
+    assert.true(headings.includes('Tracks'));
   });
 
-  test('digits recall pad N, except where text is typed', async function (assert) {
+  test('digits recall snapshot N in every view, except where text is typed', async function (assert) {
     await visit('/');
     const project = this.owner.lookup('service:project');
     const snapshots = this.owner.lookup('service:snapshots');
@@ -187,146 +313,274 @@ module('Acceptance | snapshots drawer', function (hooks) {
       value: 900,
     });
     await triggerKeyEvent(document.body, 'keydown', '2');
-
     assert.strictEqual(project.tracks[0]!.values.controls[CUTOFF]?.value, 400);
     assert.strictEqual(snapshots.currentId, 'snap_2');
 
+    await click('[data-test-rows-view-option="song"]');
+    await triggerKeyEvent(document.body, 'keydown', '1');
+    assert.strictEqual(snapshots.currentId, 'snap_1', 'in the Song view too');
+
     const input = document.createElement('input');
     document.body.append(input);
-    await triggerEvent(input, 'keydown', { key: '1', bubbles: true });
-
+    await triggerEvent(input, 'keydown', { key: '2', bubbles: true });
     input.remove();
-    assert.strictEqual(
-      snapshots.currentId,
-      'snap_2',
-      'not while typing in a field',
-    );
+    assert.strictEqual(snapshots.currentId, 'snap_1', 'not while typing');
   });
 });
 
-module('Acceptance | arrangement in the drawer', function (hooks) {
+module('Acceptance | Song view: the song', function (hooks) {
   setupApplicationTest(hooks);
 
-  async function open(owner: Owner) {
-    await visit('/');
-    await click('[data-test-snapshots-toggle]');
-    return {
-      snapshots: owner.lookup('service:snapshots'),
-      arrangement: owner.lookup('service:arrangement'),
-      project: owner.lookup('service:project'),
-    };
-  }
-
-  test('with no snapshots only a disabled + shows; the row is there all the same', async function (assert) {
-    await open(this.owner);
-    assert.dom('[data-test-arrangement]').exists();
-    assert.dom('[data-test-section-add]').isDisabled();
-    assert.dom('[data-test-play-mode]').doesNotExist();
-    assert.dom('[data-test-arrangement-repeat]').doesNotExist();
-    assert.dom('[data-test-section]').doesNotExist();
-  });
-
-  test('the drawer is exactly as tall with 0 and with 40 sections, and the row is a fixed height', async function (assert) {
+  test('Add to song appends a section for that card, selected; the block shows its letter and its bars', async function (assert) {
     const { snapshots, arrangement } = await open(this.owner);
-    const none = size(DRAWER);
-    const row = size('[data-test-arrangement]');
+    snapshots.take();
     snapshots.take();
     await settled();
-    assert.deepEqual(size(DRAWER), none, 'with a snapshot, no sections');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+    assert.deepEqual(
+      arrangement.sections.map((s) => s.snapshotId),
+      ['snap_2', 'snap_1', 'snap_2'],
+    );
+    assert.deepEqual(
+      findAll('[data-test-section-letter]').map((el) => el.textContent?.trim()),
+      ['B', 'A', 'B'],
+      'a song reads by its letters',
+    );
+    assert.dom('[data-test-section-bars]').hasText('4 bars');
+    assert.strictEqual(arrangement.selectedId, arrangement.sections[2]!.id);
+    assert.dom('[data-test-play-mode="song"]').isNotDisabled();
+  });
+
+  test('the ruler numbers the bar each section starts at, and a block is as wide as its bars', async function (assert) {
+    const { snapshots, arrangement } = await open(this.owner);
+    snapshots.take();
+    await settled();
+    for (let i = 0; i < 3; i++) {
+      await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+    }
+    const [a, b, c] = arrangement.sections.map((s) => s.id) as [
+      string,
+      string,
+      string,
+    ];
+    arrangement.setBars(a, 1);
+    arrangement.setBars(b, 8);
+    arrangement.setBars(c, 4);
+    await settled();
+    const li = (id: string) => `[data-test-section="${id}"]`;
+    assert.deepEqual(
+      [a, b, c].map((id) =>
+        find(`${li(id)} .section__start`)?.textContent?.trim(),
+      ),
+      ['1', '2', '10'],
+    );
+    const w = (id: string) => size(li(id)).width;
+    assert.strictEqual(w(b) / w(c), 2, 'twice the bars, twice the width');
+    assert.strictEqual(w(c) / w(a), 4, 'four times one bar');
+    const probe = document.createElement('div');
+    probe.style.inlineSize = 'var(--target-min)';
+    find(SONG)!.append(probe);
+    const target = probe.getBoundingClientRect().width;
+    probe.remove();
+    assert.true(
+      size(`${li(a)} [data-test-section-pick]`).width >= target,
+      'one bar can be pressed',
+    );
+  });
+
+  test('the timeline scrolls sideways with many sections', async function (assert) {
+    const { snapshots, arrangement } = await open(this.owner);
+    snapshots.take();
+    await settled();
     for (let i = 0; i < 40; i++) arrangement.add();
     await settled();
     assert.dom('[data-test-section]').exists({ count: 40 });
-    assert.deepEqual(size(DRAWER), none, 'with forty sections');
-    assert.strictEqual(
-      size('[data-test-arrangement]').height,
-      row.height,
-      'the row keeps its height',
-    );
-    const list = find('.arrangement__sections')!;
-    assert.true(list.scrollWidth > list.clientWidth, 'they scroll sideways');
+    const scroller = find('[data-test-timeline]')!;
+    assert.true(scroller.scrollWidth > scroller.clientWidth);
   });
 
-  test('a section is as wide as its bars, no narrower than one that can be pressed, and the bars are typed', async function (assert) {
+  test('the tools strip is always there at one height, and empty until a block is selected', async function (assert) {
+    const { snapshots, arrangement } = await open(this.owner);
+    const strip = '[data-test-section-tools]';
+    const none = size(strip);
+    const page = size('.song__snapshots').height;
+    assert.dom(`${strip} button`).doesNotExist('empty with nothing');
+    snapshots.take();
+    await settled();
+    assert.deepEqual(size(strip), none, 'with a snapshot');
+    await click('[data-test-snapshot-add]');
+    assert.dom(`${strip} button`).exists('tools for the selected block');
+    assert.deepEqual(size(strip), none, 'with a block selected');
+    assert.strictEqual(
+      size('.song__snapshots').height,
+      page,
+      'nothing below moves',
+    );
+    arrangement.remove(arrangement.selectedId!);
+    await settled();
+    assert.dom(`${strip} button`).doesNotExist();
+    assert.deepEqual(size(strip), none, 'and after it is removed');
+  });
+
+  test('bars: − and +, typed, and dragged by the edge', async function (assert) {
     const { snapshots, arrangement, project } = await open(this.owner);
     snapshots.take();
     await settled();
-    await click('[data-test-section-add]');
+    await click('[data-test-snapshot-add]');
     const id = arrangement.sections[0]!.id;
     const block = `[data-test-section="${id}"]`;
+    const tools = '[data-test-section-tools]';
     const four = size(block).width;
-    assert.dom(`${block} [data-test-number-entry]`).hasText('4 bars');
-    await click(`${block} [data-test-number-entry]`);
+
+    await click('[data-test-bars-more]');
+    assert.strictEqual(arrangement.sections[0]!.bars, 5);
+    assert.true(size(block).width > four);
+    await click('[data-test-bars-fewer]');
+    assert.strictEqual(arrangement.sections[0]!.bars, 4);
+
+    assert.dom(`${tools} [data-test-number-entry]`).hasText('4 bars');
+    await click(`${tools} [data-test-number-entry]`);
     await fillIn('[data-test-number-input]', '8');
     await triggerKeyEvent('[data-test-number-input]', 'keydown', 'Enter');
     assert.strictEqual(arrangement.sections[0]!.bars, 8);
-    assert.true(size(block).width > four, 'wider for more bars');
-    await click(`${block} [data-test-number-entry]`);
+    await click(`${tools} [data-test-number-entry]`);
     await fillIn('[data-test-number-input]', '65');
     await triggerKeyEvent('[data-test-number-input]', 'keydown', 'Enter');
     assert.strictEqual(arrangement.sections[0]!.bars, 8, '65 is refused');
     await triggerKeyEvent('[data-test-number-input]', 'keydown', 'Escape');
-    await click(`${block} [data-test-number-entry]`);
+    await click(`${tools} [data-test-number-entry]`);
     await fillIn('[data-test-number-input]', '1');
     await triggerKeyEvent('[data-test-number-input]', 'keydown', 'Enter');
-    const target = 32;
-    assert.true(
-      size(`${block} [data-test-section-pick]`).width >= target,
-      'one bar can still be pressed',
-    );
+    assert.dom('[data-test-bars-fewer]').isDisabled('not below 1');
     assert.strictEqual(project.doc.arrangement.mode, 'loop');
+
+    // the edge: one bar's width of travel per bar, one step to undo
+    const barPx = size(block).width;
+    const edge = find('[data-test-section-edge]')!;
+    await triggerEvent(edge, 'pointerdown', {
+      clientX: 100,
+      pointerId: 1,
+      bubbles: true,
+    });
+    await triggerEvent(edge, 'pointermove', {
+      clientX: 100 + barPx * 3,
+      pointerId: 1,
+      bubbles: true,
+    });
+    assert.strictEqual(arrangement.sections[0]!.bars, 4, 'three bars longer');
+    await triggerEvent(edge, 'pointermove', {
+      clientX: 100 + barPx * 5,
+      pointerId: 1,
+      bubbles: true,
+    });
+    await triggerEvent(edge, 'pointerup', { pointerId: 1, bubbles: true });
+    assert.strictEqual(arrangement.sections[0]!.bars, 6);
+    project.undo();
+    assert.strictEqual(
+      arrangement.sections[0]!.bars,
+      1,
+      'the drag is one step',
+    );
   });
 
-  test('Loop and Song, Repeat, and the section menu: snapshot, move, duplicate, remove', async function (assert) {
-    const { snapshots, arrangement, project } = await open(this.owner);
+  test('the snapshot chooser, move left and right, duplicate and remove', async function (assert) {
+    const { snapshots, arrangement } = await open(this.owner);
     snapshots.take();
     snapshots.take();
     await settled();
-    assert.dom('[data-test-play-mode="loop"]').hasAria('pressed', 'true');
-    await click('[data-test-play-mode="song"]');
-    assert.dom('[data-test-play-mode="song"]').hasAria('pressed', 'true');
-    assert.strictEqual(project.doc.arrangement.mode, 'song');
-    assert.dom('[data-test-arrangement-repeat]').hasAria('pressed', 'true');
-    await click('[data-test-arrangement-repeat]');
-    assert.false(project.doc.arrangement.loop);
-
-    await click('[data-test-section-add]');
-    await click('[data-test-section-add]');
+    await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
     const [first, second] = arrangement.sections.map((s) => s.id) as [
       string,
       string,
     ];
-    const menu = (id: string) => `[data-test-section="${id}"] .popup-menu`;
-    await click(`${menu(first)} [data-test-menu-button]`);
-    await click('[data-test-menu-item="Snapshot 2"]');
+    await click(`[data-test-section="${first}"] [data-test-section-pick]`);
+    const tools = '[data-test-section-tools]';
+    assert
+      .dom('[data-test-section-left]')
+      .isDisabled('the first cannot go left');
+
+    await click(`${tools} [data-test-menu-button]`);
+    await click('[data-test-menu-item="B Snapshot 2"]');
     assert.strictEqual(arrangement.sections[0]!.snapshotId, 'snap_2');
-    await click(`${menu(first)} [data-test-menu-button]`);
-    assert.dom('[data-test-menu-item="Move left"]').hasAria('disabled', 'true');
-    await click('[data-test-menu-item="Move right"]');
+    assert.dom(`${tools} .popup-menu__button`).hasText('Snapshot B');
+
+    await click('[data-test-section-right]');
     assert.deepEqual(
       arrangement.sections.map((s) => s.id),
       [second, first],
     );
-    await click(`${menu(first)} [data-test-menu-button]`);
-    await click('[data-test-menu-item="Duplicate"]');
-    assert.strictEqual(arrangement.sections.length, 3);
-    await click(`${menu(first)} [data-test-menu-button]`);
-    await click('[data-test-menu-item="Remove"]');
-    assert.strictEqual(arrangement.sections.length, 2);
+    assert.dom('[data-test-section-right]').isDisabled('now the last');
+    await click('[data-test-section-left]');
+    assert.deepEqual(
+      arrangement.sections.map((s) => s.id),
+      [first, second],
+    );
 
+    await click('[data-test-section-duplicate]');
+    assert.strictEqual(arrangement.sections.length, 3);
+    assert.strictEqual(arrangement.sections[1]!.snapshotId, 'snap_2');
+    await click('[data-test-section-remove]');
+    assert.strictEqual(arrangement.sections.length, 2);
+    assert
+      .dom(`${tools} button`)
+      .doesNotExist('nothing selected after a remove');
+  });
+
+  test('select a block, then Play starts the song there', async function (assert) {
+    const { snapshots, arrangement, audio } = await open(this.owner);
+    snapshots.take();
+    snapshots.take();
+    await settled();
+    await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+    const [, second] = arrangement.sections.map((s) => s.id) as [
+      string,
+      string,
+    ];
+    await click('[data-test-play-mode="song"]');
     await click(`[data-test-section="${second}"] [data-test-section-pick]`);
-    assert.strictEqual(arrangement.selectedId, second);
     assert
       .dom(`[data-test-section="${second}"] [data-test-section-pick]`)
       .hasAria('pressed', 'true');
+    await audio.boot();
+    await settled();
+    audio.play();
+    await settled();
+    assert.strictEqual(
+      arrangement.position?.id,
+      second,
+      'starts at the selected block',
+    );
+    audio.stop();
+    await settled();
   });
 
-  test('the playing section is marked, with a playhead that moves by transform alone', async function (assert) {
-    const { snapshots, arrangement } = await open(this.owner);
+  test('Loop and Song say what Play does; Repeat is a toggle', async function (assert) {
+    const { snapshots, project } = await open(this.owner);
     snapshots.take();
     await settled();
-    await click('[data-test-section-add]');
+    await click('[data-test-snapshot-add]');
+    assert.dom('[data-test-play-mode="loop"]').hasAria('pressed', 'true');
     await click('[data-test-play-mode="song"]');
-    const audio = this.owner.lookup('service:audio');
+    assert.dom('[data-test-play-mode="song"]').hasAria('pressed', 'true');
+    assert.strictEqual(project.doc.arrangement.mode, 'song');
+    await click('[data-test-play-mode="loop"]');
+    assert.strictEqual(project.doc.arrangement.mode, 'loop');
+    assert.dom('[data-test-arrangement-repeat]').hasAria('pressed', 'true');
+    await click('[data-test-arrangement-repeat]');
+    assert.false(project.doc.arrangement.loop);
+    assert.dom('[data-test-arrangement-repeat]').hasAria('pressed', 'false');
+  });
+
+  test('the playing block is marked and a playhead moves across it by transform alone', async function (assert) {
+    const { snapshots, arrangement, audio } = await open(this.owner);
+    snapshots.take();
+    await settled();
+    await click('[data-test-snapshot-add]');
+    await click('[data-test-play-mode="song"]');
     await audio.boot();
     await settled();
     const id = arrangement.sections[0]!.id;
@@ -340,42 +594,42 @@ module('Acceptance | arrangement in the drawer', function (hooks) {
     const style = getComputedStyle(find('[data-test-playhead]')!);
     assert.strictEqual(style.animationName, 'arrangement-playhead');
     assert.strictEqual(style.animationTimingFunction, 'linear');
-    assert.dom('[data-test-arrangement-bar]').hasText('1/4');
     audio.stop();
     await settled();
     assert.dom('[data-test-playhead]').doesNotExist();
-    assert.dom('[data-test-arrangement-bar]').hasText('');
   });
 
-  test('deleting a snapshot that sections use asks in the pad first; Delete takes the sections too, in one undo step', async function (assert) {
+  test('deleting a snapshot that blocks use asks in the card first; Delete takes the blocks too, in one undo step', async function (assert) {
     const { snapshots, arrangement, project } = await open(this.owner);
     snapshots.take();
     snapshots.take();
     await settled();
-    await click('[data-test-section-add]');
-    await click('[data-test-section-add]');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
     assert.strictEqual(arrangement.sections.length, 2);
-    const pad = '[data-test-snapshot="snap_2"]';
+    const card = '[data-test-snapshot="snap_2"]';
+    const before = size(card);
 
-    await click(`${pad} [data-test-menu-button]`);
+    await click(`${card} [data-test-menu-button]`);
     await click('[data-test-menu-item="Delete"]');
-    assert.dom(`${pad} [data-test-snapshot-confirm]`).exists();
+    assert.dom(`${card} [data-test-snapshot-confirm]`).exists();
     assert.dom('[data-test-snapshot-confirm]').hasText(/Removes 2 sections/);
+    assert.deepEqual(size(card), before, 'asked in the card: nothing resizes');
     assert.strictEqual(project.doc.snapshots.length, 2, 'nothing yet');
     await click('[data-test-snapshot-confirm-no]');
     assert.dom('[data-test-snapshot-confirm]').doesNotExist();
     assert.strictEqual(project.doc.snapshots.length, 2, 'kept');
 
-    await click(`${pad} [data-test-menu-button]`);
+    await click(`${card} [data-test-menu-button]`);
     await click('[data-test-menu-item="Delete"]');
     await click('[data-test-snapshot-confirm-yes]');
     assert.strictEqual(project.doc.snapshots.length, 1);
-    assert.strictEqual(arrangement.sections.length, 0, 'the sections went too');
+    assert.strictEqual(arrangement.sections.length, 0, 'the blocks went too');
     project.undo();
     assert.strictEqual(project.doc.snapshots.length, 2);
     assert.strictEqual(arrangement.sections.length, 2, 'both back in one step');
 
-    // one no section uses is deleted with no question
+    // one no block uses is deleted with no question
     snapshots.take();
     await settled();
     await click('[data-test-snapshot="snap_3"] [data-test-menu-button]');
@@ -384,23 +638,64 @@ module('Acceptance | arrangement in the drawer', function (hooks) {
     assert.strictEqual(project.doc.snapshots.length, 2);
   });
 
-  test('on the phone one compact row is flipped between the pads and the arrangement', async function (assert) {
+  test('Quantise is in the settings menu, top right: Bar or Off', async function (assert) {
+    const { view } = await open(this.owner);
+    assert.strictEqual(view.snapQuantise, 'bar');
+    await click('.song__settings [data-test-menu-button]');
+    assert.dom('[data-test-menu-item="Bar"]').hasAria('checked', 'true');
+    await click('[data-test-menu-item="Off"]');
+    assert.strictEqual(view.snapQuantise, 'off');
+    await click('.song__settings [data-test-menu-button]');
+    assert.dom('[data-test-menu-item="Off"]').hasAria('checked', 'true');
+  });
+
+  test('no bare "+" anywhere in the view: every creating action carries a word', async function (assert) {
     const { snapshots } = await open(this.owner);
-    const view = this.owner.lookup('service:view');
     snapshots.take();
+    snapshots.take('t-snare');
+    await settled();
+    await click('[data-test-snapshot-add]');
+    const bare = findAll(`${SONG} *`).filter(
+      (el) => el.children.length === 0 && el.textContent?.trim() === '+',
+    );
+    assert.strictEqual(bare.length, 0, 'no element whose text is just +');
+    for (const button of findAll(`${SONG} button`)) {
+      assert.true(
+        (button.getAttribute('aria-label') ?? button.textContent ?? '').trim()
+          .length > 1,
+        `a button has a name: ${button.outerHTML.slice(0, 60)}`,
+      );
+    }
+  });
+
+  test('the view fits 320px wide with no sideways page scroll, with snapshots, sections and tools', async function (assert) {
+    const { snapshots, arrangement, view } = await open(this.owner);
     view.phone = true;
     await settled();
-    const compact = size(DRAWER);
-    assert.dom('[data-test-snapshot-pad]').isVisible();
-    assert.dom('[data-test-arrangement]').isNotVisible();
-    await click('[data-test-drawer-view-option="arrangement"]');
-    assert.dom('[data-test-snapshot-pad]').isNotVisible();
-    assert.dom('[data-test-arrangement]').isVisible();
-    assert.deepEqual(size(DRAWER), compact, 'the same height');
-    await click('[data-test-section-add]');
-    assert.deepEqual(size(DRAWER), compact);
-    // with no snapshots the switch is still there to go back
-    await click('[data-test-drawer-view-option="snapshots"]');
-    assert.dom('[data-test-snapshot-pad]').isVisible();
+    for (let i = 0; i < 4; i++) snapshots.take();
+    snapshots.take('t-snare');
+    await settled();
+    for (let i = 0; i < 12; i++) arrangement.add();
+    await settled();
+    const song = find(SONG)!;
+    const shell = find('[data-test-app-shell]') as HTMLElement;
+    const saved = shell.style.cssText;
+    shell.style.inlineSize = '320px';
+    shell.style.maxInlineSize = '320px';
+    await settled();
+    assert.true(
+      song.scrollWidth <= song.clientWidth,
+      `no sideways scroll (${song.scrollWidth} <= ${song.clientWidth})`,
+    );
+    const limit = song.getBoundingClientRect().right;
+    for (const el of findAll(
+      `${SONG} .card, ${SONG} .song__song, ${SONG} .song__tools`,
+    )) {
+      assert.true(
+        el.getBoundingClientRect().right <= limit + 0.5,
+        'inside the view',
+      );
+    }
+    shell.style.cssText = saved;
   });
 });

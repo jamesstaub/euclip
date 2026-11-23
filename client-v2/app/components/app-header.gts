@@ -5,8 +5,6 @@ import { service } from '@ember/service';
 import onOutside from 'client-v2/modifiers/on-outside';
 import Icon from 'client-v2/components/icon';
 import ProjectMenu from 'client-v2/components/project-menu';
-import SnapshotsDrawer from 'client-v2/components/snapshots-drawer';
-import { SNAPSHOT_STRINGS } from 'client-v2/components/snapshots-strings';
 import Transport from 'client-v2/components/transport';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
@@ -34,7 +32,7 @@ export interface AppHeaderSignature {
 
 /**
  * Header region: the app bar (logo and the project menu) over the project bar. The project bar holds the
- * transport, as in v1. The Snapshots button opens the drawer under the bar. New Track adds a sampler track; the arrow beside it offers the other kinds.
+ * transport, as in v1. Seq / Signal / Song chooses what the stage shows. New Track adds a sampler track; the arrow beside it offers the other kinds.
  */
 export default class AppHeader extends Component<AppHeaderSignature> {
   @service declare view: ViewService;
@@ -42,13 +40,9 @@ export default class AppHeader extends Component<AppHeaderSignature> {
 
   @tracked kindsOpen = false;
 
-  snapshotsLabel = SNAPSHOT_STRINGS.drawer;
-
-  toggleSnapshots = (): void =>
-    this.view.setSnapshotsOpen(!this.view.snapshotsOpen);
-
   showSteps = (): void => this.view.setRowsView('steps');
   showChains = (): void => this.view.setRowsView('chain');
+  showSong = (): void => this.view.setRowsView('song');
 
   toggleKinds = (): void => {
     this.kindsOpen = !this.kindsOpen;
@@ -105,11 +99,11 @@ export default class AppHeader extends Component<AppHeaderSignature> {
             <span class="project-bar__toggle-label">Sounds</span>
           </button>
 
-          {{! one choice for every track row: its steps, or its signal chain }}
+          {{! one choice for the whole stage: every track row's steps, every row's signal chain, or the song }}
           <div
             class="project-bar__view"
             role="group"
-            aria-label="What the track rows show"
+            aria-label="What the stage shows"
             data-test-rows-view
           >
             <button
@@ -128,6 +122,14 @@ export default class AppHeader extends Component<AppHeaderSignature> {
               data-test-rows-view-option="signal"
               {{on "click" this.showChains}}
             >Signal</button>
+            <button
+              type="button"
+              class="project-bar__view-option"
+              aria-label="Show the song"
+              aria-pressed={{if (is this.view.rowsView "song") "true" "false"}}
+              data-test-rows-view-option="song"
+              {{on "click" this.showSong}}
+            >Song</button>
           </div>
         </div>
 
@@ -137,18 +139,6 @@ export default class AppHeader extends Component<AppHeaderSignature> {
         <Transport class="project-bar__transport" />
 
         <div class="project-bar__actions">
-          <button
-            type="button"
-            class="btn btn--s"
-            aria-label={{this.snapshotsLabel}}
-            aria-expanded={{if this.view.snapshotsOpen "true" "false"}}
-            aria-pressed={{if this.view.snapshotsOpen "true" "false"}}
-            aria-controls="snapshots-drawer"
-            data-test-snapshots-toggle
-            {{on "click" this.toggleSnapshots}}
-          >
-            <Icon @name="snapshots" />
-          </button>
           {{! on the phone these two are the first items of the project menu: the bar has no room }}
           <button
             type="button"
@@ -232,10 +222,6 @@ export default class AppHeader extends Component<AppHeaderSignature> {
           </div>
         </div>
       </div>
-
-      {{#if this.view.snapshotsOpen}}
-        <SnapshotsDrawer id="snapshots-drawer" />
-      {{/if}}
     </header>
   </template>
 }

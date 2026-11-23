@@ -1,6 +1,10 @@
 import type { TOC } from '@ember/component/template-only';
 import { htmlSafe } from '@ember/template';
 import type { SafeString } from '@ember/template';
+import duplicate from 'client-v2/assets/icons/duplicate.svg?raw';
+import minus from 'client-v2/assets/icons/minus.svg?raw';
+import plus from 'client-v2/assets/icons/plus.svg?raw';
+import repeat from 'client-v2/assets/icons/repeat.svg?raw';
 import addBefore from 'client-v2/assets/icons/add-before.svg?raw';
 import addAfter from 'client-v2/assets/icons/add-after.svg?raw';
 import insertHere from 'client-v2/assets/icons/insert-here.svg?raw';
@@ -27,7 +31,6 @@ import redo from 'client-v2/assets/icons/redo.svg?raw';
 import multislider from 'client-v2/assets/icons/multislider.svg?raw';
 import play from 'client-v2/assets/icons/fi-play.svg?raw';
 import search from 'client-v2/assets/icons/search.svg?raw';
-import snapshots from 'client-v2/assets/icons/snapshots.svg?raw';
 import sound from 'client-v2/assets/icons/fi-sound.svg?raw';
 import squares from 'client-v2/assets/icons/fi-squares.svg?raw';
 import stop from 'client-v2/assets/icons/fi-stop.svg?raw';
@@ -55,6 +58,10 @@ function inline(svg: string): SafeString {
 }
 
 const ICONS = {
+  duplicate: inline(duplicate),
+  minus: inline(minus),
+  plus: inline(plus),
+  repeat: inline(repeat),
   addBefore: inline(addBefore),
   addAfter: inline(addAfter),
   insertHere: inline(insertHere),
@@ -81,7 +88,6 @@ const ICONS = {
   undo: inline(undo),
   play: inline(play),
   search: inline(search),
-  snapshots: inline(snapshots),
   sound: inline(sound),
   squares: inline(squares),
   stop: inline(stop),

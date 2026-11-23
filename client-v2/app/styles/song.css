@@ -1,0 +1,650 @@
+/*
+ * The Song view: the project bar's third option, in place of the track rows. One scrolling page of two
+ * regions that do not look alike.
+ *
+ *   The song     a darker inset: the play switch, the timeline (a bar ruler over blocks as wide as their
+ *                bars, a fixed width per bar, scrolling sideways), and under it the strip of the selected
+ *                block's tools, which is always there at one height.
+ *   Snapshots    cards on the panel: a big letter, a picture of what the snapshot holds, its name, a mark.
+ *
+ * Nothing resizes on interaction: a card is one size whatever it shows, the mark is a box, Update has a
+ * place of its own, the tools strip is empty rather than absent. Square corners throughout.
+ */
+
+.song {
+  --bar-w: 3rem; /* the timeline's scale: a bar is this wide, so a one bar block can be pressed */
+  --ruler-h: 1.25rem;
+  --block-h: 4.25rem;
+  --card-h: 11rem;
+  --card-min-w: 14rem;
+  --tools-h: calc(var(--target-min) + var(--space-2));
+
+  container: song / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-4);
+  background: var(--surface-panel);
+  color: var(--text-on-dark);
+}
+
+.song__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--target-min);
+}
+
+.song__heading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-spaced);
+  text-transform: uppercase;
+}
+
+/* ---- the song ---- */
+
+.song__song {
+  display: grid;
+  grid-template:
+    "play scroll" auto
+    "tools tools" auto / auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: var(--border-width-1) solid var(--mid-gray);
+  background: var(--near-black);
+}
+
+/* what Play does: a label over a two-option switch, beside the timeline */
+.song__play {
+  grid-area: play;
+  display: grid;
+  grid-template-rows: var(--ruler-h) auto auto;
+  inline-size: 4.25rem;
+}
+
+.song__play-label {
+  color: var(--text-muted);
+  font-size: var(--font-size-7);
+  line-height: var(--ruler-h);
+  text-transform: uppercase;
+}
+
+.song__play .btn {
+  inline-size: 100%;
+  min-block-size: calc(var(--block-h) / 2);
+
+  & + .btn {
+    margin-block-start: calc(-1 * var(--border-width-2));
+  }
+
+  &:disabled {
+    border-color: var(--mid-gray);
+    color: var(--mid-gray);
+  }
+}
+
+.song__scroll {
+  grid-area: scroll;
+  min-inline-size: 0;
+  padding-block-end: var(--space-2);
+}
+
+.song__sections {
+  display: flex;
+  align-items: flex-start;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one section: as wide as its bars, exactly (bars times the scale) */
+.section {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--ruler-h) var(--block-h);
+  flex: none;
+  inline-size: calc(var(--bars, 1) * var(--bar-w));
+}
+
+/* the ruler: its first bar's number, a tick at every bar, a longer one where the section starts */
+.section__ruler {
+  display: block;
+  border-inline-start: var(--border-width-1) solid var(--silver);
+  background: repeating-linear-gradient(
+      to right,
+      var(--mid-gray) 0 var(--border-width-1),
+      transparent var(--border-width-1) var(--bar-w)
+    )
+    bottom / 100% 0.375rem no-repeat;
+  color: var(--text-muted);
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+}
+
+.section__start {
+  padding-inline-start: var(--space-1);
+}
+
+.section__block {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  border: var(--border-width-3) solid var(--near-black);
+  background: var(--medium-gray);
+  color: var(--text-on-dark);
+  text-align: start;
+
+  &:hover,
+  &:active {
+    background: var(--mid-gray);
+  }
+
+  /* the one Play starts at */
+  &[aria-pressed="true"] {
+    background: var(--yellow);
+    color: var(--text-on-accent);
+  }
+
+  /* the one that sounds */
+  &[aria-current="true"] {
+    border-color: var(--light-blue);
+  }
+
+  &[data-missing="true"] {
+    color: var(--text-muted);
+  }
+}
+
+.section__letter {
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-solid);
+}
+
+.section__bars {
+  max-inline-size: 100%;
+  overflow: hidden;
+  font-size: var(--font-size-7);
+  white-space: nowrap;
+}
+
+/* the playhead: a line carried across the block by a transform alone, once per section */
+.section__head {
+  position: absolute;
+  inset: var(--ruler-h) 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.section__line {
+  position: absolute;
+  inset: 0;
+  border-inline-end: var(--border-width-3) solid var(--light-blue);
+  animation: arrangement-playhead calc(var(--section-seconds, 2) * 1s) linear
+    infinite;
+}
+
+@keyframes arrangement-playhead {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section__line {
+    animation: none;
+    display: none; /* the block's blue outline says where it is */
+  }
+}
+
+/* the selected block's right edge: dragged sideways, a bar's width of travel per bar */
+.section__edge {
+  position: absolute;
+  inset-block: var(--ruler-h) 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: 1rem;
+  background: var(--black-20);
+  cursor: ew-resize;
+  touch-action: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 30%;
+    inset-inline-start: 50%;
+    inline-size: var(--border-width-2);
+    background: var(--near-black);
+  }
+}
+
+/* no sections yet: an empty track, dashed */
+.song__empty {
+  flex: none;
+  inline-size: calc(8 * var(--bar-w));
+  block-size: var(--block-h);
+  margin-block-start: var(--ruler-h);
+  border: var(--border-width-2) dashed var(--mid-gray);
+}
+
+/* Repeat, drawn as a loop mark at the end of the timeline */
+.song__end {
+  flex: none;
+  inline-size: 4rem;
+  block-size: var(--block-h);
+  margin-block-start: var(--ruler-h);
+}
+
+.song__repeat {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: var(--border-width-2) solid var(--mid-gray);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-size-7);
+
+  &[aria-pressed="true"] {
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+/* the tools of the selected section: always there, one height, empty when none is selected */
+.song__tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  block-size: var(--tools-h);
+  overflow: hidden;
+  padding-block-start: var(--space-1);
+  border-block-start: var(--border-width-1) solid var(--mid-gray);
+}
+
+.tools__bars {
+  display: flex;
+  align-items: center;
+}
+
+.tools__number {
+  inline-size: 4.5rem;
+  color: var(--text-on-dark);
+  text-align: center;
+}
+
+.tools__step {
+  padding-inline: var(--space-1);
+}
+
+.song__tools .btn:disabled {
+  border-color: var(--mid-gray);
+  color: var(--mid-gray);
+}
+
+.tools__btn .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.tools__snapshot .popup-menu__button {
+  min-block-size: var(--target-min);
+}
+
+/* a narrow stage: the tools drop their words (each is still named for assistive tech) */
+@container song (width < 44rem) {
+  .tools__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ---- the snapshots ---- */
+
+.song__snapshots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.song__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min-w), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one card: the same size whatever it holds */
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: var(--card-h);
+  min-inline-size: 0;
+  border: var(--border-width-2) solid var(--mid-gray);
+  background: var(--medium-gray);
+
+  &[data-state="current"],
+  &[data-state="changed"] {
+    border-color: var(--yellow);
+  }
+
+  &[data-state="armed"] {
+    border-color: var(--light-blue);
+  }
+}
+
+.card__press {
+  display: grid;
+  grid-template:
+    "letter mark" auto
+    "picture picture" minmax(0, 1fr)
+    "name name" auto / minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  min-block-size: 0;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-on-dark);
+  text-align: start;
+
+  &:hover,
+  &:active {
+    background: var(--black-30);
+  }
+}
+
+.card__letter {
+  grid-area: letter;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-solid);
+}
+
+.card[data-state="current"] .card__letter,
+.card[data-state="changed"] .card__letter {
+  color: var(--yellow);
+}
+
+/* the mark: a fixed box, so "Now", "Changed" and "Next bar" never move what is beside it */
+.card__mark {
+  grid-area: mark;
+  align-self: start;
+  inline-size: 4.25rem;
+  block-size: 1.25rem;
+  overflow: hidden;
+  font-size: var(--font-size-7);
+  line-height: 1.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.card[data-state="current"] .card__mark {
+  background: var(--yellow);
+  color: var(--text-on-accent);
+}
+
+/* the current one, edited since: an outline instead of the fill, the same box */
+.card[data-state="changed"] .card__mark {
+  box-shadow: inset 0 0 0 var(--border-width-2) var(--yellow);
+  color: var(--yellow);
+}
+
+.card[data-state="armed"] .card__mark {
+  background: var(--light-blue);
+  color: var(--text-on-accent);
+}
+
+.card__name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the picture: one thin row per track, 16 steps each, lit where the snapshot's pattern is on */
+.card__picture {
+  grid-area: picture;
+}
+
+.picture {
+  display: grid;
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 0.5rem));
+  align-content: center;
+  gap: 1px;
+  min-block-size: 0;
+}
+
+.picture__row {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 1px;
+  min-block-size: 0;
+
+  &[data-muted="true"] {
+    opacity: 0.35;
+  }
+}
+
+.picture__cell {
+  background: var(--black-30);
+
+  &[data-cell="on"] {
+    background: var(--step-on);
+  }
+
+  &[data-cell="out"] {
+    background: transparent;
+  }
+}
+
+/* a track with no step grid: a plain line */
+.picture__line {
+  grid-column: 1 / -1;
+  align-self: center;
+  block-size: var(--border-width-1);
+  background: var(--text-muted);
+}
+
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1) var(--space-1);
+}
+
+.card__add {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Update has a place of its own, kept whether it is shown or not */
+.card__update-slot {
+  display: flex;
+  flex: none;
+  inline-size: 4rem;
+  min-block-size: var(--target-min);
+  align-items: center;
+}
+
+.card__menu {
+  margin-inline-start: auto;
+  color: var(--yellow);
+}
+
+/* a rename: the field takes the card's top, over the letter and mark */
+.card__rename {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1;
+  block-size: var(--target-min);
+  padding: 0 var(--space-2);
+  border: var(--border-accent);
+  background: var(--near-black);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+}
+
+/* the question asked before a delete that takes sections with it: the card's size, over the card */
+.card__confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-accent);
+  background: var(--near-black);
+  font-size: var(--font-size-6);
+  text-align: center;
+}
+
+.card__confirm-text {
+  flex: 1 0 100%;
+}
+
+/* New snapshot: the first card of the grid, as big as the others */
+.card--new {
+  display: block;
+  border: var(--border-width-2) dashed var(--silver);
+  background: transparent;
+}
+
+.card__new {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--yellow);
+  font-size: var(--font-size-5);
+  font-weight: var(--font-weight-bold);
+
+  &:hover,
+  &:active {
+    background: var(--black-30);
+  }
+}
+
+.card__new-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+/* ---- the phone: the timeline, its tools, then the cards as a single-column list ---- */
+
+[data-phone="true"] .song {
+  --bar-w: 3rem;
+
+  padding: var(--space-2) var(--space-2) var(--sheet-room, var(--space-4));
+
+  & .song__tools {
+    block-size: calc(2 * var(--target-min) + var(--space-1) + var(--space-2));
+  }
+
+  & .song__cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  & .card {
+    grid-template: "press actions" minmax(0, 1fr) / minmax(0, 1fr) auto;
+    block-size: calc(3 * var(--target-min) + var(--space-3));
+  }
+
+  & .card__press {
+    grid-template:
+      "letter picture picture" minmax(0, 1fr)
+      "name name mark" auto / 3.5rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  & .card__mark {
+    align-self: center;
+  }
+
+  & .card__actions {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    inline-size: 7rem;
+    padding: var(--space-1);
+  }
+
+  & .card__update-slot {
+    inline-size: 100%;
+    min-block-size: var(--target-min);
+  }
+
+  & .card__update,
+  & .card__add {
+    inline-size: 100%;
+    min-block-size: var(--target-min);
+  }
+
+  & .card__menu {
+    margin-inline-start: 0;
+    align-self: flex-end;
+  }
+
+  & .card--new {
+    block-size: calc(1.5 * var(--target-min));
+  }
+
+  & .card__new {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  & .card__new-icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  & .card__rename {
+    inset-inline-end: 7rem;
+  }
+}

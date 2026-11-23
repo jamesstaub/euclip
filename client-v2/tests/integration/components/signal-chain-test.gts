@@ -70,7 +70,7 @@ module('Integration | Component | signal chain', function (hooks) {
     assert.dom('[data-test-footer-tab="sequence"]').includesText('steps');
   });
 
-  test('the project bar has one Seq / Signal toggle for every row, and no title', async function (assert) {
+  test('the project bar has one Seq / Signal / Song toggle for the stage, and no title', async function (assert) {
     view.setRowsView('steps');
     await render(<template><AppShell /></template>);
     const bar = '[data-test-app-header] .project-bar';
@@ -84,15 +84,15 @@ module('Integration | Component | signal chain', function (hooks) {
     ];
     assert.deepEqual(
       options.map((o) => o.textContent?.trim()),
-      ['Seq', 'Signal'],
+      ['Seq', 'Signal', 'Song'],
     );
     assert.deepEqual(
       options.map((o) => o.getAttribute('aria-label')),
-      ['Show steps', 'Show signal chains'],
+      ['Show steps', 'Show signal chains', 'Show the song'],
     );
     assert.deepEqual(
       options.map((o) => o.getAttribute('aria-pressed')),
-      ['true', 'false'],
+      ['true', 'false', 'false'],
     );
     assert
       .dom('[data-test-track="2"] [data-test-step]')
@@ -105,7 +105,7 @@ module('Integration | Component | signal chain', function (hooks) {
     await click(options[1]!);
     assert.deepEqual(
       options.map((o) => o.getAttribute('aria-pressed')),
-      ['false', 'true'],
+      ['false', 'true', 'false'],
     );
     for (const row of ['1', '2', '3']) {
       assert
