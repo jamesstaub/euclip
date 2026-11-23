@@ -15,7 +15,8 @@ import SourceLane, {
 } from 'client-v2/components/source-lane';
 import Hint from 'client-v2/components/ui/hint';
 import type { ControlView, SynthView } from 'client-v2/audio/runner';
-import { hzToNote, noteName, noteToHz } from 'client-v2/controls/modes';
+import { endNote, startNote } from 'client-v2/audio/notes';
+import { hzToNote, noteName } from 'client-v2/controls/modes';
 import selectOptions from 'client-v2/modifiers/select-options';
 import type AudioService from 'client-v2/services/audio';
 import type SourceScopeService from 'client-v2/services/source-scope';
@@ -300,48 +301,26 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
 
   // --- playing and setting -------------------------------------------------------------------------------------
 
-  /** The pitch control's own range, so that a note out of it is held at its end. */
-  #hzOf(midi: number): number {
-    const meta = this.args.synth.pitch?.meta;
-    const hz = noteToHz(midi);
-    return meta?.kind === 'number'
-      ? Math.min(meta.max, Math.max(meta.min, hz))
-      : hz;
-  }
-
-  /** Sets the pitch to a note (when the source has a pitch control) and plays it. */
+  /** Sets the pitch to a note (when the source has a pitch control) and plays it (audio/notes.ts, which MIDI input uses too). */
   #play(midi: number): void {
-    const synth = this.args.synth;
     this.down = midi;
     this.lastPlayed = midi;
-    const hz = this.#hzOf(midi);
-    if (synth.pitch && !synth.playsNote) {
-      this.audio.setControl(
-        this.args.scopeId,
-        synth.pitch.key,
-        hz,
-        this.#gesture,
-      );
-    }
     this.#held = true;
-    void this.audio
-      .playNote(this.args.scopeId, synth.nodeId, {
-        midi,
-        hz,
-        param: synth.pitchParam,
-      })
-      .then(() => {
-        // (the finger came up while the audio was starting)
-        if (!this.#held)
-          this.audio.releaseNote(this.args.scopeId, synth.nodeId);
-      });
+    startNote(
+      this.audio,
+      this.args.scopeId,
+      this.args.synth,
+      midi,
+      this.#gesture,
+      () => this.#held,
+    );
   }
 
   #stop(): void {
     this.#held = false;
     this.down = null;
     this.#gesture = undefined;
-    this.audio.releaseNote(this.args.scopeId, this.args.synth.nodeId);
+    endNote(this.audio, this.args.scopeId, this.args.synth);
   }
 
   #midiAt(event: PointerEvent): number | null {

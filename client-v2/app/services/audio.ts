@@ -397,6 +397,12 @@ export default class AudioService extends Service {
     return this.runner?.controls(scopeId) ?? [];
   }
 
+  /** Every declared control of a scope, the sources' included (what MIDI mappings are looked up in). */
+  allControls(scopeId: string): ControlView[] {
+    void this.revision;
+    return this.runner?.allControls(scopeId) ?? [];
+  }
+
   /** Whether a track's script sends anything to its channel bus (so the channel strip has something to act on). */
   sendsToChannel(trackId: string): boolean {
     void this.revision;
