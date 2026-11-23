@@ -5,6 +5,8 @@ import { service } from '@ember/service';
 import onOutside from 'client-v2/modifiers/on-outside';
 import Icon from 'client-v2/components/icon';
 import ProjectMenu from 'client-v2/components/project-menu';
+import SnapshotsDrawer from 'client-v2/components/snapshots-drawer';
+import { SNAPSHOT_STRINGS } from 'client-v2/components/snapshots-strings';
 import Transport from 'client-v2/components/transport';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
@@ -32,13 +34,18 @@ export interface AppHeaderSignature {
 
 /**
  * Header region: the app bar (logo and the project menu) over the project bar. The project bar holds the
- * transport, as in v1. Snapshots are inert. New Track adds a sampler track; the arrow beside it offers the other kinds.
+ * transport, as in v1. The Snapshots button opens the drawer under the bar. New Track adds a sampler track; the arrow beside it offers the other kinds.
  */
 export default class AppHeader extends Component<AppHeaderSignature> {
   @service declare view: ViewService;
   @service declare project: ProjectService;
 
   @tracked kindsOpen = false;
+
+  snapshotsLabel = SNAPSHOT_STRINGS.drawer;
+
+  toggleSnapshots = (): void =>
+    this.view.setSnapshotsOpen(!this.view.snapshotsOpen);
 
   showSteps = (): void => this.view.setRowsView('steps');
   showChains = (): void => this.view.setRowsView('chain');
@@ -133,8 +140,12 @@ export default class AppHeader extends Component<AppHeaderSignature> {
           <button
             type="button"
             class="btn btn--s"
-            aria-label="Snapshots"
-            aria-pressed="false"
+            aria-label={{this.snapshotsLabel}}
+            aria-expanded={{if this.view.snapshotsOpen "true" "false"}}
+            aria-pressed={{if this.view.snapshotsOpen "true" "false"}}
+            aria-controls="snapshots-drawer"
+            data-test-snapshots-toggle
+            {{on "click" this.toggleSnapshots}}
           >
             <Icon @name="snapshots" />
           </button>
@@ -221,6 +232,10 @@ export default class AppHeader extends Component<AppHeaderSignature> {
           </div>
         </div>
       </div>
+
+      {{#if this.view.snapshotsOpen}}
+        <SnapshotsDrawer id="snapshots-drawer" />
+      {{/if}}
     </header>
   </template>
 }

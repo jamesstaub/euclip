@@ -8,6 +8,8 @@ export interface ShortcutsSignature {
       onSpace: () => void;
       onUndo: () => void;
       onRedo: () => void;
+      /** The digits 1 to 9, where focus is not in a field or the code editor: snapshot pad N */
+      onSnapshot?: (n: number) => void;
     };
   };
 }
@@ -39,7 +41,7 @@ function typesText(target: EventTarget | null): boolean {
  * slider or a handle that has just been dragged, and still has focus, can be undone at once.
  */
 export default modifier<ShortcutsSignature>(
-  (element, _positional, { onSpace, onUndo, onRedo }) => {
+  (element, _positional, { onSpace, onUndo, onRedo, onSnapshot }) => {
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented) return;
       if (
@@ -51,6 +53,16 @@ export default modifier<ShortcutsSignature>(
       ) {
         event.preventDefault(); // or the page (the track list) scrolls
         onSpace();
+      } else if (
+        onSnapshot &&
+        /^[1-9]$/.test(event.key) &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !typesText(event.target)
+      ) {
+        event.preventDefault();
+        onSnapshot(Number(event.key));
       } else if (
         event.key.toLowerCase() === 'z' &&
         (event.metaKey || event.ctrlKey) &&

@@ -3,12 +3,14 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
+import { SNAPSHOT_STRINGS } from 'client-v2/components/snapshots-strings';
 import SignalChainPane from 'client-v2/components/signal-chain-pane';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import type { StepGridView } from 'client-v2/audio/runner';
 import { stepGridWidget } from 'client-v2/controls/registry';
 import type { TrackDocument } from 'client-v2/project/schema';
 import type AudioService from 'client-v2/services/audio';
+import type SnapshotsService from 'client-v2/services/snapshots';
 import type ViewService from 'client-v2/services/view';
 
 function more(grids: readonly StepGridView[]): boolean {
@@ -60,6 +62,7 @@ export interface TrackRowSignature {
 export default class TrackRow extends Component<TrackRowSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
+  @service declare snapshots: SnapshotsService;
 
   @tracked menuOpen = false;
 
@@ -101,6 +104,10 @@ export default class TrackRow extends Component<TrackRowSignature> {
         label: 'Pattern generators',
         disabled: this.stepGrids.length === 0,
         onSelect: this.openGenerators,
+      },
+      {
+        label: SNAPSHOT_STRINGS.saveTrack,
+        onSelect: () => this.snapshots.take(this.args.track.id),
       },
       {
         label: 'Duplicate',

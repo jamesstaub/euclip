@@ -19,6 +19,7 @@ import {
   newTrackId,
 } from 'client-v2/project/default-project';
 import { PROJECT_SCOPE, type TrackDocument } from 'client-v2/project/schema';
+import type SnapshotsService from 'client-v2/services/snapshots';
 import type HelpService from 'client-v2/services/help';
 import type AudioService from 'client-v2/services/audio';
 import type ViewService from 'client-v2/services/view';
@@ -52,6 +53,7 @@ export default class AppShell extends Component<AppShellSignature> {
   @service declare project: ProjectService;
   @service declare view: ViewService;
   @service declare help: HelpService;
+  @service declare snapshots: SnapshotsService;
 
   /** The rows show signal chains, not steps (the project bar's Seq / Signal). */
   get showChains(): boolean {
@@ -211,6 +213,8 @@ export default class AppShell extends Component<AppShellSignature> {
 
   togglePlay = (): void => this.audio.toggle();
 
+  recallPad = (n: number): void => this.snapshots.pressNth(n);
+
   <template>
     <div
       class="app-shell"
@@ -221,7 +225,12 @@ export default class AppShell extends Component<AppShellSignature> {
       data-sheet={{this.sheet}}
       data-test-app-shell
       ...attributes
-      {{shortcuts onSpace=this.togglePlay onUndo=this.undo onRedo=this.redo}}
+      {{shortcuts
+        onSpace=this.togglePlay
+        onUndo=this.undo
+        onRedo=this.redo
+        onSnapshot=this.recallPad
+      }}
     >
       <AppHeader
         class="app-shell__header"

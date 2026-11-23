@@ -1,0 +1,232 @@
+/*
+ * The snapshots drawer: between the project bar and the track rows. Its height is fixed (the pads' row
+ * and, when there is one, the arrangement's row), so opening it moves the track list by a known amount
+ * and nothing inside it changes height: not with no pads, not with thirty. The pads scroll sideways;
+ * + / Update / Quantise stay where they are.
+ *
+ * Room for the arrangement: the second row of the drawer's grid (`.snapshots__arrangement`). It has no
+ * height until there is something to put in it: the arrangement sets --arrangement-height when it exists.
+ */
+
+.snapshots {
+  --snapshot-pad-w: 7rem;
+  --snapshot-pad-h: 4.5rem;
+  --snapshot-scroll: 0.75rem; /* below the pads: the sideways scroll bar's place, empty or not */
+  --snapshot-pad-y: var(--space-2); /* the drawer's padding above and below */
+  --arrangement-height: 0rem;
+
+  display: grid;
+  grid-template-rows: auto var(--arrangement-height);
+  block-size: calc(
+    var(--snapshot-pad-h) + var(--snapshot-scroll) + var(--snapshot-pad-y) * 2 +
+      var(--arrangement-height)
+  );
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: var(--snapshot-pad-y) var(--space-3);
+  background: var(--surface-panel);
+  color: var(--text-on-dark);
+}
+
+.snapshots__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.snapshots__pads {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  padding-block-end: var(--snapshot-scroll);
+  block-size: calc(var(--snapshot-pad-h) + var(--snapshot-scroll));
+  list-style: none;
+}
+
+.snapshots__slot {
+  position: relative;
+  flex: none;
+  inline-size: var(--snapshot-pad-w);
+  block-size: var(--snapshot-pad-h);
+}
+
+/* one pad: the name, then where it applies and the mark. Square corners; the box never changes size. */
+.snapshots__pad {
+  display: grid;
+  grid-template:
+    "name name" 1fr
+    "scope mark" auto / minmax(0, 1fr) auto;
+  align-items: end;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-accent);
+  background: var(--medium-gray);
+  color: var(--text-on-dark);
+  text-align: start;
+  font-size: var(--font-size-6);
+
+  &:hover,
+  &:active {
+    background: var(--black-30);
+  }
+}
+
+.snapshots__name {
+  grid-area: name;
+  align-self: start;
+
+  /* the pad's menu button sits over the corner: the name stops short of it */
+  padding-inline-end: var(--target-min);
+  overflow: hidden;
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snapshots__scope {
+  grid-area: scope;
+  font-size: var(--font-size-7);
+  color: var(--text-muted);
+}
+
+/* a fixed box whatever it says (Now, Changed, Next bar, or nothing) */
+.snapshots__mark {
+  grid-area: mark;
+  inline-size: 4.25rem;
+  block-size: 1.25rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: var(--font-size-7);
+  line-height: 1.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.snapshots__pad[data-state="current"] .snapshots__mark {
+  background: var(--yellow);
+  color: var(--text-on-accent);
+}
+
+/* the current one, edited since: an outline instead of the fill, the same box */
+.snapshots__pad[data-state="changed"] .snapshots__mark {
+  box-shadow: inset 0 0 0 var(--border-width-2) var(--yellow);
+  color: var(--yellow);
+}
+
+.snapshots__pad[data-state="armed"] {
+  border-color: var(--light-blue);
+}
+
+.snapshots__pad[data-state="armed"] .snapshots__mark {
+  background: var(--light-blue);
+  color: var(--text-on-accent);
+}
+
+/* the pad's menu button, in its top corner (above the pad; the name leaves room) */
+.snapshots__menu {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: var(--yellow);
+}
+
+/* a rename: the field takes the name's place, over the pad */
+.snapshots__rename {
+  position: absolute;
+  inset-block-start: var(--border-width-2);
+  inset-inline: var(--border-width-2);
+  z-index: 1;
+  box-sizing: border-box;
+  block-size: var(--target-min);
+  padding: 0 var(--space-2);
+  border: var(--border-accent);
+  background: var(--near-black);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+}
+
+.snapshots__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.snapshots__quantise {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.snapshots__quantise-label {
+  margin-inline-end: var(--space-1);
+  font-size: var(--font-size-7);
+  color: var(--text-muted);
+}
+
+.snapshots__arrangement {
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+/* the phone: one compact row at the smallest target's height */
+[data-phone="true"] .snapshots {
+  --snapshot-pad-w: 8rem;
+  --snapshot-pad-h: var(--target-min);
+  --snapshot-scroll: 0rem;
+  --snapshot-pad-y: var(--space-1);
+
+  padding-inline: var(--space-2);
+
+  & .snapshots__row {
+    gap: var(--space-2);
+  }
+
+  & .snapshots__pads {
+    scrollbar-width: none;
+  }
+
+  & .snapshots__pads::-webkit-scrollbar {
+    display: none;
+  }
+
+  & .snapshots__pad {
+    grid-template: "name mark" 1fr / minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 0;
+  }
+
+  & .snapshots__name {
+    align-self: center;
+  }
+
+  & .snapshots__scope {
+    display: none;
+  }
+
+  /* the mark is its colour alone here (the pad's accessible name says it in words) */
+  & .snapshots__mark {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-end: var(--target-min);
+    font-size: 0;
+  }
+
+  & .snapshots__pad[data-state="changed"] .snapshots__mark {
+    background: transparent;
+  }
+
+  & .snapshots__quantise-label {
+    display: none;
+  }
+
+  & .snapshots__rename {
+    block-size: calc(var(--target-min) - var(--border-width-2) * 2);
+  }
+}
