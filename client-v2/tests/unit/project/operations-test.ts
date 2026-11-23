@@ -397,7 +397,7 @@ module('Unit | Project | migration', function () {
 
     assert.ok(doc, 'it loads');
     assert.true(isProjectDocument(doc));
-    assert.strictEqual(doc?.schemaVersion, 6);
+    assert.strictEqual(doc?.schemaVersion, 7);
     assert.deepEqual(
       doc?.samples,
       {
@@ -456,7 +456,7 @@ module('Unit | Project | migration', function () {
       ],
     };
     const doc = migrateProject(old);
-    assert.strictEqual(doc?.schemaVersion, 6);
+    assert.strictEqual(doc?.schemaVersion, 7);
     assert.strictEqual(doc?.script, "// the master\nstepGrid ('fills');\n");
     assert.deepEqual(doc?.values, {
       controls: { 'stepGrid › fills': { value: [1, 0] } },
@@ -490,7 +490,7 @@ module('Unit | Project | migration', function () {
     const current = arrayDefaultProject();
     assert.strictEqual(migrateProject(current), current);
     assert.strictEqual(
-      migrateProject({ ...current, schemaVersion: 7 }),
+      migrateProject({ ...current, schemaVersion: 8 }),
       null,
       'a newer version',
     );
@@ -500,5 +500,42 @@ module('Unit | Project | migration', function () {
     );
     assert.strictEqual(migrateProject(null), null);
     assert.strictEqual(migrateProject('text'), null);
+  });
+});
+
+module('Unit | Project | schema 7: snapshots', function () {
+  test('a version 6 document migrates with no snapshots, and nothing else changes', function (assert) {
+    const current = arrayDefaultProject();
+    const old: Record<string, unknown> = { ...current, schemaVersion: 6 };
+    delete old['snapshots'];
+    const doc = migrateProject(old);
+    assert.strictEqual(doc?.schemaVersion, 7);
+    assert.deepEqual(doc?.snapshots, []);
+    assert.strictEqual(doc?.script, current.script);
+    assert.deepEqual(doc?.tracks, current.tracks);
+  });
+
+  test('snapshots of a current document are kept, and a malformed list is not opened', function (assert) {
+    const current = {
+      ...arrayDefaultProject(),
+      snapshots: [
+        {
+          id: 'snap_1',
+          name: 'A',
+          scope: 'project',
+          values: {},
+          createdAt: '2026-11-23T10:00:00Z',
+        },
+      ],
+    };
+    assert.strictEqual(migrateProject(current), current);
+    assert.strictEqual(
+      migrateProject({ ...current, snapshots: [{ id: 1 }] }),
+      null,
+    );
+    assert.strictEqual(
+      migrateProject({ ...current, snapshots: undefined }),
+      null,
+    );
   });
 });

@@ -42,6 +42,7 @@ function project(
     values: emptyValues(),
     tracks,
     samples: builtInSamples(),
+    snapshots: [],
   };
 }
 
@@ -207,6 +208,7 @@ export function emptyProject(): ProjectDocument {
     values: emptyValues(),
     tracks: [],
     samples: builtInSamples(),
+    snapshots: [],
   };
 }
 

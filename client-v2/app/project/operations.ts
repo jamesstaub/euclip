@@ -9,6 +9,8 @@ import type {
   ProjectDocument,
   SampleSource,
   ScopeValues,
+  Snapshot,
+  SnapshotScopeValues,
   StoredValue,
   TrackDocument,
 } from 'client-v2/project/schema';
@@ -55,7 +57,22 @@ export type Operation =
    */
   | { type: 'renameSample'; from: string; to: string; scripts: boolean }
   /** A second project sound on the same source, with slices of its own: the same file cut another way. */
-  | { type: 'duplicateSample'; name: string; as: string };
+  | { type: 'duplicateSample'; name: string; as: string }
+  /** A new snapshot, at the end of the list (or at `index`). */
+  | { type: 'addSnapshot'; snapshot: Snapshot; index?: number }
+  | { type: 'renameSnapshot'; id: string; name: string }
+  /** Overwrites a snapshot's values (Update). */
+  | {
+      type: 'setSnapshotValues';
+      id: string;
+      values: Record<string, SnapshotScopeValues>;
+    }
+  | { type: 'removeSnapshot'; id: string }
+  /**
+   * Recalls a snapshot: `ops` are the changes it comes to (see project/snapshots.ts `recallOperations`),
+   * made together, so that one undo takes them all back. The runner applies each as it would alone.
+   */
+  | { type: 'recallSnapshot'; id: string; ops: Operation[] };
 
 export type OperationType = Operation['type'];
 
@@ -113,6 +130,21 @@ function withControl(
           : without(values.controls, key),
     };
   });
+}
+
+function withSnapshot(
+  doc: ProjectDocument,
+  id: string,
+  change: (snapshot: Snapshot) => Snapshot,
+): ProjectDocument {
+  const index = doc.snapshots.findIndex((snap) => snap.id === id);
+  const before = doc.snapshots[index];
+  if (!before) return doc;
+  const after = change(before);
+  if (after === before) return doc;
+  const snapshots = [...doc.snapshots];
+  snapshots[index] = after;
+  return { ...doc, snapshots };
 }
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -305,6 +337,33 @@ export function applyOperation(
         })),
       };
     }
+
+    case 'addSnapshot': {
+      if (doc.snapshots.some((snap) => snap.id === op.snapshot.id)) return doc;
+      const snapshots = [...doc.snapshots];
+      snapshots.splice(op.index ?? snapshots.length, 0, op.snapshot);
+      return { ...doc, snapshots };
+    }
+
+    case 'renameSnapshot':
+      return withSnapshot(doc, op.id, (snap) =>
+        snap.name === op.name ? snap : { ...snap, name: op.name },
+      );
+
+    case 'setSnapshotValues':
+      return withSnapshot(doc, op.id, (snap) =>
+        JSON.stringify(snap.values) === JSON.stringify(op.values)
+          ? snap
+          : { ...snap, values: op.values },
+      );
+
+    case 'removeSnapshot':
+      return doc.snapshots.some((snap) => snap.id === op.id)
+        ? { ...doc, snapshots: doc.snapshots.filter((s) => s.id !== op.id) }
+        : doc;
+
+    case 'recallSnapshot':
+      return op.ops.reduce(applyOperation, doc);
 
     case 'duplicateSample': {
       const source = doc.samples[op.name];

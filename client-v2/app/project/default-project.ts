@@ -129,6 +129,7 @@ export function withPattern(
     values: emptyValues(),
     tracks: [track],
     samples: {},
+    snapshots: [],
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -158,6 +159,7 @@ export function withLane(
     values: emptyValues(),
     tracks: [track],
     samples: {},
+    snapshots: [],
   };
   if (value !== undefined) {
     doc = applyOperation(doc, {
@@ -195,6 +197,7 @@ export function withSound(
     values: emptyValues(),
     tracks: [track],
     samples: {},
+    snapshots: [],
   };
   return applyOperation(doc, {
     type: 'setControlValue',
@@ -426,6 +429,7 @@ export function defaultProject(): ProjectDocument {
       ),
     ],
     samples: builtInSamples(),
+    snapshots: [],
   };
 }
 

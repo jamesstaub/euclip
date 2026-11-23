@@ -348,3 +348,33 @@ module('Unit | Service | many projects', function (hooks) {
     assert.strictEqual(project.saveState, 'failed');
   });
 });
+
+module('Unit | Service | snapshots in files', function (hooks) {
+  setupTest(hooks);
+
+  test('a snapshot goes through export and import, and through duplicate', async function (assert) {
+    const project = this.owner.lookup('service:project');
+    project.storage = new MemoryStorage();
+    project.files = new MemoryFiles();
+    await project.load();
+    const snapshot = {
+      id: 'snap_1',
+      name: 'Verse',
+      scope: 't-kick',
+      createdAt: '2026-11-23T10:00:00Z',
+      values: { 't-kick': { level: 0.5, mute: true } },
+    };
+    project.apply({ type: 'addSnapshot', snapshot });
+    const file = await project.exportFile();
+    assert.deepEqual(file.project.snapshots, [snapshot]);
+    const other = this.owner.lookup('service:project');
+    await other.importFile(JSON.stringify(file));
+    assert.deepEqual(other.doc.snapshots, [snapshot], 'imported');
+    const copy = await other.duplicateProject(other.currentId);
+    assert.deepEqual(
+      (await other.storage.readProject(copy!))?.doc.snapshots,
+      [snapshot],
+      'duplicated',
+    );
+  });
+});

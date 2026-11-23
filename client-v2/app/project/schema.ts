@@ -9,7 +9,7 @@
  */
 
 /** Bumped whenever the shape below changes in a way old documents need migrating for. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** A parameter's value, or a step grid's pattern. */
 export type StoredValue = number | boolean | string | number[];
@@ -135,6 +135,42 @@ export const LOOP_SLICES: readonly number[] = Array.from(
   (_, index) => (LOOP_SECONDS * index) / 16,
 );
 
+/**
+ * What a snapshot keeps of one scope (a track, or the project script): the stored values, sorted by
+ * kind. Every record is by the control's key (see `controlKey`); a record or key that is absent was
+ * not part of the snapshot, and recall leaves it as it is. Never scripts, never tempo.
+ */
+export interface SnapshotScopeValues {
+  /** single values of declared controls: a parameter's number, a toggle's boolean, a select's choice */
+  controls?: Record<string, number | boolean | string>;
+  /** step grids' steps, by the grid's key */
+  patterns?: Record<string, number[]>;
+  /** lanes: the value each step holds (null: the step follows the single value) */
+  lanes?: Record<string, (number | boolean | null)[]>;
+  /** a step grid's shape: how many steps, how long each is, and its swing where it has one */
+  grid?: Record<string, { length?: number; step?: string; swing?: number }>;
+  /** the sound a sampler plays, by the sampler's control key: a name of the project's pool */
+  sound?: Record<string, string>;
+  /** the channel strip (tracks only) */
+  level?: number;
+  pan?: number;
+  mute?: boolean;
+  solo?: boolean;
+}
+
+/** A named copy of the project's values (see docs/plans/euclip-v2-relaunch.md, 6a). */
+export interface Snapshot {
+  /** `snap_3`: never reused within a project, so an arrangement can refer to it */
+  id: string;
+  name: string;
+  /** PROJECT_SCOPE (every track and the project script), or one track's id */
+  scope: string;
+  /** by scope id: a track's id, or PROJECT_SCOPE for the project script's controls */
+  values: Record<string, SnapshotScopeValues>;
+  /** ISO 8601 */
+  createdAt: string;
+}
+
 export interface ProjectDocument {
   schemaVersion: typeof SCHEMA_VERSION;
   name: string;
@@ -149,6 +185,8 @@ export interface ProjectDocument {
   tracks: TrackDocument[];
   /** The sample pool: the name scripts use (`buffer: 'kick'`) to its source. */
   samples: Record<string, SampleSource>;
+  /** Named copies of the values, in the order they are listed. */
+  snapshots: Snapshot[];
 }
 
 /** The scope id of the project script (the engine's root scope). Track scopes use the track's id. */
@@ -181,6 +219,20 @@ export function isProjectDocument(value: unknown): value is ProjectDocument {
   }
   if (!isValues(value['values']) || !isRecord(value['samples'])) return false;
   if (!Array.isArray(value['tracks'])) return false;
+  if (
+    !Array.isArray(value['snapshots']) ||
+    !value['snapshots'].every(
+      (snap: unknown) =>
+        isRecord(snap) &&
+        typeof snap['id'] === 'string' &&
+        typeof snap['name'] === 'string' &&
+        typeof snap['scope'] === 'string' &&
+        typeof snap['createdAt'] === 'string' &&
+        isRecord(snap['values']),
+    )
+  ) {
+    return false;
+  }
   return value['tracks'].every(
     (track: unknown) =>
       isRecord(track) &&
@@ -258,6 +310,8 @@ const V2_TO_OUT = ".to('out')";
  *            `sequencer(` as a whole word (not `my.sequencer(`, not `resequencer(`) become `stepGrid(`,
  *            and the stored patterns move from their `sequencer › name` keys to `stepGrid › name`.
  *            The old name is not kept as an alias.
+ *   5 -> 6   A sound of the pool may be a file of the library. Nothing changes shape.
+ *   6 -> 7   The document holds `snapshots`: named copies of the values. Old documents have none.
  */
 export function migrateProject(value: unknown): ProjectDocument | null {
   if (!isRecord(value)) return null;
@@ -336,6 +390,9 @@ export function migrateProject(value: unknown): ProjectDocument | null {
     // document changes; the number does, so that an older build does not open a project it would
     // play with sounds missing.
     doc = { ...doc, schemaVersion: 6 };
+  }
+  if (doc['schemaVersion'] === 6) {
+    doc = { ...doc, schemaVersion: 7, snapshots: [] };
   }
   return isProjectDocument(doc) ? doc : null;
 }
