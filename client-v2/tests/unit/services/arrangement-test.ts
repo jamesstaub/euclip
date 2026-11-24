@@ -572,6 +572,54 @@ module('Unit | Service | arrangement', function (hooks) {
     t.project.undo();
     assert.strictEqual(t.arrangement.sections.length, 2, 'one undo step each');
   });
+
+  test('add(id) is for that snapshot, after the selected section; insertAt, moveTo and setSnapshot are one undo step each', async function (assert) {
+    const t = await setup(this.owner);
+    const ids = () => t.arrangement.sections.map((s) => s.snapshotId);
+    const one = t.arrangement.add(t.a)!;
+    t.arrangement.add(t.b);
+    assert.deepEqual(ids(), [t.a, t.b]);
+    t.arrangement.select(one);
+    t.arrangement.add(t.b);
+    assert.deepEqual(ids(), [t.a, t.b, t.b], 'after the selected one');
+    assert.strictEqual(
+      t.arrangement.add('snap_gone'),
+      null,
+      'no such snapshot',
+    );
+    assert.strictEqual(t.arrangement.insertAt('snap_gone', 0), null);
+
+    const inserted = t.arrangement.insertAt(t.b, 0)!;
+    assert.deepEqual(ids(), [t.b, t.a, t.b, t.b]);
+    assert.strictEqual(t.arrangement.selectedId, inserted);
+    t.project.undo();
+    assert.strictEqual(t.arrangement.sections.length, 3);
+
+    const [first, , last] = t.arrangement.sections.map((s) => s.id) as [
+      string,
+      string,
+      string,
+    ];
+    t.arrangement.moveTo(first, 3); // before nothing: the end
+    assert.strictEqual(t.arrangement.sections.at(-1)!.id, first);
+    t.project.undo();
+    t.arrangement.moveTo(last, 0);
+    assert.strictEqual(t.arrangement.sections[0]!.id, last);
+    t.project.undo();
+    t.arrangement.moveTo(first, 1); // where it already stands
+    assert.strictEqual(t.arrangement.sections[0]!.id, first, 'no change');
+
+    t.arrangement.setSnapshot(first, t.b);
+    assert.strictEqual(t.arrangement.sections[0]!.snapshotId, t.b);
+    t.project.undo();
+    assert.strictEqual(t.arrangement.sections[0]!.snapshotId, t.a);
+    t.arrangement.setSnapshot(first, 'snap_gone');
+    assert.strictEqual(
+      t.arrangement.sections[0]!.snapshotId,
+      t.a,
+      'only a snapshot there is',
+    );
+  });
 });
 
 module('Unit | Service | arrangement (real-time engine)', function (hooks) {

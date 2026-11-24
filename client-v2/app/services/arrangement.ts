@@ -134,14 +134,43 @@ export default class ArrangementService extends Service {
     this.project.apply({ type: 'setArrangementLoop', loop });
   }
 
-  /** A section for the current snapshot (the first when none is current), four bars, after the selected one. */
-  add(): string | null {
+  /**
+   * A section for a snapshot (the current one, else the first, when none is given), four bars, after the
+   * selected section, or at the end when none is selected. It becomes the selected one. Null when there is no
+   * snapshot to stand on.
+   */
+  add(snapshotId?: string): string | null {
     const choices = this.choices;
-    const snapshot =
-      choices.find((snap) => snap.id === this.snapshots.currentId) ??
-      choices[0];
-    if (!snapshot) return null;
-    return this.#insert(snapshot.id, SECTION_BARS_DEFAULT);
+    const snapshot = choices.find(
+      (snap) => snap.id === (snapshotId ?? this.snapshots.currentId),
+    );
+    const chosen = snapshot ?? (snapshotId ? undefined : choices[0]);
+    if (!chosen) return null;
+    return this.#insert(chosen.id, SECTION_BARS_DEFAULT, this.selected?.id);
+  }
+
+  /** A section for a snapshot at a place in the list (a drop on the timeline); selected. One undo step. */
+  insertAt(snapshotId: string, index: number): string | null {
+    if (!this.choices.some((snap) => snap.id === snapshotId)) return null;
+    const at = Math.min(Math.max(index, 0), this.sections.length);
+    const id = newSectionId(this.project.doc);
+    this.project.apply({
+      type: 'addSection',
+      section: { id, snapshotId, bars: SECTION_BARS_DEFAULT },
+      index: at,
+    });
+    this.selectedId = id;
+    return id;
+  }
+
+  /** A section moved to a place in the list (before the one now at `index`, counted before the move). */
+  moveTo(id: string, index: number): void {
+    const from = this.sections.findIndex((sec) => sec.id === id);
+    if (from < 0) return;
+    const to = index > from ? index - 1 : index;
+    if (to === from) return;
+    this.project.apply({ type: 'moveSection', id, to });
+    this.selectedId = id;
   }
 
   duplicate(id: string): string | null {
@@ -178,8 +207,11 @@ export default class ArrangementService extends Service {
     this.project.apply({ type: 'setSectionBars', id, bars });
   }
 
+  /** The section stands on another snapshot (a snapshot dropped on it); selected. */
   setSnapshot(id: string, snapshotId: string): void {
+    if (!this.choices.some((snap) => snap.id === snapshotId)) return;
     this.project.apply({ type: 'setSectionSnapshot', id, snapshotId });
+    this.selectedId = id;
   }
 
   select(id: string): void {

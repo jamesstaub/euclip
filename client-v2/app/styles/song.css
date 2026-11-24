@@ -14,7 +14,7 @@
 .song {
   --bar-w: 3rem; /* the timeline's scale: a bar is this wide, so a one bar block can be pressed */
   --ruler-h: 1.25rem;
-  --block-h: 4.25rem;
+  --block-h: 6rem;
   --card-h: 11rem;
   --card-min-w: 14rem;
   --tools-h: calc(var(--target-min) + var(--space-2));
@@ -68,6 +68,7 @@
 .song__sections {
   display: flex;
   align-items: flex-start;
+  position: relative; /* the insertion marker is placed in it */
   inline-size: max-content;
   min-inline-size: 100%;
   margin: 0;
@@ -106,16 +107,19 @@
 
 .section__block {
   display: grid;
-  align-content: center;
-  justify-items: start;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  justify-items: stretch;
   gap: var(--space-1);
   min-inline-size: 0;
-  padding: 0 var(--space-1);
+  padding: var(--space-1);
   overflow: hidden;
   border: var(--border-width-3) solid var(--near-black);
   background: var(--medium-gray);
   color: var(--text-on-dark);
   text-align: start;
+  user-select: none;
+  -webkit-touch-callout: none;
 
   &:hover,
   &:active {
@@ -138,10 +142,33 @@
   }
 }
 
+/* the snapshot it is an instance of: letter and name on one line (the name cut off in a fixed box), its picture, then the bars */
+.section__head-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
 .section__letter {
-  font-size: var(--font-size-2);
+  flex: none;
+  font-size: var(--font-size-4);
   font-weight: var(--font-weight-heavy);
   line-height: var(--line-height-solid);
+}
+
+.section__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--font-size-7);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section__picture {
+  min-block-size: 0;
+  overflow: hidden;
 }
 
 .section__bars {
@@ -214,6 +241,57 @@
   border: var(--border-width-2) dashed var(--mid-gray);
 }
 
+/*
+ * Dragging a snapshot (or a section) onto the timeline: everything shown is an overlay (an outline, a line, a
+ * floating label), so nothing moves. The target section is outlined; the place a new one goes in is a yellow line.
+ */
+.song__scroll[data-dragging="true"] {
+  outline: var(--border-width-2) dashed var(--light-blue);
+  outline-offset: calc(-1 * var(--border-width-2));
+}
+
+.section[data-drop="replace"] .section__block {
+  outline: var(--border-width-3) solid var(--yellow);
+  outline-offset: calc(-1 * var(--border-width-3));
+}
+
+.section[data-moving="true"] .section__block {
+  opacity: 0.4;
+}
+
+.song__empty[data-drop="ready"] {
+  border-color: var(--light-blue);
+}
+
+.song__marker {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--at, 0) * var(--bar-w));
+  z-index: 3;
+  inline-size: 0.25rem;
+  margin-inline-start: -0.125rem;
+  background: var(--yellow);
+  box-shadow: 0 0 0 var(--border-width-1) var(--near-black);
+  pointer-events: none;
+}
+
+.song__ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 100;
+  max-inline-size: 12rem;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  background: var(--yellow);
+  color: var(--text-on-accent);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 0 0 var(--border-width-2) var(--near-black);
+  pointer-events: none;
+}
+
 /* Repeat, drawn as a loop mark at the end of the timeline */
 .song__end {
   flex: none;
@@ -283,25 +361,6 @@
 .tools__btn .icon {
   inline-size: 1rem;
   block-size: 1rem;
-}
-
-/* "Plays" and the snapshot the section stands on */
-.tools__plays {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-
-.tools__plays-word {
-  color: var(--text-muted);
-  font-size: var(--font-size-7);
-}
-
-.tools__snapshot .popup-menu__button {
-  min-block-size: var(--target-min);
-  min-inline-size: 8rem;
-  justify-content: space-between;
 }
 
 /* a narrow stage: the tools drop their words (each is still named for assistive tech) */
@@ -453,6 +512,19 @@
 
   &[data-cell="on"] {
     background: var(--step-on);
+  }
+
+  &[data-cell="out"] {
+    background: transparent;
+  }
+}
+
+/* a section that is the one Play starts at is yellow: its picture is drawn dark on it */
+.section__block[aria-pressed="true"] .picture__cell {
+  background: var(--black-20);
+
+  &[data-cell="on"] {
+    background: var(--near-black);
   }
 
   &[data-cell="out"] {

@@ -6,18 +6,15 @@ import { modifier } from 'ember-modifier';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import SnapshotPicture from 'client-v2/components/snapshot-picture';
 import { SNAPSHOT_STRINGS as S } from 'client-v2/components/snapshots-strings';
-import { newSectionId } from 'client-v2/project/arrangement';
-import {
-  PROJECT_SCOPE,
-  SECTION_BARS_DEFAULT,
-  type Snapshot,
-} from 'client-v2/project/schema';
+import dragSource from 'client-v2/modifiers/drag-source';
+import { PROJECT_SCOPE, type Snapshot } from 'client-v2/project/schema';
 import { snapshotLetter } from 'client-v2/project/snapshot-picture';
 import type ArrangementService from 'client-v2/services/arrangement';
 import { snapshotTarget } from 'client-v2/midi/mapping';
 import type MidiMapService from 'client-v2/services/midi-map';
 import type ProjectService from 'client-v2/services/project';
 import type SnapshotsService from 'client-v2/services/snapshots';
+import type SongDragService from 'client-v2/services/song-drag';
 
 /** The name field, shown in place of the card's name while it is renamed: selected, so typing replaces. */
 const focusSelect = modifier<{ Element: HTMLInputElement }>((input) => {
@@ -32,7 +29,8 @@ export interface SnapshotCardSignature {
 
 /**
  * One snapshot of the Song view's grid: its letter (a track's snapshot: the track's number) large, a
- * picture of what it holds, its name and its state. Pressing it recalls it. Below: Add to song (project
+ * picture of what it holds, its name and its state. Pressing it recalls it; dragging it (a project
+ * snapshot) onto the song's timeline puts it in the song. Below: Add to song (project
  * snapshots), Update (only while it is the current one and has changed; its place is kept), and a menu.
  * The card is the same size whatever it shows.
  */
@@ -40,6 +38,7 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
   @service declare project: ProjectService;
   @service declare snapshots: SnapshotsService;
   @service declare arrangement: ArrangementService;
+  @service('song-drag') declare songDrag: SongDragService;
   @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked menuOpen = false;
@@ -120,19 +119,21 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
 
   update = (): void => this.snapshots.update(this.snapshot.id);
 
-  /** A section for this snapshot at the end of the song, selected. */
+  /** A section for this snapshot after the selected one (at the end when none is), selected: the way that needs no dragging. */
   addToSong = (): void => {
-    const id = newSectionId(this.project.doc);
-    this.project.apply({
-      type: 'addSection',
-      section: {
-        id,
-        snapshotId: this.snapshot.id,
-        bars: SECTION_BARS_DEFAULT,
-      },
-    });
-    this.arrangement.select(id);
+    this.arrangement.add(this.snapshot.id);
   };
+
+  /** What dragging this card carries to the timeline; nothing for a track's snapshot (only the project's go in the song). */
+  get dragWhat() {
+    return this.isProject
+      ? {
+          source: { kind: 'snapshot' as const, snapshotId: this.snapshot.id },
+          letter: this.letter,
+          name: this.snapshot.name,
+        }
+      : null;
+  }
 
   startRename = (): void => {
     this.renaming = true;
@@ -238,6 +239,7 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
         aria-label={{this.label}}
         aria-current={{if this.isCurrent "true"}}
         data-test-snapshot-pad
+        {{dragSource this.songDrag this.dragWhat}}
         {{on "click" this.press}}
       >
         <span

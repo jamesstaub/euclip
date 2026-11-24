@@ -82,8 +82,7 @@ module('Acceptance | Song view', function (hooks) {
     assert.dom('[data-test-snapshot]').doesNotExist();
     assert.dom('.song__empty').exists();
     assert.dom('[data-test-section]').doesNotExist();
-    assert.dom('[data-test-play-mode="song"]').isDisabled();
-    assert.dom('[data-test-play-mode="loop"]').isNotDisabled();
+    assert.dom('[data-test-play-song]').isDisabled();
     assert.dom('[data-test-arrangement-repeat]').isDisabled();
     assert.dom('[data-test-section-tools]').exists();
     assert.dom('[data-test-track-snapshot-cards]').doesNotExist();
@@ -350,7 +349,7 @@ module('Acceptance | Song view: the song', function (hooks) {
     );
     assert.dom('[data-test-section-bars]').hasText('4 bars');
     assert.strictEqual(arrangement.selectedId, arrangement.sections[2]!.id);
-    assert.dom('[data-test-play-mode="song"]').isNotDisabled();
+    assert.dom('[data-test-play-song]').isNotDisabled();
   });
 
   test('the ruler numbers the bar each section starts at, and a block is as wide as its bars', async function (assert) {
@@ -485,7 +484,7 @@ module('Acceptance | Song view: the song', function (hooks) {
     );
   });
 
-  test('the snapshot chooser, move left and right, duplicate and remove', async function (assert) {
+  test('a section follows its snapshot; move left and right, duplicate and remove', async function (assert) {
     const { snapshots, arrangement } = await open(this.owner);
     snapshots.take();
     snapshots.take();
@@ -502,15 +501,15 @@ module('Acceptance | Song view: the song', function (hooks) {
       .dom('[data-test-section-left]')
       .isDisabled('the first cannot go left');
 
-    await click(`${tools} [data-test-menu-button]`);
-    await click('[data-test-menu-item="B Snapshot 2"]');
-    assert.strictEqual(arrangement.sections[0]!.snapshotId, 'snap_2');
     assert
-      .dom(`${tools} .popup-menu__button`)
-      .hasText('B Snapshot 2', 'the letter and the name of the snapshot');
-    assert
-      .dom('[data-test-section-plays]')
-      .includesText('Plays', 'a visible word before it');
+      .dom(SONG)
+      .doesNotIncludeText(
+        'Plays',
+        'no Plays menu: the block shows its snapshot',
+      );
+    assert.dom(`${tools} .popup-menu__button`).doesNotExist();
+    arrangement.setSnapshot(first, 'snap_2');
+    await settled();
     assert
       .dom(`[data-test-section="${first}"] [data-test-section-letter]`)
       .hasText('B', 'the block follows at once');
@@ -551,7 +550,7 @@ module('Acceptance | Song view: the song', function (hooks) {
       string,
       string,
     ];
-    await click('[data-test-play-mode="song"]');
+    await click('[data-test-play-song]');
     await click(`[data-test-section="${second}"] [data-test-section-pick]`);
     assert
       .dom(`[data-test-section="${second}"] [data-test-section-pick]`)
@@ -569,16 +568,16 @@ module('Acceptance | Song view: the song', function (hooks) {
     await settled();
   });
 
-  test('Loop and Song say what Play does; Repeat is a toggle', async function (assert) {
+  test('the song toggle says what Play does (pressed: the song); Repeat is a toggle', async function (assert) {
     const { snapshots, project } = await open(this.owner);
     snapshots.take();
     await settled();
     await click('[data-test-snapshot-add]');
-    assert.dom('[data-test-play-mode="loop"]').hasAria('pressed', 'true');
-    await click('[data-test-play-mode="song"]');
-    assert.dom('[data-test-play-mode="song"]').hasAria('pressed', 'true');
+    assert.dom('[data-test-play-song]').hasAria('pressed', 'false');
+    await click('[data-test-play-song]');
+    assert.dom('[data-test-play-song]').hasAria('pressed', 'true');
     assert.strictEqual(project.doc.arrangement.mode, 'song');
-    await click('[data-test-play-mode="loop"]');
+    await click('[data-test-play-song]');
     assert.strictEqual(project.doc.arrangement.mode, 'loop');
     assert.dom('[data-test-arrangement-repeat]').hasAria('pressed', 'true');
     await click('[data-test-arrangement-repeat]');
@@ -591,7 +590,7 @@ module('Acceptance | Song view: the song', function (hooks) {
     snapshots.take();
     await settled();
     await click('[data-test-snapshot-add]');
-    await click('[data-test-play-mode="song"]');
+    await click('[data-test-play-song]');
     await audio.boot();
     await settled();
     const id = arrangement.sections[0]!.id;
@@ -719,18 +718,17 @@ module(
   function (hooks) {
     setupApplicationTest(hooks);
 
-    test('the Loop | Song switch is in the transport in every view, and not in the Song view', async function (assert) {
+    test('one song toggle is in the transport in every view, with no word on it, and none in the Song view', async function (assert) {
       await visit('/');
-      assert.dom(MODE).exists({ count: 1 });
-      assert.dom('[data-test-play-mode]').exists({ count: 2 });
+      assert.dom('[data-test-play-song]').exists({ count: 1 });
+      assert.dom('[data-test-play-song]').hasText('', 'no visible word');
+      assert.dom('[data-test-play-mode]').doesNotExist('no second button');
+      assert.dom(MODE).doesNotExist('no Loop | Song switch');
       await click('[data-test-rows-view-option="song"]');
-      assert.dom(MODE).exists('still there');
-      assert
-        .dom(`${SONG} [data-test-play-mode]`)
-        .doesNotExist('not in the view');
-      assert.dom(`${SONG} [data-test-play-switch]`).doesNotExist();
+      assert.dom('[data-test-play-song]').exists({ count: 1 }, 'still there');
+      assert.dom(`${SONG} [data-test-play-song]`).doesNotExist();
       await click('[data-test-rows-view-option="signal"]');
-      assert.dom(MODE).exists();
+      assert.dom('[data-test-play-song]').exists();
     });
 
     test('the readout: empty in Loop, the start section when stopped in Song, the section and bar while it plays; its width never changes', async function (assert) {
@@ -745,7 +743,7 @@ module(
       const width = () => size(WHERE).width;
       const loopWidth = width();
       assert.dom(WHERE).hasText('', 'Loop: empty');
-      await click('[data-test-play-mode="song"]');
+      await click('[data-test-play-song]');
       arrangement.select(arrangement.sections[0]!.id);
       await settled();
       assert.dom(WHERE).hasText('A', 'Song, stopped: where Play starts');
@@ -763,33 +761,31 @@ module(
         second.id,
         'the song plays with the Seq view open',
       );
-      await click('[data-test-play-mode="loop"]');
+      await click('[data-test-play-song]');
       assert.dom(WHERE).hasText('', 'back to Loop: empty');
       assert.strictEqual(arrangement.position, null);
       assert.true(audio.playing, 'the pattern plays on');
       assert.strictEqual(width(), loopWidth);
-      await click('[data-test-play-mode="song"]');
+      await click('[data-test-play-song]');
       audio.stop();
       await settled();
       assert.dom(WHERE).hasText('B');
     });
 
-    test('Song is dimmed and inert until the song has a section, and says so in its name', async function (assert) {
+    test('the song toggle is dimmed and inert until the song has a section, and says so in its name', async function (assert) {
       const { snapshots } = await open(this.owner);
-      assert.dom('[data-test-play-mode="song"]').isDisabled();
+      assert.dom('[data-test-play-song]').isDisabled();
       assert
-        .dom('[data-test-play-mode="song"]')
+        .dom('[data-test-play-song]')
         .hasAttribute('aria-label', /add a section/);
-      assert
-        .dom('[data-test-play-mode="song"]')
-        .hasStyle({ borderStyle: 'dashed' });
+      assert.dom('[data-test-play-song]').hasStyle({ opacity: '0.4' });
       snapshots.take();
       await settled();
       await click('[data-test-snapshot-add]');
-      assert.dom('[data-test-play-mode="song"]').isNotDisabled();
+      assert.dom('[data-test-play-song]').isNotDisabled();
       assert
-        .dom('[data-test-play-mode="song"]')
-        .hasAttribute('aria-label', /play the sections in order/);
+        .dom('[data-test-play-song]')
+        .hasAttribute('aria-label', /Play the song's sections in order$/);
     });
 
     test('Repeat is a toggle that looks pressed: filled when on, outline when off', async function (assert) {
@@ -867,7 +863,7 @@ module('Acceptance | Song plays through the real UI', function (hooks) {
     project.apply({ type: 'setSectionBars', id: one!.id, bars: 2 });
     project.apply({ type: 'setSectionBars', id: two!.id, bars: 2 });
     project.apply({ type: 'setArrangementLoop', loop: false });
-    await click('[data-test-play-mode="song"]');
+    await click('[data-test-play-song]');
     await click(`[data-test-section="${one!.id}"] [data-test-section-pick]`);
 
     await click('[data-test-transport-play]');
@@ -888,3 +884,401 @@ module('Acceptance | Song plays through the real UI', function (hooks) {
     await click('[data-test-transport-stop]');
   });
 });
+
+const CARD = (id: string) => `[data-test-snapshot="${id}"]`;
+const PAD = (id: string) => `${CARD(id)} [data-test-snapshot-pad]`;
+const TIMELINE = '[data-test-timeline]';
+
+function centre(selector: string | Element): { x: number; y: number } {
+  const element = typeof selector === 'string' ? find(selector)! : selector;
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/** A pointer: down on an element, move and up anywhere in the document, as a mouse or a finger. */
+function pointer(type: 'mouse' | 'touch') {
+  const init = (x: number, y: number) => ({
+    button: 0,
+    isPrimary: true,
+    pointerId: 7,
+    pointerType: type,
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+    cancelable: true,
+  });
+  return {
+    down: (el: string | Element, at = centre(el)) =>
+      triggerEvent(el, 'pointerdown', init(at.x, at.y)),
+    move: (x: number, y: number) =>
+      triggerEvent(document, 'pointermove', init(x, y)),
+    up: (x = 0, y = 0) => triggerEvent(document, 'pointerup', init(x, y)),
+    cancel: () => triggerEvent(document, 'pointercancel', init(0, 0)),
+  };
+}
+
+/** A box's place and size within the timeline: what a drag must not change (the view itself may scroll). */
+function within(selector: string): string {
+  const line = find(TIMELINE)!.getBoundingClientRect();
+  const box = find(selector)!.getBoundingClientRect();
+  return JSON.stringify([
+    box.left - line.left,
+    box.top - line.top,
+    box.width,
+    box.height,
+  ]);
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+module(
+  'Acceptance | Song: dragging snapshots onto the timeline',
+  function (hooks) {
+    setupApplicationTest(hooks);
+
+    /** Snapshots A, B and C, and the song A, B. */
+    async function songAB(owner: Owner) {
+      const t = await open(owner);
+      t.snapshots.take();
+      t.snapshots.take();
+      t.snapshots.take();
+      await settled();
+      await click(`${CARD('snap_1')} [data-test-snapshot-add]`);
+      await click(`${CARD('snap_2')} [data-test-snapshot-add]`);
+      const ids = () => t.arrangement.sections.map((s) => s.snapshotId);
+      return { ...t, ids };
+    }
+
+    /** The point on the timeline at a section's fraction across (0 left edge, 1 right edge). */
+    function across(id: string, fraction: number): { x: number; y: number } {
+      const box = find(`[data-test-section="${id}"]`)!.getBoundingClientRect();
+      const line = find(TIMELINE)!.getBoundingClientRect();
+      return {
+        x: box.left + box.width * fraction,
+        y: line.top + line.height / 2,
+      };
+    }
+
+    test('a card dropped between two sections puts a new section there, selected; the marker and ghost are overlays; one undo step', async function (assert) {
+      const { arrangement, project, snapshots, ids } = await songAB(this.owner);
+      snapshots.recall('snap_1', 'now');
+      const [first, second] = arrangement.sections as readonly {
+        id: string;
+      }[] as [{ id: string }, { id: string }, ...{ id: string }[]];
+      const place = (id: string) => within(`[data-test-section="${id}"]`);
+      const before = [first.id, second.id].map(place);
+      const size = (selector: string) => {
+        const box = find(selector)!.getBoundingClientRect();
+        return [box.width, box.height];
+      };
+      const timeline = size(TIMELINE);
+      const mouse = pointer('mouse');
+      await mouse.down(PAD('snap_3'));
+      const from = centre(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y + 20);
+      assert.dom('[data-test-drag-ghost]').exists().hasText('C Snapshot 3');
+      assert
+        .dom('[data-test-drop-marker]')
+        .doesNotExist('not over the timeline');
+      const at = across(second.id, 0.1);
+      await mouse.move(at.x, at.y);
+      assert.dom('[data-test-drop-marker]').exists('the insertion marker');
+      assert.strictEqual(
+        find('[data-test-drop-marker]')!.getAttribute('style'),
+        '--at: 4',
+        'after the first four bars',
+      );
+      assert.dom(TIMELINE).hasAttribute('data-dragging', 'true');
+      assert.deepEqual(
+        [first.id, second.id].map(place),
+        before,
+        'the sections have not moved',
+      );
+      assert.deepEqual(size(TIMELINE), timeline, 'nor has the timeline');
+      await mouse.up(at.x, at.y);
+      assert.deepEqual(ids(), ['snap_1', 'snap_3', 'snap_2']);
+      assert.strictEqual(arrangement.selectedId, arrangement.sections[1]!.id);
+      assert.dom('[data-test-drag-ghost]').doesNotExist();
+      assert.dom('[data-test-drop-marker]').doesNotExist();
+      assert.strictEqual(
+        snapshots.currentId,
+        'snap_1',
+        'a drag does not recall',
+      );
+      project.undo();
+      assert.deepEqual(ids(), ['snap_1', 'snap_2'], 'one undo step');
+    });
+
+    test('a card dropped on a section replaces its snapshot (the target is outlined); at the end of the timeline it is appended', async function (assert) {
+      const { arrangement, project, ids } = await songAB(this.owner);
+      const [first, second] = arrangement.sections as readonly {
+        id: string;
+      }[] as [{ id: string }, { id: string }, ...{ id: string }[]];
+      const mouse = pointer('mouse');
+      await mouse.down(PAD('snap_3'));
+      const from = centre(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      const on = across(first.id, 0.5);
+      await mouse.move(on.x, on.y);
+      assert
+        .dom(`[data-test-section="${first.id}"]`)
+        .hasAttribute('data-drop', 'replace');
+      assert
+        .dom('[data-test-drop-marker]')
+        .doesNotExist('no marker: it replaces');
+      await mouse.up(on.x, on.y);
+      assert.deepEqual(ids(), ['snap_3', 'snap_2']);
+      assert.strictEqual(
+        arrangement.sections[0]!.id,
+        first.id,
+        'the same section',
+      );
+      project.undo();
+      assert.deepEqual(ids(), ['snap_1', 'snap_2'], 'one undo step');
+
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      const line = find(TIMELINE)!.getBoundingClientRect();
+      const last = find(
+        `[data-test-section="${second.id}"]`,
+      )!.getBoundingClientRect();
+      const end = {
+        x: Math.min(last.right + 20, line.right - 2),
+        y: line.top + 20,
+      };
+      await mouse.move(end.x, end.y);
+      assert.dom('[data-test-drop-marker]').exists();
+      await mouse.up(end.x, end.y);
+      assert.deepEqual(ids(), ['snap_1', 'snap_2', 'snap_3'], 'at the end');
+    });
+
+    test('on the empty timeline a drop makes the first section', async function (assert) {
+      const { snapshots, arrangement } = await open(this.owner);
+      snapshots.take();
+      await settled();
+      const mouse = pointer('mouse');
+      await mouse.down(PAD('snap_1'));
+      const from = centre(PAD('snap_1'));
+      await mouse.move(from.x + 20, from.y);
+      const empty = centre('.song__empty');
+      await mouse.move(empty.x, empty.y);
+      assert.dom('[data-test-drop-marker]').exists();
+      assert.dom('.song__empty').hasAttribute('data-drop', 'ready');
+      await mouse.up(empty.x, empty.y);
+      assert.strictEqual(arrangement.sections.length, 1);
+      assert.strictEqual(arrangement.sections[0]!.snapshotId, 'snap_1');
+      assert.strictEqual(arrangement.sections[0]!.bars, 4, 'the default bars');
+    });
+
+    test('a drop outside the timeline does nothing; Escape and a cancelled pointer give the drag up', async function (assert) {
+      const { arrangement, ids } = await songAB(this.owner);
+      const mouse = pointer('mouse');
+      const from = centre(PAD('snap_3'));
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      await mouse.up(from.x + 20, from.y);
+      assert.deepEqual(ids(), ['snap_1', 'snap_2'], 'dropped on the cards');
+
+      const on = across(arrangement.sections[0]!.id, 0.5);
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      await mouse.move(on.x, on.y);
+      assert.dom('[data-test-drag-ghost]').exists();
+      await triggerEvent(document, 'keydown', { key: 'Escape', bubbles: true });
+      assert.dom('[data-test-drag-ghost]').doesNotExist('Escape');
+      await mouse.up(on.x, on.y);
+      assert.deepEqual(ids(), ['snap_1', 'snap_2'], 'nothing dropped');
+
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      await mouse.move(on.x, on.y);
+      await mouse.cancel();
+      assert.dom('[data-test-drag-ghost]').doesNotExist('pointercancel');
+      assert.deepEqual(ids(), ['snap_1', 'snap_2']);
+    });
+
+    test('a mouse press that hardly moves is still a click: it recalls the snapshot', async function (assert) {
+      const { snapshots } = await songAB(this.owner);
+      const mouse = pointer('mouse');
+      const from = centre(PAD('snap_3'));
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 2, from.y + 1);
+      assert.dom('[data-test-drag-ghost]').doesNotExist('under the slop');
+      await mouse.up(from.x + 2, from.y + 1);
+      await click(PAD('snap_3'));
+      assert.strictEqual(snapshots.currentId, 'snap_3');
+    });
+
+    test('a drag that was made does not also recall (its click is swallowed)', async function (assert) {
+      const { snapshots, arrangement } = await songAB(this.owner);
+      snapshots.recall('snap_1', 'now');
+      await settled();
+      const mouse = pointer('mouse');
+      const from = centre(PAD('snap_3'));
+      const on = across(arrangement.sections[0]!.id, 0.5);
+      await mouse.down(PAD('snap_3'));
+      await mouse.move(from.x + 20, from.y);
+      await mouse.move(on.x, on.y);
+      await mouse.up(on.x, on.y);
+      await triggerEvent(PAD('snap_3'), 'click', { bubbles: true });
+      assert.strictEqual(
+        snapshots.currentId,
+        'snap_1',
+        'the click after a drag is ignored',
+      );
+    });
+
+    test('touch: a long press starts the drag; moving first is a scroll and starts none', async function (assert) {
+      const { arrangement, ids } = await songAB(this.owner);
+      const touch = pointer('touch');
+      const from = centre(PAD('snap_3'));
+      await touch.down(PAD('snap_3'));
+      await touch.move(from.x + 30, from.y);
+      await wait(450);
+      assert
+        .dom('[data-test-drag-ghost]')
+        .doesNotExist('it moved first: a scroll');
+      await touch.cancel();
+
+      await touch.down(PAD('snap_3'));
+      assert.dom('[data-test-drag-ghost]').doesNotExist('not at once');
+      await wait(450);
+      assert.dom('[data-test-drag-ghost]').exists('after the long press');
+      const on = across(arrangement.sections[1]!.id, 0.9);
+      await touch.move(on.x, on.y);
+      await touch.up(on.x, on.y);
+      assert.deepEqual(
+        ids(),
+        ['snap_1', 'snap_2', 'snap_3'],
+        'dropped after the last',
+      );
+    });
+
+    test('a track’s snapshot cannot be dragged into the song', async function (assert) {
+      const { snapshots } = await open(this.owner);
+      snapshots.take();
+      const trackSnapshot = snapshots.take('t-kick');
+      await settled();
+      const mouse = pointer('mouse');
+      const from = centre(PAD(trackSnapshot));
+      await mouse.down(PAD(trackSnapshot));
+      await mouse.move(from.x + 30, from.y);
+      assert.dom('[data-test-drag-ghost]').doesNotExist();
+      await mouse.up(from.x + 30, from.y);
+    });
+
+    test('a section block dragged to a new place moves it, selected, in one undo step', async function (assert) {
+      const { arrangement, project, ids } = await songAB(this.owner);
+      await click(`${CARD('snap_3')} [data-test-snapshot-add]`);
+      assert.deepEqual(ids(), ['snap_1', 'snap_2', 'snap_3']);
+      const [first, , third] = arrangement.sections as readonly {
+        id: string;
+      }[] as [{ id: string }, { id: string }, ...{ id: string }[]];
+      const mouse = pointer('mouse');
+      const block = `[data-test-section="${first.id}"] [data-test-section-pick]`;
+      const from = centre(block);
+      await mouse.down(block);
+      await mouse.move(from.x + 20, from.y);
+      assert.dom('[data-test-drag-ghost]').hasText('A Snapshot 1');
+      assert
+        .dom(`[data-test-section="${first.id}"]`)
+        .hasAttribute('data-moving', 'true');
+      const at = across(third!.id, 0.9);
+      await mouse.move(at.x, at.y);
+      assert.dom('[data-test-drop-marker]').exists();
+      assert
+        .dom('[data-drop="replace"]')
+        .doesNotExist('a section does not replace another');
+      await mouse.up(at.x, at.y);
+      assert.deepEqual(ids(), ['snap_2', 'snap_3', 'snap_1']);
+      assert.strictEqual(arrangement.selectedId, first.id);
+      project.undo();
+      assert.deepEqual(ids(), ['snap_1', 'snap_2', 'snap_3']);
+    });
+
+    test('Add to song puts that card’s snapshot after the selected section, or at the end', async function (assert) {
+      const { arrangement, ids } = await songAB(this.owner);
+      await click(
+        `[data-test-section="${arrangement.sections[0]!.id}"] [data-test-section-pick]`,
+      );
+      await click(`${CARD('snap_3')} [data-test-snapshot-add]`);
+      assert.deepEqual(
+        ids(),
+        ['snap_1', 'snap_3', 'snap_2'],
+        'after the selected one',
+      );
+      assert.strictEqual(arrangement.selectedId, arrangement.sections[1]!.id);
+      await click(`${CARD('snap_1')} [data-test-snapshot-add]`);
+      assert.deepEqual(ids(), ['snap_1', 'snap_3', 'snap_1', 'snap_2']);
+    });
+  },
+);
+
+module(
+  'Acceptance | Song: a section is an instance of its snapshot',
+  function (hooks) {
+    setupApplicationTest(hooks);
+
+    test('each block shows its snapshot’s letter, name and picture, and its bars; the name is cut in a fixed box', async function (assert) {
+      const { snapshots, arrangement, project } = await open(this.owner);
+      snapshots.take();
+      snapshots.take();
+      await settled();
+      await click(`${CARD('snap_1')} [data-test-snapshot-add]`);
+      await click(`${CARD('snap_2')} [data-test-snapshot-add]`);
+      const [first, second] = arrangement.sections as readonly {
+        id: string;
+      }[] as [{ id: string }, { id: string }, ...{ id: string }[]];
+      const block = (id: string) => `[data-test-section="${id}"]`;
+      assert.dom(`${block(first.id)} [data-test-section-letter]`).hasText('A');
+      assert
+        .dom(`${block(first.id)} [data-test-section-name]`)
+        .hasText('Snapshot 1');
+      assert
+        .dom(`${block(first.id)} [data-test-picture]`)
+        .exists('the card’s picture');
+      assert
+        .dom(`${block(first.id)} [data-test-section-bars]`)
+        .hasText('4 bars');
+      assert
+        .dom(`${block(second.id)} [data-test-section-name]`)
+        .hasText('Snapshot 2');
+      assert.dom(SONG).doesNotIncludeText('Plays');
+
+      const width = find(block(first.id))!.getBoundingClientRect().width;
+      const height = find(
+        `${block(first.id)} [data-test-section-pick]`,
+      )!.getBoundingClientRect().height;
+      snapshots.rename(
+        'snap_1',
+        'A name far too long to fit inside one block of the timeline',
+      );
+      await settled();
+      const name = find(`${block(first.id)} [data-test-section-name]`)!;
+      assert.strictEqual(getComputedStyle(name).textOverflow, 'ellipsis');
+      assert.true(name.scrollWidth > name.clientWidth, 'cut off');
+      assert.strictEqual(
+        find(block(first.id))!.getBoundingClientRect().width,
+        width,
+        'same width',
+      );
+      assert.strictEqual(
+        find(
+          `${block(first.id)} [data-test-section-pick]`,
+        )!.getBoundingClientRect().height,
+        height,
+        'same height',
+      );
+
+      project.apply({
+        type: 'addSection',
+        section: { id: 'sec_gone', snapshotId: 'snap_gone', bars: 2 },
+      });
+      await settled();
+      assert
+        .dom(`${block('sec_gone')} [data-test-section-letter]`)
+        .hasText('–');
+      assert.dom(`${block('sec_gone')} [data-test-picture]`).doesNotExist();
+    });
+  },
+);

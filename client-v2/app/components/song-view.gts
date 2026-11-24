@@ -6,9 +6,12 @@ import { htmlSafe } from '@ember/template';
 import { modifier } from 'ember-modifier';
 import Icon from 'client-v2/components/icon';
 import SnapshotCard from 'client-v2/components/snapshot-card';
+import SnapshotPicture from 'client-v2/components/snapshot-picture';
 import { SNAPSHOT_STRINGS as S } from 'client-v2/components/snapshots-strings';
 import NumberEntry from 'client-v2/components/ui/number-entry';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
+import dragSource, { type DragWhat } from 'client-v2/modifiers/drag-source';
+import { snapshotOfSection } from 'client-v2/project/arrangement';
 import { tracked } from '@glimmer/tracking';
 import {
   PROJECT_SCOPE,
@@ -20,6 +23,7 @@ import { snapshotLetter } from 'client-v2/project/snapshot-picture';
 import type ArrangementService from 'client-v2/services/arrangement';
 import type ProjectService from 'client-v2/services/project';
 import type SnapshotsService from 'client-v2/services/snapshots';
+import type SongDragService from 'client-v2/services/song-drag';
 import type ViewService from 'client-v2/services/view';
 
 /** Keeps the section that sounds (else the selected one) inside the timeline's window. */
@@ -39,6 +43,15 @@ const keepInView = modifier<{
   const at = target.getBoundingClientRect();
   if (at.left < box.left) scroller.scrollLeft -= box.left - at.left;
   else if (at.right > box.right) scroller.scrollLeft += at.right - box.right;
+});
+
+/** Tells the drag service where the timeline is (and that it is gone, when it is). */
+const dropZone = modifier<{
+  Element: HTMLElement;
+  Args: { Positional: [drag: SongDragService] };
+}>((zone, [drag]) => {
+  drag.register(zone);
+  return () => drag.register(null);
 });
 
 let drags = 0;
@@ -108,6 +121,10 @@ interface Placed {
   section: ArrangementSection;
   /** the bar it starts at, from 1 */
   start: number;
+  /** the snapshot it stands on (undefined when it is gone) */
+  snapshot: Snapshot | undefined;
+  /** what dragging it carries: the section itself, to a new place */
+  drag: DragWhat | null;
 }
 
 /**
@@ -123,9 +140,9 @@ export default class SongView extends Component<SongViewSignature> {
   @service declare snapshots: SnapshotsService;
   @service declare arrangement: ArrangementService;
   @service declare view: ViewService;
+  @service('song-drag') declare songDrag: SongDragService;
 
   @tracked settingsOpen = false;
-  @tracked snapshotMenuOpen = false;
 
   S = S;
 
@@ -182,7 +199,19 @@ export default class SongView extends Component<SongViewSignature> {
   get placed(): Placed[] {
     let start = 1;
     return this.sections.map((section) => {
-      const placed = { section, start };
+      const snapshot = snapshotOfSection(this.project.doc, section);
+      const placed: Placed = {
+        section,
+        start,
+        snapshot,
+        drag: snapshot
+          ? {
+              source: { kind: 'section', id: section.id },
+              letter: this.letterOf(section),
+              name: snapshot.name,
+            }
+          : null,
+      };
       start += section.bars;
       return placed;
     });
@@ -339,34 +368,51 @@ export default class SongView extends Component<SongViewSignature> {
     if (this.selected) this.arrangement.remove(this.selected.id);
   };
 
-  setSnapshotMenuOpen = (open: boolean): void => {
-    this.snapshotMenuOpen = open;
+  // --- dragging onto the timeline -----------------------------------------------------------------
+
+  get dragging(): boolean {
+    return this.songDrag.dragging !== null;
+  }
+
+  /** A section's drop state while something is dragged over the timeline: replaced, or moving. */
+  dropOn = (section: ArrangementSection): 'replace' | undefined => {
+    const target = this.songDrag.target;
+    return target?.kind === 'replace' && target.id === section.id
+      ? 'replace'
+      : undefined;
   };
 
-  /** The snapshot the selected section stands on, as its letter and name. */
-  get playsName(): string {
-    const section = this.selected;
-    return (section && this.arrangement.nameOf(section)) ?? '';
+  isMoving = (section: ArrangementSection): boolean => {
+    const source = this.songDrag.dragging?.source;
+    return source?.kind === 'section' && source.id === section.id;
+  };
+
+  /** Where the insertion marker stands, in bars from the start of the timeline; null when nothing is inserted. */
+  get insertAt(): number | null {
+    const target = this.songDrag.target;
+    if (target?.kind !== 'insert') return null;
+    let bars = 0;
+    for (const section of this.sections.slice(0, target.index)) {
+      bars += section.bars;
+    }
+    return bars;
   }
 
-  get playsText(): string {
-    return S.choiceItem(this.selectedLetter, this.playsName);
+  get insertStyle(): ReturnType<typeof htmlSafe> | undefined {
+    const at = this.insertAt;
+    return at === null ? undefined : htmlSafe(`--at: ${at}`);
   }
 
-  get playsLabel(): string {
-    return S.playsLabel(this.selectedLetter, this.playsName);
+  get ghostStyle(): ReturnType<typeof htmlSafe> | undefined {
+    const ghost = this.songDrag.dragging;
+    return ghost
+      ? htmlSafe(`transform: translate(${ghost.x + 12}px, ${ghost.y + 12}px)`)
+      : undefined;
   }
 
-  get choiceItems(): MenuItem[] {
-    const section = this.selected;
-    return this.arrangement.choices.map((snap) => ({
-      label: S.choiceItem(snapshotLetter(snap.id), snap.name),
-      id: `snapshot-${snap.id}`,
-      checked: section?.snapshotId === snap.id,
-      onSelect: () => {
-        if (section) this.arrangement.setSnapshot(section.id, snap.id);
-      },
-    }));
+  get ghostText(): string {
+    const ghost = this.songDrag.dragging;
+    return ghost ? S.ghost(ghost.letter, ghost.name) : '';
   }
 
   <template>
@@ -391,7 +437,9 @@ export default class SongView extends Component<SongViewSignature> {
         <div
           class="song__scroll scroll-x scroll--on-dark scroll--always"
           data-test-timeline
+          data-dragging={{if this.dragging "true"}}
           {{keepInView this.playingId this.selectedId}}
+          {{dropZone this.songDrag}}
         >
           <ol class="song__sections" aria-label={{S.timeline}}>
             {{#each this.placed key="section.id" as |placed|}}
@@ -400,6 +448,8 @@ export default class SongView extends Component<SongViewSignature> {
                 style={{this.styleOf placed.section}}
                 data-bars={{placed.section.bars}}
                 data-id={{placed.section.id}}
+                data-drop={{this.dropOn placed.section}}
+                data-moving={{if (this.isMoving placed.section) "true"}}
                 data-test-section={{placed.section.id}}
               >
                 <span class="section__ruler" aria-hidden="true">
@@ -423,12 +473,28 @@ export default class SongView extends Component<SongViewSignature> {
                     "true"
                   }}
                   data-test-section-pick
+                  {{dragSource this.songDrag placed.drag}}
                   {{on "click" (fn this.select placed.section)}}
                 >
-                  <span
-                    class="section__letter"
-                    data-test-section-letter
-                  >{{this.letterOf placed.section}}</span>
+                  {{! the snapshot this section is an instance of: its letter, name and picture, as its card shows them }}
+                  <span class="section__head-row">
+                    <span
+                      class="section__letter"
+                      data-test-section-letter
+                    >{{this.letterOf placed.section}}</span>
+                    <span
+                      class="section__name"
+                      data-test-section-name
+                    >{{placed.snapshot.name}}</span>
+                  </span>
+                  {{#if placed.snapshot}}
+                    <SnapshotPicture
+                      @snapshot={{placed.snapshot}}
+                      class="section__picture"
+                    />
+                  {{else}}
+                    <span class="section__picture"></span>
+                  {{/if}}
                   <span
                     class="section__bars"
                     data-test-section-bars
@@ -450,8 +516,21 @@ export default class SongView extends Component<SongViewSignature> {
                 {{/if}}
               </li>
             {{else}}
-              <li class="song__empty" aria-hidden="true"></li>
+              <li
+                class="song__empty"
+                aria-hidden="true"
+                data-drop={{if this.dragging "ready"}}
+              ></li>
             {{/each}}
+            {{! the insertion marker: an overlay, it takes no room }}
+            {{#if this.insertStyle}}
+              <li
+                class="song__marker"
+                aria-hidden="true"
+                style={{this.insertStyle}}
+                data-test-drop-marker
+              ></li>
+            {{/if}}
             <li class="song__end">
               <button
                 type="button"
@@ -503,20 +582,6 @@ export default class SongView extends Component<SongViewSignature> {
                 data-test-bars-more
                 {{on "click" this.more}}
               ><Icon @name="plus" /></button>
-            </div>
-            <div class="tools__plays" data-test-section-plays>
-              <span
-                class="tools__plays-word"
-                aria-hidden="true"
-              >{{S.plays}}</span>
-              <PopupMenu
-                class="tools__snapshot"
-                @label={{this.playsLabel}}
-                @text={{this.playsText}}
-                @items={{this.choiceItems}}
-                @open={{this.snapshotMenuOpen}}
-                @onOpenChange={{this.setSnapshotMenuOpen}}
-              />
             </div>
             <button
               type="button"
@@ -594,5 +659,13 @@ export default class SongView extends Component<SongViewSignature> {
         {{/if}}
       </section>
     </main>
+    {{#if this.songDrag.dragging}}
+      <div
+        class="song__ghost"
+        aria-hidden="true"
+        style={{this.ghostStyle}}
+        data-test-drag-ghost
+      >{{this.ghostText}}</div>
+    {{/if}}
   </template>
 }

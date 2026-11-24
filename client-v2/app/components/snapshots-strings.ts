@@ -55,14 +55,12 @@ export const SNAPSHOT_STRINGS = {
   deleteCancel: 'Keep',
   /** the song */
   timeline: 'Sections',
-  playMode: 'Play',
-  modeLoop: 'Loop',
-  modeSong: 'Song',
-  modeLoopLabel: 'Loop: play the present pattern round, ignoring the song',
-  modeSongLabel: 'Song: play the sections in order',
-  /** the Song button when no section has a snapshot to play */
-  modeSongUnavailableLabel: 'Song: add a section to the song first',
-  /** the readout beside the switch: the section and its bar while the song plays, else where Play starts */
+  /** the one toggle beside Play: pressed, Play follows the song; not pressed, it loops the present state (no visible word) */
+  songToggleLabel: "Play the song's sections in order",
+  /** the toggle when no section has a snapshot to play */
+  songToggleUnavailableLabel:
+    "Play the song's sections in order: add a section to the song first",
+  /** the readout beside the toggle: the section and its bar while the song plays, else where Play starts */
   whereLabel: 'Song position',
   whereSection: (letter: string): string => letter,
   wherePlaying: (letter: string, bar: number, bars: number): string =>
@@ -76,17 +74,14 @@ export const SNAPSHOT_STRINGS = {
   barsText: (bars: number): string => (bars === 1 ? '1 bar' : `${bars} bars`),
   barsField: (letter: string): string => `Bars of section ${letter}`,
   noSnapshot: '–',
+  /** what follows the pointer while a snapshot or a section is dragged */
+  ghost: (letter: string, name: string): string => `${letter} ${name}`,
   /** the tools of the selected section */
   tools: 'Section tools',
   toolsFor: (letter: string): string => `Tools for section ${letter}`,
   fewerBars: 'Fewer bars',
   moreBars: 'More bars',
   barsGroup: 'Bars',
-  /** the visible word before the snapshot the section stands on */
-  plays: 'Plays',
-  playsLabel: (letter: string, name: string): string =>
-    `Plays ${letter} ${name}: change the snapshot this section stands on`,
-  choiceItem: (letter: string, name: string): string => `${letter} ${name}`,
   moveLeft: 'Move left',
   moveRight: 'Move right',
   moveLeftShort: 'Left',

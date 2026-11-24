@@ -1,4 +1,4 @@
-/* The transport (play, stop, record, the take's time, Loop or Song and where the song is, tempo). It sits in the project bar; see app-header.css for where. */
+/* The transport (play, stop, the song toggle and where the song is, record, the take's time, tempo). It sits in the project bar; see app-header.css for where. */
 
 .transport {
   display: flex;
@@ -76,38 +76,18 @@
 }
 
 /*
- * Loop | Song: what Play plays, beside the readout of where the song is. The readout has a cell of its own,
- * empty in Loop mode, so nothing moves when it fills. Song with nothing to play is dimmed and inert.
+ * The song toggle (a row of blocks and an arrow, no word): pressed is filled yellow, Play follows the song;
+ * not pressed, Play loops the present state. Beside it the readout of where the song is, which has a cell of
+ * its own, empty when off, so nothing moves when it fills. With no section to play the toggle is dimmed and inert.
  */
-.transport__mode {
-  display: flex;
-  margin-inline-start: var(--space-2);
+.transport__song {
+  &[aria-pressed="true"] {
+    background: var(--yellow);
+    color: var(--near-black);
+  }
 
-  & button {
-    min-inline-size: 2.75rem;
-    min-block-size: max(2.25rem, var(--target-min));
-    padding: 0 var(--space-2);
-    border: var(--border-width-2) solid var(--dark-gray);
-    background: transparent;
-    color: var(--dark-gray);
-    font-size: var(--font-size-7);
-    font-weight: var(--font-weight-bold);
-
-    & + button {
-      margin-inline-start: calc(-1 * var(--border-width-2));
-    }
-
-    &[aria-pressed="true"] {
-      background: var(--dark-gray);
-      color: var(--yellow);
-    }
-
-    &:disabled {
-      border-style: dashed;
-      border-color: var(--mid-gray);
-      background: transparent;
-      color: var(--mid-gray);
-    }
+  &:disabled {
+    opacity: 0.4;
   }
 }
 
@@ -131,23 +111,13 @@
   }
 
   .transport__btn {
-    inline-size: 2.25rem;
-    block-size: 2.25rem;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
     min-inline-size: 0;
   }
 
   .transport__time {
     inline-size: 2rem;
-  }
-
-  .transport__mode {
-    margin-inline-start: var(--space-1);
-
-    & button {
-      min-inline-size: 0;
-      padding: 0 var(--space-1);
-      font-size: 0.6875rem;
-    }
   }
 
   .transport__where {

@@ -5,6 +5,7 @@ import duplicate from 'client-v2/assets/icons/duplicate.svg?raw';
 import minus from 'client-v2/assets/icons/minus.svg?raw';
 import plus from 'client-v2/assets/icons/plus.svg?raw';
 import repeat from 'client-v2/assets/icons/repeat.svg?raw';
+import playSong from 'client-v2/assets/icons/play-song.svg?raw';
 import addBefore from 'client-v2/assets/icons/add-before.svg?raw';
 import addAfter from 'client-v2/assets/icons/add-after.svg?raw';
 import insertHere from 'client-v2/assets/icons/insert-here.svg?raw';
@@ -63,6 +64,7 @@ const ICONS = {
   minus: inline(minus),
   plus: inline(plus),
   repeat: inline(repeat),
+  playSong: inline(playSong),
   addBefore: inline(addBefore),
   addAfter: inline(addAfter),
   insertHere: inline(insertHere),

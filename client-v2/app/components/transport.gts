@@ -71,7 +71,7 @@ export default class Transport extends Component<TransportSignature> {
     return this.midiMap.isLearning(transportTarget('stop'));
   }
 
-  // --- Loop or Song: what Play plays (the arrangement walks the song; see services/arrangement.ts) ----
+  // --- Play the song or loop: what Play plays (the arrangement walks the song; see services/arrangement.ts) ----
 
   S = S;
 
@@ -84,11 +84,12 @@ export default class Transport extends Component<TransportSignature> {
     return this.arrangement.sections.some(this.arrangement.hasSnapshot);
   }
 
-  setLoop = (): void => this.arrangement.setMode('loop');
-  setSong = (): void => this.arrangement.setMode('song');
+  /** Pressed: Play follows the song. Not pressed: Play loops the present state. */
+  toggleSong = (): void =>
+    this.arrangement.setMode(this.isSong ? 'loop' : 'song');
 
   /**
-   * The readout beside the switch. Song and playing: the section and its bar ("B 2/4"); Song and stopped
+   * The readout beside the toggle. Song and playing: the section and its bar ("B 2/4"); Song and stopped
    * (or about to join the next bar line): the section Play starts at; Loop, or nothing to play: empty.
    */
   get where(): { text: string; label: string } {
@@ -183,6 +184,29 @@ export default class Transport extends Component<TransportSignature> {
       >
         <Icon @name="stop" />
       </button>
+      {{! one toggle, no word: pressed, Play walks the song's sections; not pressed, it loops the present state }}
+      <button
+        type="button"
+        class="icon-btn transport__btn transport__song"
+        aria-label={{if
+          this.canSong
+          S.songToggleLabel
+          S.songToggleUnavailableLabel
+        }}
+        aria-pressed={{if this.isSong "true" "false"}}
+        disabled={{if this.canSong false true}}
+        data-test-play-song
+        {{on "click" this.toggleSong}}
+      >
+        <Icon @name="playSong" />
+      </button>
+      {{! where the song is: there, empty, in every state, so nothing moves when it fills }}
+      <span
+        class="transport__where"
+        role="status"
+        aria-label={{this.where.label}}
+        data-test-song-where
+      >{{this.where.text}}</span>
       <button
         type="button"
         class="icon-btn transport__btn transport__rec"
@@ -210,39 +234,6 @@ export default class Transport extends Component<TransportSignature> {
         aria-label={{RECORD_TIME_LABEL}}
         data-test-transport-time
       >{{this.recorder.time}}</span>
-      <div
-        class="transport__mode"
-        role="group"
-        aria-label={{S.playMode}}
-        data-test-play-switch
-      >
-        <button
-          type="button"
-          aria-label={{S.modeLoopLabel}}
-          aria-pressed={{if this.isSong "false" "true"}}
-          data-test-play-mode="loop"
-          {{on "click" this.setLoop}}
-        >{{S.modeLoop}}</button>
-        <button
-          type="button"
-          aria-label={{if
-            this.canSong
-            S.modeSongLabel
-            S.modeSongUnavailableLabel
-          }}
-          aria-pressed={{if this.isSong "true" "false"}}
-          disabled={{if this.canSong false true}}
-          data-test-play-mode="song"
-          {{on "click" this.setSong}}
-        >{{S.modeSong}}</button>
-      </div>
-      {{! where the song is: there, empty, in every state, so nothing moves when it fills }}
-      <span
-        class="transport__where"
-        role="status"
-        aria-label={{this.where.label}}
-        data-test-song-where
-      >{{this.where.text}}</span>
       <div class="transport__tempo">
         <input
           type="number"
