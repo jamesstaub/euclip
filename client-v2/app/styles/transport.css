@@ -4,17 +4,6 @@
  * box of one height with the same dark border. It sits in the project bar; see app-header.css for where.
  */
 
-/*
- * The song colour: a violet for "the song is driving" (the mode toggle on, the readout, the playhead and the
- * playing section, the Song tab's beacon), distinct from the yellow of selection, the cyan of steps and the
- * reds of the playing step, mute and record. Near-black on it is 8:1.
- * TODO: this belongs in tokens.css (kept here only because that file had uncommitted edits of the owner's).
- */
-:root {
-  --song: #b594ff;
-  --text-on-song: var(--near-black);
-}
-
 .transport {
   --transport-h: max(2.5rem, var(--target-min));
 

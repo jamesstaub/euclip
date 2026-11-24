@@ -50,6 +50,14 @@
   --accent: var(--yellow);
   --text-on-accent: var(--near-black);
 
+  /*
+   * The song colour: a violet for "the song is driving" (the mode toggle on, the readout, the playhead,
+   * the playing section, the Song tab's beacon), apart from the yellow of selection, the cyan of steps
+   * and the reds of the playing step, mute and record. Near-black on it is 8:1.
+   */
+  --song: #b594ff;
+  --text-on-song: var(--near-black);
+
   /* a keyboard focus ring that shows on the surface it is on (see base.css for where each applies) */
   --focus-ring: var(--light-blue);
   --focus-ring-on-light: var(--dark-blue);
