@@ -12,7 +12,7 @@ import {
 } from '@ember/test-helpers';
 import { setupApplicationTest } from 'client-v2/tests/helpers';
 import { VIEW_STORAGE_KEY } from 'client-v2/services/view';
-import { controlKey } from 'client-v2/project/schema';
+import { controlKey, stepGridKey } from 'client-v2/project/schema';
 
 const SONG = '[data-test-song]';
 const CUTOFF = controlKey('#filter', 'frequency');
@@ -813,3 +813,78 @@ module(
     });
   },
 );
+
+module('Acceptance | Song plays through the real UI', function (hooks) {
+  setupApplicationTest(hooks);
+
+  test('two sections made with the buttons: Play in Song mode walks A then B, with nothing but the app listening', async function (assert) {
+    const audio = this.owner.lookup('service:audio');
+    const project = this.owner.lookup('service:project');
+    const arrangement = this.owner.lookup('service:arrangement');
+    // (no boundaryHook is set: that is how the app runs, and what the first fix missed)
+    assert.strictEqual(arrangement.boundaryHook, null);
+    await visit('/');
+    await audio.boot();
+    await audio.runner!.samplesReady();
+    await settled();
+    project.apply({ type: 'setBpm', bpm: 480 }); // a bar is half a second
+    const steps = stepGridKey('steps');
+    const stored = () =>
+      JSON.stringify(
+        project.tracks.find((t) => t.id === 't-kick')?.values.controls[steps]
+          ?.value,
+      );
+    const heard: string[] = [];
+    const seq = audio
+      .engine!.scope('t-kick')
+      .scope('script')
+      .transport.get('steps')!;
+    audio.engine!.transport.on('step', (event) => {
+      if (event.sequence === seq && event.index === 0) {
+        heard.push(JSON.stringify([...event.steps]));
+      }
+    });
+
+    // snapshot A as it is, one step changed through the grid, snapshot B
+    await click('[data-test-rows-view-option="song"]');
+    await click('[data-test-snapshot-save]');
+    await click('[data-test-rows-view-option="seq"]');
+    await click('[data-test-step-grid="steps"] [data-test-step="1"]');
+    await click('[data-test-rows-view-option="song"]');
+    await click('[data-test-snapshot-save]');
+    await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+    await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+    const [one, two] = arrangement.sections;
+    assert.deepEqual(
+      [one!.snapshotId, two!.snapshotId],
+      ['snap_1', 'snap_2'],
+      'a section for each card',
+    );
+    const [a, b] = project.doc.snapshots.map((snap) =>
+      JSON.stringify(snap.values['t-kick']?.patterns?.[steps]),
+    );
+    assert.notStrictEqual(a, b, 'the two snapshots differ in the pattern');
+    project.apply({ type: 'setSectionBars', id: one!.id, bars: 2 });
+    project.apply({ type: 'setSectionBars', id: two!.id, bars: 2 });
+    project.apply({ type: 'setArrangementLoop', loop: false });
+    await click('[data-test-play-mode="song"]');
+    await click(`[data-test-section="${one!.id}"] [data-test-section-pick]`);
+
+    await click('[data-test-transport-play]');
+    assert.strictEqual(stored(), a, 'A is in at the start');
+    assert.dom('[data-test-song-where]').hasText('A 1/2');
+    await audio.engine!.render();
+    await settled();
+    assert.deepEqual(
+      heard
+        .slice(0, 4)
+        .map((steps) => (steps === a ? 'A' : steps === b ? 'B' : '?')),
+      ['A', 'A', 'B', 'B'],
+      'what the sequence read, bar by bar',
+    );
+    assert.strictEqual(arrangement.position?.index, 1, 'the song moved on');
+    assert.dom('[data-test-song-where]').hasText('B 2/2');
+    assert.strictEqual(stored(), b, 'B is in');
+    await click('[data-test-transport-stop]');
+  });
+});

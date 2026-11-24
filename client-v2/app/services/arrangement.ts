@@ -334,7 +334,9 @@ export default class ArrangementService extends Service {
         this.snapshots.recall(section.snapshotId, 'now', { player: true });
         this.#preloadAfter(index);
       }
-      this.boundaryHook?.(this.#show(run, section, index, 0));
+      // (shown first: `hook?.(show())` would not call show() when no hook is set, and the song would never count on)
+      const position = this.#show(run, section, index, 0);
+      this.boundaryHook?.(position);
       return;
     }
     const index = sections.findIndex((sec) => sec.id === run.id);
