@@ -38,6 +38,7 @@
 /* ---- project bar ---- */
 
 .project-bar {
+  container: project-bar / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "left transport actions";

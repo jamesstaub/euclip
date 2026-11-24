@@ -1,4 +1,4 @@
-/* The transport (play, stop, record, the take's time, tempo). It sits in the project bar; see app-header.css for where. */
+/* The transport (play, stop, record, the take's time, Loop or Song and where the song is, tempo). It sits in the project bar; see app-header.css for where. */
 
 .transport {
   display: flex;
@@ -73,4 +73,98 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
+}
+
+/*
+ * Loop | Song: what Play plays, beside the readout of where the song is. The readout has a cell of its own,
+ * empty in Loop mode, so nothing moves when it fills. Song with nothing to play is dimmed and inert.
+ */
+.transport__mode {
+  display: flex;
+  margin-inline-start: var(--space-2);
+
+  & button {
+    min-inline-size: 2.75rem;
+    min-block-size: max(2.25rem, var(--target-min));
+    padding: 0 var(--space-2);
+    border: var(--border-width-2) solid var(--dark-gray);
+    background: transparent;
+    color: var(--dark-gray);
+    font-size: var(--font-size-7);
+    font-weight: var(--font-weight-bold);
+
+    & + button {
+      margin-inline-start: calc(-1 * var(--border-width-2));
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--dark-gray);
+      color: var(--yellow);
+    }
+
+    &:disabled {
+      border-style: dashed;
+      border-color: var(--mid-gray);
+      background: transparent;
+      color: var(--mid-gray);
+    }
+  }
+}
+
+.transport__where {
+  inline-size: 3.5rem;
+  flex: none;
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/*
+ * A phone: everything on the transport's row shrinks, so that it is one row at 320px. The tempo drops its
+ * unit (the field is still named for assistive tech).
+ */
+@container project-bar (width < 30rem) {
+  .transport {
+    gap: 0;
+  }
+
+  .transport__btn {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    min-inline-size: 0;
+  }
+
+  .transport__time {
+    inline-size: 2rem;
+  }
+
+  .transport__mode {
+    margin-inline-start: var(--space-1);
+
+    & button {
+      min-inline-size: 0;
+      padding: 0 var(--space-1);
+      font-size: 0.6875rem;
+    }
+  }
+
+  .transport__where {
+    inline-size: 3rem;
+    font-size: 0.6875rem;
+  }
+
+  .transport__tempo {
+    margin-inline-start: 0;
+
+    & input {
+      inline-size: 2.75rem;
+      padding: 0;
+    }
+  }
+
+  .transport__unit {
+    display: none;
+  }
 }

@@ -2,7 +2,7 @@
  * The Song view: the project bar's third option, in place of the track rows. One scrolling page of two
  * regions that do not look alike.
  *
- *   The song     a darker inset: the play switch, the timeline (a bar ruler over blocks as wide as their
+ *   The song     a darker inset: the timeline (a bar ruler over blocks as wide as their
  *                bars, a fixed width per bar, scrolling sideways), and under it the strip of the selected
  *                block's tools, which is always there at one height.
  *   Snapshots    cards on the panel: a big letter, a picture of what the snapshot holds, its name, a mark.
@@ -50,42 +50,13 @@
 .song__song {
   display: grid;
   grid-template:
-    "play scroll" auto
-    "tools tools" auto / auto minmax(0, 1fr);
+    "scroll" auto
+    "tools" auto / minmax(0, 1fr);
   gap: var(--space-1) var(--space-2);
   min-inline-size: 0;
   padding: var(--space-2);
   border: var(--border-width-1) solid var(--mid-gray);
   background: var(--near-black);
-}
-
-/* what Play does: a label over a two-option switch, beside the timeline */
-.song__play {
-  grid-area: play;
-  display: grid;
-  grid-template-rows: var(--ruler-h) auto auto;
-  inline-size: 4.25rem;
-}
-
-.song__play-label {
-  color: var(--text-muted);
-  font-size: var(--font-size-7);
-  line-height: var(--ruler-h);
-  text-transform: uppercase;
-}
-
-.song__play .btn {
-  inline-size: 100%;
-  min-block-size: calc(var(--block-h) / 2);
-
-  & + .btn {
-    margin-block-start: calc(-1 * var(--border-width-2));
-  }
-
-  &:disabled {
-    border-color: var(--mid-gray);
-    color: var(--mid-gray);
-  }
 }
 
 .song__scroll {
@@ -263,9 +234,11 @@
   color: var(--text-muted);
   font-size: var(--font-size-7);
 
+  /* a toggle: pressed is filled, not pressed is an outline */
   &[aria-pressed="true"] {
     border-color: var(--yellow);
-    color: var(--yellow);
+    background: var(--yellow);
+    color: var(--near-black);
   }
 
   &:disabled {
@@ -312,8 +285,23 @@
   block-size: 1rem;
 }
 
+/* "Plays" and the snapshot the section stands on */
+.tools__plays {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.tools__plays-word {
+  color: var(--text-muted);
+  font-size: var(--font-size-7);
+}
+
 .tools__snapshot .popup-menu__button {
   min-block-size: var(--target-min);
+  min-inline-size: 8rem;
+  justify-content: space-between;
 }
 
 /* a narrow stage: the tools drop their words (each is still named for assistive tech) */

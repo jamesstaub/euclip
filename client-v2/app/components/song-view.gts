@@ -114,7 +114,7 @@ interface Placed {
  * The Song view: the project bar's third option, in place of the track rows. Two regions that look
  * different. The song at the top: a timeline (a bar ruler over blocks as wide as their bars, each block
  * its snapshot's letter and its bars) with the tools of the selected section in a strip that is always
- * there, and what Play does (Loop or Song) and Repeat. The snapshots below: cards, each with a picture
+ * there, and Repeat at the timeline's end. (What Play plays, Loop or Song, is the transport's switch.) The snapshots below: cards, each with a picture
  * of what it holds, and the track-scope ones under their own heading. See services/arrangement.ts and
  * services/snapshots.ts for what these do; this only draws and calls them.
  */
@@ -188,15 +188,9 @@ export default class SongView extends Component<SongViewSignature> {
     });
   }
 
-  get isSong(): boolean {
-    return this.arrangement.arrangement.mode === 'song';
-  }
-
   get repeats(): boolean {
     return this.arrangement.arrangement.loop;
   }
-
-  setMode = (mode: 'loop' | 'song'): void => this.arrangement.setMode(mode);
 
   toggleRepeat = (): void => this.arrangement.setRepeat(!this.repeats);
 
@@ -349,6 +343,20 @@ export default class SongView extends Component<SongViewSignature> {
     this.snapshotMenuOpen = open;
   };
 
+  /** The snapshot the selected section stands on, as its letter and name. */
+  get playsName(): string {
+    const section = this.selected;
+    return (section && this.arrangement.nameOf(section)) ?? '';
+  }
+
+  get playsText(): string {
+    return S.choiceItem(this.selectedLetter, this.playsName);
+  }
+
+  get playsLabel(): string {
+    return S.playsLabel(this.selectedLetter, this.playsName);
+  }
+
   get choiceItems(): MenuItem[] {
     const section = this.selected;
     return this.arrangement.choices.map((snap) => ({
@@ -380,35 +388,6 @@ export default class SongView extends Component<SongViewSignature> {
       </header>
 
       <section class="song__song" data-test-arrangement>
-        <div
-          class="song__play"
-          role="group"
-          aria-label={{S.playMode}}
-          data-test-play-switch
-        >
-          <span
-            class="song__play-label"
-            aria-hidden="true"
-          >{{S.playMode}}</span>
-          <button
-            type="button"
-            class="btn btn--s"
-            aria-label={{S.modeLoopLabel}}
-            aria-pressed={{if this.isSong "false" "true"}}
-            data-test-play-mode="loop"
-            {{on "click" (fn this.setMode "loop")}}
-          >{{S.modeLoop}}</button>
-          <button
-            type="button"
-            class="btn btn--s"
-            aria-label={{S.modeSongLabel}}
-            aria-pressed={{if this.isSong "true" "false"}}
-            disabled={{if this.hasSections false true}}
-            data-test-play-mode="song"
-            {{on "click" (fn this.setMode "song")}}
-          >{{S.modeSong}}</button>
-        </div>
-
         <div
           class="song__scroll scroll-x scroll--on-dark scroll--always"
           data-test-timeline
@@ -525,14 +504,20 @@ export default class SongView extends Component<SongViewSignature> {
                 {{on "click" this.more}}
               ><Icon @name="plus" /></button>
             </div>
-            <PopupMenu
-              class="tools__snapshot"
-              @label={{S.snapshotChoiceLabel}}
-              @text={{S.snapshotChoice this.selectedLetter}}
-              @items={{this.choiceItems}}
-              @open={{this.snapshotMenuOpen}}
-              @onOpenChange={{this.setSnapshotMenuOpen}}
-            />
+            <div class="tools__plays" data-test-section-plays>
+              <span
+                class="tools__plays-word"
+                aria-hidden="true"
+              >{{S.plays}}</span>
+              <PopupMenu
+                class="tools__snapshot"
+                @label={{this.playsLabel}}
+                @text={{this.playsText}}
+                @items={{this.choiceItems}}
+                @open={{this.snapshotMenuOpen}}
+                @onOpenChange={{this.setSnapshotMenuOpen}}
+              />
+            </div>
             <button
               type="button"
               class="btn btn--s tools__btn"

@@ -49,6 +49,8 @@ function fakeTap(): Tap & { hear(frames: number): void } {
 const narrow = modifier<{ Element: HTMLElement }>((element) => {
   element.style.inlineSize = '304px';
   element.style.overflow = 'hidden';
+  // (the project bar is the container the transport's phone sizes are asked of)
+  element.style.container = 'project-bar / inline-size';
 });
 
 module('Integration | Component | recording', function (hooks) {

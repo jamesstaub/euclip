@@ -60,6 +60,17 @@ export const SNAPSHOT_STRINGS = {
   modeSong: 'Song',
   modeLoopLabel: 'Loop: play the present pattern round, ignoring the song',
   modeSongLabel: 'Song: play the sections in order',
+  /** the Song button when no section has a snapshot to play */
+  modeSongUnavailableLabel: 'Song: add a section to the song first',
+  /** the readout beside the switch: the section and its bar while the song plays, else where Play starts */
+  whereLabel: 'Song position',
+  whereSection: (letter: string): string => letter,
+  wherePlaying: (letter: string, bar: number, bars: number): string =>
+    `${letter} ${bar}/${bars}`,
+  whereLabelSection: (letter: string): string =>
+    `Play starts at section ${letter}`,
+  whereLabelPlaying: (letter: string, bar: number, bars: number): string =>
+    `Playing section ${letter}, bar ${bar} of ${bars}`,
   repeat: 'Repeat',
   repeatLabel: 'Repeat: go back to the first section after the last',
   barsText: (bars: number): string => (bars === 1 ? '1 bar' : `${bars} bars`),
@@ -71,8 +82,10 @@ export const SNAPSHOT_STRINGS = {
   fewerBars: 'Fewer bars',
   moreBars: 'More bars',
   barsGroup: 'Bars',
-  snapshotChoice: (letter: string): string => `Snapshot ${letter}`,
-  snapshotChoiceLabel: 'Snapshot this section plays',
+  /** the visible word before the snapshot the section stands on */
+  plays: 'Plays',
+  playsLabel: (letter: string, name: string): string =>
+    `Plays ${letter} ${name}: change the snapshot this section stands on`,
   choiceItem: (letter: string, name: string): string => `${letter} ${name}`,
   moveLeft: 'Move left',
   moveRight: 'Move right',
