@@ -365,6 +365,189 @@ module('Unit | Service | arrangement', function (hooks) {
     t.audio.stop();
   });
 
+  /** Runs `action` once, at the given beat of the transport (after that bar's own callbacks). */
+  function atBeat(
+    t: Awaited<ReturnType<typeof setup>>,
+    beat: number,
+    action: () => void,
+  ): void {
+    let done = false;
+    t.audio.engine!.transport.every(
+      '1 bar',
+      () => {
+        if (done) return;
+        done = true;
+        action();
+      },
+      { offset: beat },
+    );
+  }
+
+  test('Play, advance through three sections, Stop, Play again: it advances the second time too', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.section('sec_3', t.a, 1);
+    t.song(false);
+    // the scheduler stands in (an offline context renders once): its bar lines are fired by the test
+    const ticks: ((e: { time: number }) => void)[] = [];
+    const offs: boolean[] = [];
+    t.audio.everyBar = (callback) => {
+      ticks.push(callback);
+      offs.push(false);
+      const at = ticks.length - 1;
+      return () => {
+        offs[at] = true;
+      };
+    };
+    for (const run of [0, 1]) {
+      t.hooks.length = 0;
+      t.audio.play();
+      const tick = ticks[run]!;
+      tick({ time: 0 });
+      tick({ time: 0.5 });
+      tick({ time: 1 });
+      assert.deepEqual(
+        t.hooks.map((p) => p.index),
+        [0, 1, 2],
+        `run ${run + 1} walks the three sections`,
+      );
+      t.audio.stop();
+      assert.true(offs[run], 'its bar callback is taken off at Stop');
+      assert.strictEqual(t.arrangement.position, null);
+    }
+    assert.strictEqual(ticks.length, 2, 'one registration per Play');
+  });
+
+  test('switching to Song while playing starts the song at the next bar line, from the selected section', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 2);
+    t.section('sec_3', t.a, 1);
+    t.arrangement.setRepeat(false);
+    t.arrangement.select('sec_2');
+    t.setSteps(A);
+    t.audio.play(); // Loop mode
+    assert.strictEqual(t.arrangement.position, null);
+    atBeat(t, 1, () => t.arrangement.setMode('song')); // during bar 0
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(
+      played(t, 4),
+      'ABBA',
+      'bar 0 is the present pattern; the song starts at bar 1 with section B, then A',
+    );
+    assert.deepEqual(
+      t.hooks.map((p) => [p.id, p.bar]),
+      [
+        ['sec_2', 0],
+        ['sec_3', 0],
+      ],
+    );
+    assert.strictEqual(t.stops.length, 1, 'and it stops after the last');
+    t.audio.stop();
+  });
+
+  test('switching to Loop while playing clears the position at once; back to Song starts again at the next bar', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.song(true);
+    t.audio.play();
+    assert.strictEqual(t.arrangement.position?.id, 'sec_1');
+    atBeat(t, 1, () => {
+      t.arrangement.setMode('loop');
+      assert.strictEqual(t.arrangement.position, null, 'cleared at once');
+    }); // bar 0
+    atBeat(t, 5, () => t.arrangement.setMode('song')); // bar 1
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(
+      played(t, 6),
+      'AAABAB'.slice(0, 2) + 'ABAB'.slice(0, 4),
+      'bars 0-1 as they were, then the song goes on from its first section at bar 2',
+    );
+    assert.true(t.audio.playing);
+    t.audio.stop();
+  });
+
+  test('a script edit and re-run in the middle of a song does not stop the walk', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.section('sec_3', t.a, 1);
+    t.song(false);
+    t.audio.play();
+    const script = t.project.tracks.find((tr) => tr.id === KICK)!.script;
+    atBeat(t, 1, () => {
+      t.project.apply({
+        type: 'setScript',
+        scope: KICK,
+        script: `${script}\n// edited`,
+      });
+      void t.audio.runNow(KICK);
+    });
+    await t.audio.engine!.render();
+    await settled();
+    await t.audio.runNow(KICK);
+    assert.deepEqual(
+      t.hooks.map((p) => p.index),
+      [0, 1, 2],
+      'every section still began',
+    );
+    t.audio.stop();
+  });
+
+  test('Repeat toggled during the last section: on goes round, off stops at the end', async function (assert) {
+    const on = await setup(this.owner);
+    on.section('sec_1', on.a, 1);
+    on.section('sec_2', on.b, 1);
+    on.song(false);
+    on.audio.play();
+    atBeat(on, 1 + 4, () => on.arrangement.setRepeat(true)); // in the last section
+    await on.audio.engine!.render();
+    await settled();
+    assert.deepEqual(on.stops, [], 'no stop');
+    assert.strictEqual(played(on, 4), 'ABAB');
+    on.audio.stop();
+  });
+
+  test('Repeat switched off during the last section: it stops at the end', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.song(true);
+    t.audio.play();
+    atBeat(t, 1 + 4, () => t.arrangement.setRepeat(false)); // in the last section
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(t.stops.length, 1, 'stopped once');
+    assert.strictEqual(played(t, 2), 'AB');
+    assert.deepEqual(t.stops, [1], 'at the bar line after the last section');
+    t.audio.stop();
+  });
+
+  test('Song stays in step across the audio service’s own stop and play, however many times', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 2);
+    t.section('sec_2', t.b, 2);
+    t.song(true);
+    for (let i = 0; i < 3; i++) {
+      t.audio.play();
+      assert.strictEqual(t.arrangement.position?.id, 'sec_1', `play ${i + 1}`);
+      t.audio.stop();
+    }
+    t.audio.play();
+    t.hooks.length = 0;
+    await t.audio.engine!.render();
+    await settled();
+    assert.deepEqual(
+      t.hooks.slice(0, 3).map((p) => p.index),
+      [0, 1, 0],
+    );
+    t.audio.stop();
+  });
+
   test('sections: add takes the current snapshot at four bars; duplicate, move and remove', async function (assert) {
     const t = await setup(this.owner);
     t.snapshots.recall(t.b, 'now');
@@ -388,5 +571,72 @@ module('Unit | Service | arrangement', function (hooks) {
     assert.strictEqual(t.arrangement.sections.length, 1);
     t.project.undo();
     assert.strictEqual(t.arrangement.sections.length, 2, 'one undo step each');
+  });
+});
+
+module('Unit | Service | arrangement (real-time engine)', function (hooks) {
+  setupTest(hooks);
+
+  test('on a running audio context: Play, Stop, Play walks the sections each time; Loop to Song while playing joins', async function (assert) {
+    const audio = this.owner.lookup('service:audio');
+    audio.contextFactory = () =>
+      new AudioContext({ latencyHint: 'interactive' });
+    const project = this.owner.lookup('service:project');
+    const snapshots = this.owner.lookup('service:snapshots');
+    const arrangement = this.owner.lookup('service:arrangement');
+    await audio.boot();
+    await audio.runner!.samplesReady();
+    await settled();
+    project.apply({ type: 'setBpm', bpm: 480 }); // a bar is half a second
+    const a = snapshots.take();
+    const b = snapshots.take();
+    for (const [id, snap] of [
+      ['s1', a],
+      ['s2', b],
+      ['s3', a],
+    ] as const) {
+      project.apply({
+        type: 'addSection',
+        section: { id, snapshotId: snap, bars: 1 },
+      });
+    }
+    project.apply({ type: 'setArrangementLoop', loop: false });
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const seen: string[] = [];
+    arrangement.boundaryHook = (p) => seen.push(p.id);
+    await Promise.race([
+      audio.engine!.resume().catch(() => undefined),
+      new Promise((r) => setTimeout(r, 500)),
+    ]);
+    /* eslint-disable qunit/no-conditional-assertions, qunit/no-early-return */
+    if (audio.engine!.context.state !== 'running') {
+      assert.true(
+        true,
+        'this browser will not run an audio context here: nothing to check',
+      );
+      return;
+    }
+    /* eslint-enable qunit/no-conditional-assertions, qunit/no-early-return */
+    project.apply({ type: 'setPlayMode', mode: 'song' });
+    for (let run = 0; run < 2; run++) {
+      seen.length = 0;
+      audio.play();
+      await wait(2300);
+      assert.deepEqual(
+        JSON.stringify(seen),
+        '["s1","s2","s3"]',
+        `run ${run + 1}`,
+      );
+      assert.false(audio.playing, 'stopped itself after the last');
+      audio.stop();
+    }
+    project.apply({ type: 'setPlayMode', mode: 'loop' });
+    seen.length = 0;
+    audio.play();
+    await wait(700);
+    project.apply({ type: 'setPlayMode', mode: 'song' });
+    await wait(2800);
+    assert.deepEqual(seen, ['s1', 's2', 's3'], 'joined while playing');
+    audio.stop();
   });
 });

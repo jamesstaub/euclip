@@ -32,6 +32,8 @@ interface Run {
   index: number;
   /** -1 until the first bar line */
   bar: number;
+  /** whether the first section's snapshot is in (a song joined while playing puts it in at its first bar line) */
+  applied: boolean;
   ended: boolean;
   off: (() => void) | null;
   cancelStop: (() => void) | null;
@@ -41,7 +43,10 @@ interface Run {
  * The arrangement: sections (snapshots placed in time, kept in the project document) and the player that
  * walks them in Song mode.
  *
- * Song playback: Play applies the first section's snapshot, then starts the transport. A bar-line
+ * Song playback: Play applies the first section's snapshot, then starts the transport. (Song switched on
+ * while the transport already plays: the walk joins at the next bar line, where the first section's snapshot
+ * goes in. Switched off: the walk is over at once and the present state plays on. `sync` is where both are
+ * decided; it does not depend on which view is open.) A bar-line
  * callback (`audio.everyBar`, the scheduler's clock and place in the order that `atNextBar`, and so a
  * quantised recall, uses) counts the bars; when a section's last bar is over it recalls the next
  * section's snapshot in that same call, before that bar's first step is read. The recalls are the
@@ -64,9 +69,31 @@ export default class ArrangementService extends Service {
   boundaryHook: ((position: SectionPosition) => void) | null = null;
 
   #run: Run | null = null;
+  #off: () => void;
+
+  constructor(...args: ConstructorParameters<typeof Service>) {
+    super(...args);
+    // the mode (or the sections) can change while it plays, from the switch, a key, MIDI or an undo
+    this.#off = this.project.subscribe((change) => {
+      if (change.kind === 'replace') {
+        if (change.reason !== 'switch') this.sync();
+        return;
+      }
+      if (
+        !change.derived &&
+        (change.op.type === 'setPlayMode' ||
+          change.op.type === 'addSection' ||
+          change.op.type === 'removeSection' ||
+          change.op.type === 'setSectionSnapshot')
+      ) {
+        this.sync();
+      }
+    });
+  }
 
   willDestroy(): void {
     super.willDestroy();
+    this.#off();
     this.reset();
   }
 
@@ -169,6 +196,11 @@ export default class ArrangementService extends Service {
     );
   }
 
+  /** The section Play starts the song at (the selected one, else the first that plays); undefined for none. */
+  get startSection(): ArrangementSection | undefined {
+    return this.sections[this.#startIndex()];
+  }
+
   #startIndex(): number {
     const sections = this.sections;
     const selected = sections.findIndex((sec) => sec.id === this.selectedId);
@@ -180,27 +212,19 @@ export default class ArrangementService extends Service {
 
   /** Starts a song at the selected section (or the first): its snapshot goes in, and then the transport starts. */
   playSong(): void {
-    if (this.audio.playing) return;
+    if (this.audio.playing) {
+      this.sync();
+      return;
+    }
     // (a run left over from a Stop pressed while sounds loaded)
     this.reset();
-    const index = this.#startIndex();
-    const section = this.sections[index];
-    if (!section) {
+    const run = this.#begin(true);
+    if (!run) {
       this.audio.playNow();
       return;
     }
-    const run: Run = {
-      id: section.id,
-      index,
-      bar: -1,
-      ended: false,
-      off: null,
-      cancelStop: null,
-    };
-    this.#run = run;
-    // registered while the transport is stopped: its first call is bar 0, at the start
-    run.off = this.audio.everyBar((event) => this.#tick(run, event.time));
-    this.#show(run, section, index, 0);
+    const section = this.sections[run.index]!;
+    this.#show(run, section, run.index, 0);
     run.bar = -1; // (shown at once; the first bar line is what starts counting)
     this.snapshots.recall(section.snapshotId, 'now', {
       player: true,
@@ -208,17 +232,57 @@ export default class ArrangementService extends Service {
         if (this.#run === run) this.audio.playNow();
       },
     });
-    this.#preloadAfter(index);
+    this.#preloadAfter(run.index);
+  }
+
+  /**
+   * Makes the song agree with the mode while the transport plays: Song with something to play and no walk
+   * going joins at the next bar line (its first section's snapshot goes in there); Loop with a walk going
+   * ends it now, the present state plays on. Called when the mode or the sections change.
+   */
+  sync(): void {
+    if (!this.audio.playing) return;
+    if (this.arrangement.mode !== 'song') {
+      if (this.#run) this.#end(false);
+      return;
+    }
+    if (this.#run || !this.wantsSong()) return;
+    const run = this.#begin(false);
+    if (run) this.snapshots.preload(this.sections[run.index]!.snapshotId);
+  }
+
+  /** A run at the start section, counting bar lines from the next one (the transport's first, when stopped). */
+  #begin(applied: boolean): Run | null {
+    const index = this.#startIndex();
+    const section = this.sections[index];
+    if (!section) return null;
+    const run: Run = {
+      id: section.id,
+      index,
+      bar: -1,
+      applied,
+      ended: false,
+      off: null,
+      cancelStop: null,
+    };
+    this.#run = run;
+    // registered while stopped, its first call is bar 0, at the start; while playing, the next bar line
+    run.off = this.audio.everyBar((event) => this.#tick(run, event.time));
+    return run;
   }
 
   /** Back to the start: what waits is cancelled, the position is gone. Playback is not stopped here (see audio.stop). */
   reset(): void {
+    this.#end(true);
+  }
+
+  #end(cancelArm: boolean): void {
     const run = this.#run;
     if (run) {
       this.#run = null;
       run.off?.();
       run.cancelStop?.();
-      this.snapshots.cancelArm();
+      if (cancelArm) this.snapshots.cancelArm();
     }
     this.position = null;
   }
@@ -252,17 +316,24 @@ export default class ArrangementService extends Service {
   /** A bar line: the bar counts on, and past a section's last bar the next section's snapshot goes in. */
   #tick(run: Run, time: number): void {
     if (this.#run !== run || run.ended) return;
-    if (this.arrangement.mode !== 'song') {
-      // switched to Loop while it played: the pattern plays on, the song is over
-      this.reset();
+    if (this.arrangement.mode !== 'song' || !this.wantsSong()) {
+      // switched to Loop (or nothing is left to play) while it played: the pattern plays on, the song is over
+      this.#end(false);
       return;
     }
     const sections = this.sections;
     if (run.bar < 0) {
-      // the start: the first section's snapshot is already in
+      // the start: the first section's snapshot is already in, unless the song joined a transport that plays
       const index = sections.findIndex((sec) => sec.id === run.id);
       const section = sections[index];
-      if (!section) return this.#advance(run, time, run.index - 1);
+      if (!section || !this.hasSnapshot(section)) {
+        return this.#advance(run, time, index >= 0 ? index : run.index - 1);
+      }
+      if (!run.applied) {
+        run.applied = true;
+        this.snapshots.recall(section.snapshotId, 'now', { player: true });
+        this.#preloadAfter(index);
+      }
       this.boundaryHook?.(this.#show(run, section, index, 0));
       return;
     }
