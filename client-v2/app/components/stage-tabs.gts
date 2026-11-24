@@ -1,0 +1,97 @@
+import Component from '@glimmer/component';
+import { fn } from '@ember/helper';
+import { on } from '@ember/modifier';
+import { service } from '@ember/service';
+import Icon, { type IconName } from 'client-v2/components/icon';
+import type ViewService from 'client-v2/services/view';
+
+type StageView = ViewService['rowsView'];
+
+/** The stage's three views, each with its word and its icon (the song's is the transport's song toggle's). */
+const VIEWS: readonly {
+  view: StageView;
+  label: string;
+  icon: IconName;
+  test: string;
+  /** the chain's artwork is a wide band in a square box: it is drawn larger to read at the others' size */
+  wide?: boolean;
+}[] = [
+  { view: 'steps', label: 'Sequence', icon: 'squares', test: 'sequence' },
+  { view: 'chain', label: 'Signal', icon: 'chain', test: 'signal', wide: true },
+  { view: 'song', label: 'Song', icon: 'playSong', test: 'song' },
+];
+
+/** The id of the stage (the track list or the song view), which the tabs control. */
+export const STAGE_ID = 'stage';
+
+export interface StageTabsSignature {
+  Element: HTMLDivElement;
+}
+
+/**
+ * Tabs at the top of the stage: what it shows. Sequence is every track row's steps, Signal every row's
+ * signal chain, Song the song view in place of the rows. One choice for the whole stage; nothing to undo.
+ * Tabs in the ARIA sense: one tab stop, the arrow keys (and Home / End) move between them and choose.
+ */
+export default class StageTabs extends Component<StageTabsSignature> {
+  @service declare view: ViewService;
+
+  views = VIEWS;
+
+  isChosen = (view: StageView): boolean => this.view.rowsView === view;
+
+  choose = (view: StageView): void => this.view.setRowsView(view);
+
+  onKey = (event: KeyboardEvent): void => {
+    const at = VIEWS.findIndex((entry) => entry.view === this.view.rowsView);
+    const step: Record<string, number> = {
+      ArrowRight: at + 1,
+      ArrowDown: at + 1,
+      ArrowLeft: at - 1,
+      ArrowUp: at - 1,
+      Home: 0,
+      End: VIEWS.length - 1,
+    };
+    const to = step[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = VIEWS[(to + VIEWS.length) % VIEWS.length]!;
+    this.view.setRowsView(next.view);
+    const tabs = (
+      event.currentTarget as HTMLElement
+    ).querySelectorAll<HTMLElement>('[role="tab"]');
+    tabs[VIEWS.indexOf(next)]?.focus();
+  };
+
+  <template>
+    {{! (a tab's icon is a span with aria-hidden: there is nothing semantic inside the tab) }}
+    {{! template-lint-disable no-invalid-interactive require-presentational-children }}
+    <div
+      class="stage-tabs"
+      role="tablist"
+      aria-label="What the stage shows"
+      data-test-rows-view
+      {{on "keydown" this.onKey}}
+      ...attributes
+    >
+      {{#each this.views as |entry|}}
+        <button
+          type="button"
+          class="stage-tab"
+          role="tab"
+          aria-selected={{if (this.isChosen entry.view) "true" "false"}}
+          aria-controls={{STAGE_ID}}
+          tabindex={{if (this.isChosen entry.view) "0" "-1"}}
+          data-test-rows-view-option={{entry.test}}
+          {{on "click" (fn this.choose entry.view)}}
+        >
+          <Icon
+            @name={{entry.icon}}
+            class={{if entry.wide "stage-tab__icon--wide"}}
+          />
+          <span>{{entry.label}}</span>
+        </button>
+      {{/each}}
+    </div>
+  </template>
+}

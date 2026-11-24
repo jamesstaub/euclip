@@ -21,7 +21,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     prepare: (view) => view.setRowsView('steps'),
   },
   { id: 'tabs', target: '.footer-tabs' },
-  { id: 'view', target: '.project-bar__view' },
+  { id: 'view', target: '.stage-tabs' },
   { id: 'script', target: '.track-footer__script-btn' },
   { id: 'menu', target: '.project-menu__button' },
 ];

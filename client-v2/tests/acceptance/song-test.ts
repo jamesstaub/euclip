@@ -37,12 +37,14 @@ async function open(owner: Owner) {
 module('Acceptance | Song view', function (hooks) {
   setupApplicationTest(hooks);
 
-  test('Seq, Signal and Song are one three-option control; Song replaces the rows, and is not remembered', async function (assert) {
+  test('Sequence, Signal and Song are one set of tabs; Song replaces the rows, and is not remembered', async function (assert) {
     await visit('/');
     assert
       .dom('[data-test-rows-view-option]')
-      .exists({ count: 3 }, 'one control of three');
-    assert.dom('[data-test-rows-view-option="seq"]').hasAria('pressed', 'true');
+      .exists({ count: 3 }, 'three tabs');
+    assert
+      .dom('[data-test-rows-view-option="sequence"]')
+      .hasAria('selected', 'true');
     assert.dom(SONG).doesNotExist();
     assert.dom('[data-test-track-list]').exists();
     assert.dom('[data-test-snapshots-toggle]').doesNotExist('no drawer button');
@@ -50,10 +52,10 @@ module('Acceptance | Song view', function (hooks) {
     await click('[data-test-rows-view-option="song"]');
     assert
       .dom('[data-test-rows-view-option="song"]')
-      .hasAria('pressed', 'true');
+      .hasAria('selected', 'true');
     assert
-      .dom('[data-test-rows-view-option="seq"]')
-      .hasAria('pressed', 'false');
+      .dom('[data-test-rows-view-option="sequence"]')
+      .hasAria('selected', 'false');
     assert.dom(SONG).exists();
     assert.dom('[data-test-track-list]').doesNotExist('in place of the rows');
     const stored = JSON.parse(
@@ -72,7 +74,7 @@ module('Acceptance | Song view', function (hooks) {
     await settled();
     assert.dom('[data-test-track-rail]').doesNotExist();
     assert.dom(SONG).isVisible();
-    await click('[data-test-rows-view-option="seq"]');
+    await click('[data-test-rows-view-option="sequence"]');
     assert.dom('[data-test-track-rail]').exists();
   });
 
@@ -739,7 +741,7 @@ module(
       await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
       await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
       const second = arrangement.sections[1]!;
-      await click('[data-test-rows-view-option="seq"]'); // (the song does not need its view)
+      await click('[data-test-rows-view-option="sequence"]'); // (the song does not need its view)
       const width = () => size(WHERE).width;
       const loopWidth = width();
       assert.dom(WHERE).hasText('', 'Loop: empty');
@@ -759,7 +761,7 @@ module(
       assert.strictEqual(
         arrangement.position?.id,
         second.id,
-        'the song plays with the Seq view open',
+        'the song plays with the Sequence view open',
       );
       await click('[data-test-play-song]');
       assert.dom(WHERE).hasText('', 'back to Loop: empty');
@@ -844,7 +846,7 @@ module('Acceptance | Song plays through the real UI', function (hooks) {
     // snapshot A as it is, one step changed through the grid, snapshot B
     await click('[data-test-rows-view-option="song"]');
     await click('[data-test-snapshot-save]');
-    await click('[data-test-rows-view-option="seq"]');
+    await click('[data-test-rows-view-option="sequence"]');
     await click('[data-test-step-grid="steps"] [data-test-step="1"]');
     await click('[data-test-rows-view-option="song"]');
     await click('[data-test-snapshot-save]');

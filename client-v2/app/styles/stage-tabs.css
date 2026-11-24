@@ -1,0 +1,58 @@
+/*
+ * The stage's tabs (components/stage-tabs.gts): Sequence, Signal, Song, at the top of the stage, over the
+ * track rows or the song view. A strip in the stage's own colour; the chosen tab is filled yellow, as a
+ * pressed toggle is elsewhere (the transport's song toggle), and the others are quiet until hovered.
+ */
+.stage-tabs {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--border-width-2) solid var(--near-black);
+  background: var(--surface-panel);
+}
+
+.stage-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--target-min);
+  padding: 0 var(--space-3);
+  border: var(--border-width-2) solid transparent;
+  background: transparent;
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--black-30);
+    background: var(--black-30);
+  }
+
+  &[aria-selected="true"] {
+    border-color: var(--near-black);
+    background: var(--yellow);
+    color: var(--near-black);
+  }
+}
+
+/* the chain's artwork is a thin band across its box */
+.stage-tab__icon--wide {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-inline: -0.25rem;
+}
+
+/* the phone: the three share the width, each a third of it */
+[data-phone="true"] .stage-tabs {
+  gap: 0;
+  padding: 0;
+
+  & .stage-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: var(--space-1);
+  }
+}

@@ -10,10 +10,6 @@ import Transport from 'client-v2/components/transport';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
 
-function is(a: string, b: string): boolean {
-  return a === b;
-}
-
 export interface AppHeaderSignature {
   Element: HTMLElement;
   Args: {
@@ -33,17 +29,13 @@ export interface AppHeaderSignature {
 
 /**
  * Header region: the app bar (logo and the project menu) over the project bar. The project bar holds the
- * transport, as in v1. Seq / Signal / Song chooses what the stage shows. New Track adds a sampler track; the arrow beside it offers the other kinds.
+ * transport, as in v1. (What the stage shows is chosen by the tabs at its top: see stage-tabs.) New Track adds a sampler track; the arrow beside it offers the other kinds.
  */
 export default class AppHeader extends Component<AppHeaderSignature> {
   @service declare view: ViewService;
   @service declare project: ProjectService;
 
   @tracked kindsOpen = false;
-
-  showSteps = (): void => this.view.setRowsView('steps');
-  showChains = (): void => this.view.setRowsView('chain');
-  showSong = (): void => this.view.setRowsView('song');
 
   toggleKinds = (): void => {
     this.kindsOpen = !this.kindsOpen;
@@ -107,39 +99,6 @@ export default class AppHeader extends Component<AppHeaderSignature> {
                   class="sr-only"
                 >{{NEW_RECORDING_LABEL}}</span>{{/if}}</span>
           </button>
-
-          {{! one choice for the whole stage: every track row's steps, every row's signal chain, or the song }}
-          <div
-            class="project-bar__view"
-            role="group"
-            aria-label="What the stage shows"
-            data-test-rows-view
-          >
-            <button
-              type="button"
-              class="project-bar__view-option"
-              aria-label="Show steps"
-              aria-pressed={{if (is this.view.rowsView "steps") "true" "false"}}
-              data-test-rows-view-option="seq"
-              {{on "click" this.showSteps}}
-            >Seq</button>
-            <button
-              type="button"
-              class="project-bar__view-option"
-              aria-label="Show signal chains"
-              aria-pressed={{if (is this.view.rowsView "chain") "true" "false"}}
-              data-test-rows-view-option="signal"
-              {{on "click" this.showChains}}
-            >Signal</button>
-            <button
-              type="button"
-              class="project-bar__view-option"
-              aria-label="Show the song"
-              aria-pressed={{if (is this.view.rowsView "song") "true" "false"}}
-              data-test-rows-view-option="song"
-              {{on "click" this.showSong}}
-            >Song</button>
-          </div>
         </div>
 
         {{! the project's name is not drawn in the bar; it stays the page's heading for assistive tech }}

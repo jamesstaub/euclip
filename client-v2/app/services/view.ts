@@ -266,7 +266,7 @@ export default class ViewService extends Service {
   }
 
   /**
-   * What the stage shows (the project bar's Seq / Signal / Song): every track's row with its step grid
+   * What the stage shows (the stage's tabs: Sequence / Signal / Song): every track's row with its step grid
    * ('steps'), every row with the signal 'chain' drawn from the running script, or the 'song' view in
    * place of the rows (the timeline and the snapshot cards). One choice for the whole stage; nothing to
    * undo. Not remembered: the app always opens on the steps (the owner's choice, 2026-11-20).

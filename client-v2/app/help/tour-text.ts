@@ -26,12 +26,12 @@ export const TOUR_STEP_TEXTS = {
     body: 'Tap a step to turn it on or off. The pattern plays in a loop.',
   },
   tabs: {
-    title: 'Sound and steps',
-    body: 'The footer shows how the selected track sounds (its source and every processor, with their controls) or its steps and lanes.',
+    title: 'Sound and sequence',
+    body: 'The footer shows how the selected track sounds (its source and every processor, with their controls) or its sequence: its steps and lanes.',
   },
   view: {
-    title: 'Seq and Signal',
-    body: 'Seq shows each track’s steps. Signal shows the chain of nodes the sound passes through.',
+    title: 'Sequence, Signal and Song',
+    body: 'What the stage shows. Sequence shows each track’s steps. Signal shows the chain of nodes the sound passes through. Song shows the song’s sections and snapshots.',
   },
   script: {
     title: 'The script',

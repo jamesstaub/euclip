@@ -13,6 +13,7 @@
   display: grid;
   grid-template:
     "header header header" auto
+    "sidebar views reference" auto
     "sidebar tracks reference" minmax(0, 1fr)
     "sidebar footer reference" auto
     / 0 minmax(0, 1fr) 0;
@@ -68,6 +69,11 @@
   min-block-size: 0;
 }
 
+.app-shell__views {
+  grid-area: views;
+  min-inline-size: 0;
+}
+
 .app-shell__tracks {
   grid-area: tracks;
   min-inline-size: 0;
@@ -110,6 +116,7 @@
   .app-shell[data-sidebar="open"] {
     grid-template-areas:
       "header header"
+      "views reference"
       "tracks reference"
       "footer reference";
     grid-template-columns: minmax(0, 1fr) 0;
@@ -123,10 +130,10 @@
       min(var(--reference-width), calc(100% - var(--tracks-min) / 2));
   }
 
-  /* the drawer and its scrim cover the tracks and the footer, never the header */
+  /* the drawer and its scrim cover the stage's tabs, the tracks and the footer, never the header */
   .app-shell__sidebar,
   .app-shell__scrim {
-    grid-area: 2 / 1 / 4 / 2;
+    grid-area: 2 / 1 / 5 / 2;
   }
 
   .app-shell__sidebar {
@@ -180,6 +187,7 @@
 
   grid-template:
     "header header" auto
+    "views views" auto
     "rail tracks" minmax(0, 1fr)
     / var(--target-min) minmax(0, 1fr);
 
@@ -193,18 +201,18 @@
 
   /* the Song view has no rail: it takes the width of the rail's column too */
   & .app-shell__song {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 3 / 1 / 4 / 3;
   }
 
   & .app-shell__footer {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 3 / 1 / 4 / 3;
     align-self: end;
     z-index: var(--layer-menu);
   }
 
   & .app-shell__sidebar,
   & .app-shell__scrim {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 2 / 1 / 4 / 3;
   }
 
   /* the reference is a sheet over the whole app below the bar, its close button in view */
@@ -213,7 +221,7 @@
   }
 
   & > .reference {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 2 / 1 / 4 / 3;
     z-index: calc(var(--layer-drawer) + 1);
   }
 

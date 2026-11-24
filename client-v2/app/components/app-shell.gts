@@ -7,6 +7,7 @@ import ScriptReference from 'client-v2/components/script-reference';
 import Tour from 'client-v2/components/tour';
 import WelcomeDialog from 'client-v2/components/welcome-dialog';
 import SongView from 'client-v2/components/song-view';
+import StageTabs, { STAGE_ID } from 'client-v2/components/stage-tabs';
 import SoundBrowser from 'client-v2/components/sound-browser';
 import TrackFooter from 'client-v2/components/track-footer';
 import TrackRail from 'client-v2/components/track-rail';
@@ -58,12 +59,12 @@ export default class AppShell extends Component<AppShellSignature> {
   @service declare snapshots: SnapshotsService;
   @service('midi-map') declare midiMap: MidiMapService;
 
-  /** The rows show signal chains, not steps (the project bar's Seq / Signal). */
+  /** The rows show signal chains, not steps (the stage's Signal tab). */
   get showChains(): boolean {
     return this.view.rowsView === 'chain';
   }
 
-  /** The stage shows the Song view (the project bar's Song), not the track rows. */
+  /** The stage shows the Song view (the stage's Song tab), not the track rows. */
   get showSong(): boolean {
     return this.view.rowsView === 'song';
   }
@@ -278,9 +279,11 @@ export default class AppShell extends Component<AppShellSignature> {
         />
       {{/if}}
 
+      <StageTabs class="app-shell__views" />
+
       {{#if this.showSong}}
         {{! the Song view is the whole stage: the rail has no track to choose here }}
-        <SongView class="app-shell__song" />
+        <SongView id={{STAGE_ID}} class="app-shell__song" />
       {{else}}
         {{#if this.view.phone}}
           <TrackRail
@@ -293,6 +296,7 @@ export default class AppShell extends Component<AppShellSignature> {
         {{/if}}
 
         <TrackList
+          id={{STAGE_ID}}
           class="app-shell__tracks"
           @tracks={{this.project.tracks}}
           @selectedId={{this.selectedId}}

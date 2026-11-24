@@ -77,36 +77,6 @@
   min-inline-size: 0;
 }
 
-/* Seq | Signal: one choice for every track row; the chosen one is filled */
-.project-bar__view {
-  display: flex;
-}
-
-.project-bar__view-option {
-  min-inline-size: 3.5rem;
-  min-block-size: var(--target-min);
-  padding: 0 var(--space-2);
-  border: var(--border-width-2) solid var(--dark-gray);
-  background: transparent;
-  color: var(--dark-gray);
-  font-size: var(--font-size-6);
-  font-weight: var(--font-weight-bold);
-
-  & + & {
-    margin-inline-start: calc(-1 * var(--border-width-2));
-  }
-
-  &[aria-pressed="true"] {
-    background: var(--dark-gray);
-    color: var(--yellow);
-  }
-
-  &:not([aria-pressed="true"]):hover,
-  &:not([aria-pressed="true"]):active {
-    background: var(--black-10);
-  }
-}
-
 .project-bar__transport {
   grid-area: transport;
   justify-self: center;
@@ -146,7 +116,7 @@
     inline-size: 120px;
   }
 
-  /* two rows: the transport, centred on its own; then the Sounds button and the view toggle, and the buttons */
+  /* two rows: the transport, centred on its own; then the Sounds button and the buttons */
   .project-bar {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
@@ -162,10 +132,6 @@
     min-inline-size: 0;
   }
 
-  .project-bar__view-option {
-    min-inline-size: 3rem;
-  }
-
   .project-bar__new {
     flex: 1 1 auto;
 
@@ -174,29 +140,6 @@
       min-inline-size: 0;
       padding-inline: var(--space-2);
     }
-  }
-}
-
-/*
- * narrower than a sidebar beside the tracks: the toggle keeps its icon and drops its word (the button is
- * still named for assistive tech), so that Seq / Signal / Song and the transport, centred, both fit
- */
-@media (width < 64rem) {
-  .project-bar__toggle {
-    padding-inline: var(--space-2);
-  }
-
-  .project-bar__view-option {
-    min-inline-size: 3rem;
-  }
-
-  .project-bar__toggle-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 

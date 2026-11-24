@@ -92,7 +92,7 @@ const TrackList: TOC<TrackListSignature> = <template>
                 >!</span>
               {{/if}}
             </div>
-            {{! the main output has no steps: in Signal view its buses are drawn in its row; in Seq, nothing }}
+            {{! the main output has no steps: in Signal view its buses are drawn in its row; in Sequence, nothing }}
             <div class="track__sequence">
               {{#if @chains}}
                 <SignalChainPane

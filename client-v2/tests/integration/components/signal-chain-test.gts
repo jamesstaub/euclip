@@ -67,10 +67,10 @@ module('Integration | Component | signal chain', function (hooks) {
       ),
       ['sound', 'sequence'],
     );
-    assert.dom('[data-test-footer-tab="sequence"]').includesText('steps');
+    assert.dom('[data-test-footer-tab="sequence"]').includesText('sequence');
   });
 
-  test('the project bar has one Seq / Signal / Song toggle for the stage, and no title', async function (assert) {
+  test('the stage has Sequence / Signal / Song tabs at its top, and the project bar has no title', async function (assert) {
     view.setRowsView('steps');
     await render(<template><AppShell /></template>);
     const bar = '[data-test-app-header] .project-bar';
@@ -78,35 +78,51 @@ module('Integration | Component | signal chain', function (hooks) {
       .dom('.project-bar__title')
       .doesNotExist('the title is not in the bar');
     assert.dom(`${bar} [data-test-project-title]`).hasClass('sr-only');
+    assert
+      .dom(`${bar} [data-test-rows-view]`)
+      .doesNotExist('not in the project bar');
     assert.dom('[data-test-track-view]').doesNotExist('no toggle on a row');
+    assert.dom('[data-test-rows-view]').hasAttribute('role', 'tablist');
     const options = [
-      ...document.querySelectorAll(`${bar} [data-test-rows-view] button`),
+      ...document.querySelectorAll('[data-test-rows-view] [role="tab"]'),
     ];
     assert.deepEqual(
       options.map((o) => o.textContent?.trim()),
-      ['Seq', 'Signal', 'Song'],
+      ['Sequence', 'Signal', 'Song'],
+      'the words are the names: nothing else is announced',
     );
     assert.deepEqual(
       options.map((o) => o.getAttribute('aria-label')),
-      ['Show steps', 'Show signal chains', 'Show the song'],
+      [null, null, null],
     );
     assert.deepEqual(
-      options.map((o) => o.getAttribute('aria-pressed')),
+      options.map((o) => o.getAttribute('aria-selected')),
       ['true', 'false', 'false'],
     );
+    assert.deepEqual(
+      options.map((o) => o.getAttribute('tabindex')),
+      ['0', '-1', '-1'],
+      'one tab stop',
+    );
+    assert
+      .dom('[data-test-rows-view] [role="tab"] .icon')
+      .exists({ count: 3 }, 'each with its icon');
+    assert.dom(`#${options[0]!.getAttribute('aria-controls')}`).exists();
     assert
       .dom('[data-test-track="2"] [data-test-step]')
       .exists('steps are the default');
     assert.dom('[data-test-track="1"] [data-test-pane="chain"]').doesNotExist();
     assert
       .dom('[data-test-track="output"] [data-test-pane="chain"]')
-      .doesNotExist('nor the main output’s buses, in Seq');
+      .doesNotExist('nor the main output’s buses, in Sequence');
 
-    await click(options[1]!);
+    await triggerKeyEvent(options[0]!, 'keydown', 'ArrowRight');
     assert.deepEqual(
-      options.map((o) => o.getAttribute('aria-pressed')),
+      options.map((o) => o.getAttribute('aria-selected')),
       ['false', 'true', 'false'],
+      'the arrow keys choose',
     );
+    assert.strictEqual(document.activeElement, options[1], 'and follow');
     for (const row of ['1', '2', '3']) {
       assert
         .dom(`[data-test-track="${row}"] [data-test-pane="chain"]`)
@@ -122,7 +138,7 @@ module('Integration | Component | signal chain', function (hooks) {
     assert.strictEqual(
       stored.rowsView,
       undefined,
-      'not remembered: it opens on Seq',
+      'not remembered: it opens on Sequence',
     );
     assert.false(project.canUndo, 'not an undo step');
     await click(options[0]!);
@@ -152,6 +168,14 @@ module('Integration | Component | signal chain', function (hooks) {
       meters.reducedMotion = false;
     });
 
+    /**
+     * The test window is short: the stage's tabs are put out of the way, so that every row's chain, the
+     * main output's too, is on screen between the project bar and the footer.
+     */
+    function roomy(): void {
+      (find('[data-test-rows-view]') as HTMLElement).style.display = 'none';
+    }
+
     /** The pictures are watched for being on screen, which is told a moment after they are drawn. */
     async function seen(count: number): Promise<void> {
       await waitUntil(() => audio.ready && meters.visibleCount >= count, {
@@ -162,12 +186,13 @@ module('Integration | Component | signal chain', function (hooks) {
     test('taps are made only for pictures on screen, and go with them', async function (assert) {
       view.setRowsView('steps');
       await render(<template><AppShell /></template>);
+      roomy();
       await seen(1);
       meters.step(0.02);
       assert.strictEqual(
         meters.visibleCount,
         1,
-        'no row shows a chain in Seq, the main output included: only the channel strip’s meter',
+        'no row shows a chain in Sequence, the main output included: only the channel strip’s meter',
       );
       assert.strictEqual(meters.tapCount, 1);
 
@@ -193,6 +218,7 @@ module('Integration | Component | signal chain', function (hooks) {
 
     test('a rebuilt script leaves no tap on a dead node', async function (assert) {
       await render(<template><AppShell /></template>);
+      roomy();
       await seen(4);
       meters.step(0.02);
       assert.strictEqual(meters.tapCount, 11);

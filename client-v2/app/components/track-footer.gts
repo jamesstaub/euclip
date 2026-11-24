@@ -22,15 +22,15 @@ import type { FooterPane } from 'client-v2/services/view';
 
 const BODY_ID = 'track-footer-body';
 
-// The two views of a track: how it sounds (source and processors together) and its steps.
+// The two views of a track: how it sounds (source and processors together) and its sequence.
 const TABS: readonly { pane: FooterPane; icon: IconName; large?: boolean }[] = [
   { pane: 'sound', icon: 'sound' },
   { pane: 'sequence', icon: 'squares' },
 ];
 
-/** What a tab is called on screen. */
+/** What a tab is called on screen: its pane's name. */
 function labelOf(pane: FooterPane): string {
-  return pane === 'sequence' ? 'steps' : pane;
+  return pane;
 }
 
 function is(a: string, b: string): boolean {
