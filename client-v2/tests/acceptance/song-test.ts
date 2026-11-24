@@ -733,7 +733,7 @@ module(
       assert.dom('[data-test-play-song]').exists();
     });
 
-    test('the readout: empty in Loop, the start section when stopped in Song, the section and bar while it plays; its width never changes', async function (assert) {
+    test('the readout: in song mode only (the start section stopped, the section and bar while it plays); the box is one width in every state', async function (assert) {
       const { snapshots, arrangement, audio } = await open(this.owner);
       snapshots.take();
       snapshots.take();
@@ -742,16 +742,20 @@ module(
       await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
       const second = arrangement.sections[1]!;
       await click('[data-test-rows-view-option="sequence"]'); // (the song does not need its view)
-      const width = () => size(WHERE).width;
+      const BOX = '[data-test-transport-song-box]';
+      const width = () => size(BOX).width;
       const loopWidth = width();
-      assert.dom(WHERE).hasText('', 'Loop: empty');
+      assert
+        .dom(WHERE)
+        .doesNotExist('snapshot mode: a stepper, not the readout');
       await click('[data-test-play-song]');
-      arrangement.pick(arrangement.sections[0]!.id);
-      await settled();
-      assert.dom(WHERE).hasText('A', 'Song, stopped: where Play starts');
+      assert.strictEqual(width(), loopWidth, 'song mode: the same width');
+      assert
+        .dom(WHERE)
+        .hasText('A', 'Song, stopped: where Play starts (the first)');
       arrangement.pick(second.id);
       await settled();
-      assert.dom(WHERE).hasText('B', 'the selected section');
+      assert.dom(WHERE).hasText('B', 'the block clicked');
       await audio.boot();
       await settled();
       audio.play();
@@ -764,7 +768,7 @@ module(
         'the song plays with the Sequence view open',
       );
       await click('[data-test-play-song]');
-      assert.dom(WHERE).hasText('', 'back to Loop: empty');
+      assert.dom(WHERE).doesNotExist('back to snapshot mode');
       assert.strictEqual(arrangement.position, null);
       assert.true(audio.playing, 'the pattern plays on');
       assert.strictEqual(width(), loopWidth);
@@ -774,20 +778,36 @@ module(
       assert.dom(WHERE).hasText('B');
     });
 
-    test('the song toggle is dimmed and inert until the song has a section, and says so in its name', async function (assert) {
+    test('the mode toggle is dimmed and inert until the song has a section (it shows snapshot mode then), and says so in its name', async function (assert) {
       const { snapshots } = await open(this.owner);
       assert.dom('[data-test-play-song]').isDisabled();
       assert
         .dom('[data-test-play-song]')
         .hasAttribute('aria-label', /add a section/);
+      assert.dom('[data-test-play-song]').hasAria('pressed', 'false');
       assert.dom('[data-test-play-song]').hasStyle({ opacity: '0.4' });
+      const off = find('[data-test-play-song]')!.innerHTML;
       snapshots.take();
       await settled();
       await click('[data-test-snapshot-add]');
       assert.dom('[data-test-play-song]').isNotDisabled();
       assert
         .dom('[data-test-play-song]')
-        .hasAttribute('aria-label', /Play the song's sections in order$/);
+        .hasAttribute('aria-label', /^Snapshot mode/);
+      assert.strictEqual(
+        find('[data-test-play-song]')!.innerHTML,
+        off,
+        'the snapshot-mode icon',
+      );
+      await click('[data-test-play-song]');
+      assert
+        .dom('[data-test-play-song]')
+        .hasAttribute('aria-label', /^Song mode/);
+      assert.notStrictEqual(
+        find('[data-test-play-song]')!.innerHTML,
+        off,
+        'another icon',
+      );
     });
 
     test('Repeat is a toggle that looks pressed: filled when on, outline when off', async function (assert) {
@@ -1344,7 +1364,9 @@ module(
       assert.strictEqual(snapshots.currentId, 'snap_2');
       assert.dom(TOGGLE).hasAria('pressed', 'false', 'landed: snapshot mode');
       assert.dom('[data-test-playhead]').doesNotExist();
-      assert.dom('[data-test-song-where]').hasText('', 'the readout is gone');
+      assert.dom('[data-test-song-where]').doesNotExist('the readout is gone');
+      assert.dom('[data-test-snapshot-stepper]').exists('the stepper is there');
+      assert.dom('[data-test-snapshot-current-letter]').hasText('B');
       assert.strictEqual(arrangement.position, null);
       assert.true(audio.playing, 'the snapshot loops on');
       await click('[data-test-transport-stop]');
@@ -1480,3 +1502,224 @@ module(
     });
   },
 );
+
+const STEPPER = '[data-test-snapshot-stepper]';
+const LETTER = '[data-test-snapshot-current-letter]';
+const PREV = '[data-test-snapshot-prev]';
+const NEXT = '[data-test-snapshot-next]';
+const NEW = '[data-test-transport-snapshot-new]';
+const UPDATE = '[data-test-transport-snapshot-update]';
+const BEACON = '[data-test-song-beacon]';
+const SONG_TAB = '[data-test-rows-view-option="song"]';
+const shown = (selector: string) =>
+  getComputedStyle(find(selector)!).visibility === 'visible';
+const VIOLET = 'rgb(181, 148, 255)';
+
+module('Acceptance | Song: the transport’s snapshot mode', function (hooks) {
+  setupApplicationTest(hooks);
+
+  test('the stepper starts empty: – and both arrows disabled; with snapshots but none current, Next is the first', async function (assert) {
+    const { snapshots, project } = await open(this.owner);
+    assert.dom(LETTER).hasText('–');
+    assert.dom(PREV).isDisabled();
+    assert.dom(NEXT).isDisabled('no snapshots');
+    snapshots.take();
+    snapshots.take();
+    snapshots.take('t-kick'); // (a track's snapshot is not a step)
+    await settled();
+    assert.dom(LETTER).hasText('–', 'the current one is a track’s');
+    assert.dom(PREV).isDisabled();
+    assert.dom(NEXT).isNotDisabled();
+    await click(NEXT);
+    assert.dom(LETTER).hasText('A');
+    assert.strictEqual(project.doc.snapshots.length, 3);
+  });
+
+  test('stepping goes through the project snapshots, a card’s recall each time; the ends are disabled', async function (assert) {
+    const { snapshots, view } = await open(this.owner);
+    for (let i = 0; i < 3; i++) await click('[data-test-snapshot-save]');
+    view.phone = false;
+    assert.dom(LETTER).hasText('C', 'the last saved is current');
+    assert.dom(NEXT).isDisabled('the end: no wrap');
+    assert.dom(PREV).isNotDisabled();
+    await click(PREV);
+    assert.dom(LETTER).hasText('B');
+    assert.strictEqual(snapshots.currentId, 'snap_2');
+    await click(PREV);
+    assert.dom(LETTER).hasText('A');
+    assert.dom(PREV).isDisabled('the start: no wrap');
+    await click(NEXT);
+    assert.dom(LETTER).hasText('B');
+    assert
+      .dom('[data-test-snapshot-current]')
+      .hasAttribute('aria-label', 'Snapshot B, Snapshot 2');
+  });
+
+  test('stepping while it plays arms the recall for the bar, as a card does, and steps on from the armed one', async function (assert) {
+    const { snapshots, audio } = await open(this.owner);
+    for (let i = 0; i < 3; i++) await click('[data-test-snapshot-save]');
+    await click(PAD('snap_1'));
+    await audio.boot();
+    await settled();
+    audio.play();
+    await settled();
+    await click(NEXT);
+    assert.strictEqual(snapshots.armedId, 'snap_2');
+    assert.strictEqual(snapshots.currentId, 'snap_1', 'not yet');
+    await click(NEXT);
+    assert.strictEqual(snapshots.armedId, 'snap_3', 'on from the armed one');
+    await audio.engine!.render();
+    await settled();
+    assert.dom(LETTER).hasText('C');
+    audio.stop();
+    await settled();
+  });
+
+  test('stepping, in song mode on, leaves it (a hand recall): the stepper is only there in snapshot mode', async function (assert) {
+    await songOfTwo(this.owner);
+    assert.dom(STEPPER).doesNotExist();
+    await click(TOGGLE);
+    assert.dom(STEPPER).exists();
+    await click(PREV);
+    assert.dom(TOGGLE).hasAria('pressed', 'false');
+  });
+
+  test('a mark says changed since, in a place kept for it; the letter does not move', async function (assert) {
+    const { project } = await open(this.owner);
+    await click('[data-test-snapshot-save]');
+    const mark = '[data-test-snapshot-changed]';
+    const at = () => find(LETTER)!.getBoundingClientRect().left;
+    const before = at();
+    assert.false(shown(mark), 'hidden, but there');
+    project.apply({
+      type: 'setControlValue',
+      scope: 't-kick',
+      key: CUTOFF,
+      value: 400,
+    });
+    await settled();
+    assert.true(shown(mark));
+    assert.strictEqual(at(), before);
+    assert
+      .dom('[data-test-snapshot-current]')
+      .hasAttribute('aria-label', /changed since/);
+  });
+
+  test('the camera buttons: New snapshot is the Song view’s; Update overwrites the current one, once enabled, as one undo step', async function (assert) {
+    const { project, snapshots } = await open(this.owner);
+    assert.dom(NEW).isNotDisabled();
+    assert.dom(UPDATE).isDisabled('no current snapshot');
+    assert.dom(NEW).hasText('', 'icons only');
+    await click(NEW);
+    assert.strictEqual(project.doc.snapshots.length, 1);
+    assert.strictEqual(snapshots.currentId, 'snap_1');
+    assert.strictEqual(project.doc.snapshots[0]!.name, 'Snapshot 1');
+    assert.dom(UPDATE).isDisabled('nothing has changed');
+    project.apply({
+      type: 'setControlValue',
+      scope: 't-kick',
+      key: CUTOFF,
+      value: 400,
+    });
+    await settled();
+    assert.dom(UPDATE).isNotDisabled();
+    assert.dom(UPDATE).hasAttribute('aria-label', /Update snapshot A/);
+    const before = (project as unknown as { past: unknown[] }).past.length;
+    await click(UPDATE);
+    assert.strictEqual(
+      (project as unknown as { past: unknown[] }).past.length,
+      before + 1,
+      'one step',
+    );
+    assert.dom(UPDATE).isDisabled('saved: nothing has changed');
+    assert.strictEqual(
+      project.doc.snapshots[0]!.values['t-kick']?.controls?.[CUTOFF],
+      400,
+    );
+    await click('[data-test-undo-button]');
+    assert.notStrictEqual(
+      project.doc.snapshots[0]!.values['t-kick']?.controls?.[CUTOFF],
+      400,
+      'undone',
+    );
+  });
+
+  test('in song mode both camera buttons are disabled in their places, and the toggle is violet; snapshot mode is not', async function (assert) {
+    await songOfTwo(this.owner);
+    assert.dom(NEW).isDisabled();
+    assert.dom(UPDATE).isDisabled();
+    assert.strictEqual(getComputedStyle(find(TOGGLE)!).backgroundColor, VIOLET);
+    const spot = size('.transport__spot');
+    const newAt = find(NEW)!.getBoundingClientRect().left;
+    await click(TOGGLE);
+    assert.dom(NEW).isNotDisabled();
+    assert.notStrictEqual(
+      getComputedStyle(find(TOGGLE)!).backgroundColor,
+      VIOLET,
+    );
+    assert.deepEqual(size('.transport__spot'), spot);
+    assert.strictEqual(find(NEW)!.getBoundingClientRect().left, newAt);
+  });
+
+  test('the Song tab carries a violet beacon whenever song mode is on, in every view; the tab does not change width; its name says so', async function (assert) {
+    await songOfTwo(this.owner);
+    assert.dom(BEACON).hasAttribute('aria-hidden', 'true');
+    const width = size(SONG_TAB).width;
+    for (const view of ['sequence', 'signal', 'song']) {
+      await click(`[data-test-rows-view-option="${view}"]`);
+      assert.true(shown(BEACON), `on in ${view}`);
+      assert.strictEqual(
+        getComputedStyle(find(BEACON)!).backgroundColor,
+        VIOLET,
+      );
+      assert.strictEqual(size(SONG_TAB).width, width, 'same width');
+      assert.dom(SONG_TAB).hasAttribute('aria-label', 'Song, song mode on');
+    }
+    await click(TOGGLE);
+    for (const view of ['sequence', 'signal', 'song']) {
+      await click(`[data-test-rows-view-option="${view}"]`);
+      assert.false(shown(BEACON), `off in ${view}`);
+      assert.strictEqual(size(SONG_TAB).width, width, 'same width');
+      assert.dom(SONG_TAB).doesNotHaveAttribute('aria-label');
+    }
+  });
+
+  test('on the phone the beacon is there and the tab does not change width', async function (assert) {
+    const { view } = await songOfTwo(this.owner);
+    view.phone = true;
+    await settled();
+    const shell = find('[data-test-app-shell]') as HTMLElement;
+    shell.style.inlineSize = '320px';
+    shell.style.maxInlineSize = '320px';
+    await settled();
+    const on = size(SONG_TAB).width;
+    assert.true(shown(BEACON));
+    const box = find(BEACON)!.getBoundingClientRect();
+    const tab = find(SONG_TAB)!.getBoundingClientRect();
+    assert.deepEqual(
+      [box.right <= tab.right, box.left >= tab.left],
+      [true, true],
+      'inside the tab',
+    );
+    await click(TOGGLE);
+    assert.strictEqual(size(SONG_TAB).width, on);
+    shell.style.cssText = '';
+  });
+
+  test('the playhead and the playing section are violet', async function (assert) {
+    const { audio, arrangement } = await songOfTwo(this.owner);
+    await click('[data-test-transport-play]');
+    const id = arrangement.sections[0]!.id;
+    assert.strictEqual(
+      getComputedStyle(find(SECTION(id))!).borderColor,
+      VIOLET,
+    );
+    assert.strictEqual(
+      getComputedStyle(find('[data-test-section] .section__line')!)
+        .borderInlineEndColor,
+      VIOLET,
+    );
+    audio.stop();
+    await settled();
+  });
+});

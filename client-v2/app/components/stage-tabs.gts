@@ -3,6 +3,7 @@ import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import Icon, { type IconName } from 'client-v2/components/icon';
+import type ArrangementService from 'client-v2/services/arrangement';
 import type ViewService from 'client-v2/services/view';
 
 type StageView = ViewService['rowsView'];
@@ -21,6 +22,9 @@ const VIEWS: readonly {
   { view: 'song', label: 'Song', icon: 'playSong', test: 'song' },
 ];
 
+/** Words of the tabs that are not their labels. */
+export const STAGE_STRINGS = { songModeOn: ', song mode on' } as const;
+
 /** The id of the stage (the track list or the song view), which the tabs control. */
 export const STAGE_ID = 'stage';
 
@@ -35,10 +39,22 @@ export interface StageTabsSignature {
  */
 export default class StageTabs extends Component<StageTabsSignature> {
   @service declare view: ViewService;
+  @service declare arrangement: ArrangementService;
 
   views = VIEWS;
 
   isChosen = (view: StageView): boolean => this.view.rowsView === view;
+
+  /** The Song tab carries a beacon whenever song mode is on (in every view); its name says so. */
+  beaconOn = (view: StageView): boolean =>
+    view === 'song' && this.arrangement.wantsSong();
+
+  nameOf = (entry: { view: StageView; label: string }): string | undefined =>
+    this.beaconOn(entry.view)
+      ? `${entry.label}${STAGE_STRINGS.songModeOn}`
+      : undefined;
+
+  isSongTab = (view: StageView): boolean => view === 'song';
 
   choose = (view: StageView): void => this.view.setRowsView(view);
 
@@ -81,6 +97,7 @@ export default class StageTabs extends Component<StageTabsSignature> {
           role="tab"
           aria-selected={{if (this.isChosen entry.view) "true" "false"}}
           aria-controls={{STAGE_ID}}
+          aria-label={{this.nameOf entry}}
           tabindex={{if (this.isChosen entry.view) "0" "-1"}}
           data-test-rows-view-option={{entry.test}}
           {{on "click" (fn this.choose entry.view)}}
@@ -90,6 +107,15 @@ export default class StageTabs extends Component<StageTabsSignature> {
             class={{if entry.wide "stage-tab__icon--wide"}}
           />
           <span>{{entry.label}}</span>
+          {{#if (this.isSongTab entry.view)}}
+            {{! always there (hidden when song mode is off), so the tab never changes width }}
+            <span
+              class="stage-tab__beacon"
+              aria-hidden="true"
+              data-on={{if (this.beaconOn entry.view) "true" "false"}}
+              data-test-song-beacon
+            ></span>
+          {{/if}}
         </button>
       {{/each}}
     </div>

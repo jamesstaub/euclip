@@ -13,6 +13,7 @@
 }
 
 .stage-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -35,6 +36,26 @@
     border-color: var(--near-black);
     background: var(--yellow);
     color: var(--near-black);
+  }
+}
+
+/*
+ * The beacon: a small square in the song colour at the Song tab's corner, whenever song mode is on, whichever
+ * view is open. Out of the flow (the tab's width is the same on or off), outlined dark so it shows on the
+ * yellow of the chosen tab as on the quiet ones; static.
+ */
+.stage-tab__beacon {
+  position: absolute;
+  inset-block-start: 0.1875rem;
+  inset-inline-end: 0.1875rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  outline: var(--border-width-1) solid var(--near-black);
+  background: var(--song);
+  visibility: hidden;
+
+  &[data-on="true"] {
+    visibility: visible;
   }
 }
 

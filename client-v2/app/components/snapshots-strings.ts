@@ -55,11 +55,32 @@ export const SNAPSHOT_STRINGS = {
   deleteCancel: 'Keep',
   /** the song */
   timeline: 'Sections',
-  /** the one toggle beside Play: pressed, Play follows the song; not pressed, it loops the present state (no visible word) */
-  songToggleLabel: "Play the song's sections in order",
+  /** the mode toggle beside Play (no visible word): on, song mode; off, snapshot mode */
+  modeSongLabel: "Song mode: Play walks the song's sections in order",
+  modeSnapshotLabel:
+    'Snapshot mode: the present state loops. Press for song mode',
   /** the toggle when no section has a snapshot to play */
-  songToggleUnavailableLabel:
-    "Play the song's sections in order: add a section to the song first",
+  modeUnavailableLabel:
+    'Snapshot mode: add a section to the song first to use song mode',
+  /** snapshot mode's stepper through the project's snapshots */
+  stepperGroup: 'Snapshot',
+  stepPrevious: 'Previous snapshot',
+  stepNext: 'Next snapshot',
+  stepNone: '–',
+  stepNoneLabel: 'No current snapshot',
+  stepChangedMark: '•',
+  stepCurrentLabel: (letter: string, name: string, changed: boolean): string =>
+    `Snapshot ${letter}, ${name}${changed ? ', changed since' : ''}`,
+  /** the two camera buttons (icons only) */
+  transportNewLabel: 'New snapshot: save the present state',
+  transportUpdateLabel: (letter: string): string =>
+    `Update snapshot ${letter} with the present values`,
+  transportUpdateNone: 'Update snapshot: there is no current snapshot',
+  /** a phone's one button and its menu */
+  snapMenuLabel: (current: string): string => `Snapshots. ${current}`,
+  menuSnapshot: (letter: string, name: string): string => `${letter} ${name}`,
+  menuUpdateLetter: (letter: string): string => `Update ${letter}`,
+  menuUpdateNone: 'Update',
   /** the readout beside the toggle: the section and its bar while the song plays, else where Play starts */
   whereLabel: 'Song position',
   whereSection: (letter: string): string => letter,

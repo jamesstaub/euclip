@@ -134,7 +134,7 @@
 
   /* the one that sounds */
   &[aria-current="true"] {
-    border-color: var(--light-blue);
+    border-color: var(--song);
   }
 
   &[data-missing="true"] {
@@ -189,7 +189,7 @@
 .section__line {
   position: absolute;
   inset: 0;
-  border-inline-end: var(--border-width-3) solid var(--light-blue);
+  border-inline-end: var(--border-width-3) solid var(--song);
   animation: arrangement-playhead calc(var(--section-seconds, 2) * 1s) linear
     infinite;
 }
@@ -207,7 +207,7 @@
 @media (prefers-reduced-motion: reduce) {
   .section__line {
     animation: none;
-    display: none; /* the block's blue outline says where it is */
+    display: none; /* the block's outline says where it is */
   }
 }
 

@@ -4,6 +4,17 @@
  * box of one height with the same dark border. It sits in the project bar; see app-header.css for where.
  */
 
+/*
+ * The song colour: a violet for "the song is driving" (the mode toggle on, the readout, the playhead and the
+ * playing section, the Song tab's beacon), distinct from the yellow of selection, the cyan of steps and the
+ * reds of the playing step, mute and record. Near-black on it is 8:1.
+ * TODO: this belongs in tokens.css (kept here only because that file had uncommitted edits of the owner's).
+ */
+:root {
+  --song: #b594ff;
+  --text-on-song: var(--near-black);
+}
+
 .transport {
   --transport-h: max(2.5rem, var(--target-min));
 
@@ -90,11 +101,19 @@
 }
 
 /*
- * The song toggle (a row of blocks and an arrow, no word): pressed is filled yellow, Play follows the song;
- * not pressed, Play loops the present state. Beside it, in the same box, the readout of where the song is, which has a cell of
- * its own, empty when off, so nothing moves when it fills. With no section to play the toggle is dimmed and inert.
+ * The song box, left to right: the mode toggle, the spot, and two camera buttons (new snapshot, update). One
+ * box of one width in song mode and in snapshot mode, and in every state: the spot is a fixed width and what it
+ * holds fills it, and the camera buttons are dimmed, not removed, in song mode.
+ *
+ * The toggle: on (filled with the song colour, a row of blocks and an arrow) is song mode; off (a block in a loop) is snapshot
+ * mode. With no section to play it is dimmed and inert.
+ *
+ * The spot: in song mode, the readout of where the song is (not interactive); in snapshot mode, a stepper:
+ * previous, the current snapshot's letter (a small mark beside it when changed since), next.
  */
 .transport__song-box {
+  --step-w: max(1.75rem, var(--target-min));
+
   display: flex;
   align-items: center;
   border: var(--border-dark);
@@ -104,14 +123,14 @@
   border-inline-end: var(--border-width-1) solid var(--black-30);
 
   &[aria-pressed="true"] {
-    background: var(--yellow);
-    color: var(--near-black);
+    background: var(--song);
+    color: var(--text-on-song);
   }
 
-  /* pressed, a hover darkens the yellow: the grey of an unpressed hover would read as off */
+  /* on, a hover darkens the violet: the grey of an unpressed hover would read as off */
   @media (hover: hover) {
     &[aria-pressed="true"]:not(:disabled):hover {
-      background: var(--surface-selected-hover);
+      background: color-mix(in srgb, var(--song), var(--near-black) 18%);
     }
   }
 
@@ -120,14 +139,88 @@
   }
 }
 
-.transport__where {
-  inline-size: 3.5rem;
+.transport__spot {
+  display: flex;
+  align-items: center;
   flex: none;
+  inline-size: calc(2 * var(--step-w) + 2.25rem);
+  block-size: var(--transport-h);
+}
+
+.transport__where {
+  /* (the bar is light grey, where the violet would not read: the readout is a dark cell, 5:1) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: 1;
+  background: var(--dark-gray);
   font-size: var(--font-size-7);
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-bold);
+  color: var(--song);
   text-align: center;
   white-space: nowrap;
+}
+
+.transport__stepper {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.transport__step {
+  inline-size: var(--step-w);
+  min-inline-size: 0;
+  block-size: var(--transport-h);
+  padding: 0;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+.transport__step--prev .icon {
+  transform: scaleX(-1);
+}
+
+.transport__current {
+  position: relative;
+  flex: 1;
+  text-align: center;
+}
+
+.transport__letter {
+  font-size: var(--font-size-5);
+  font-weight: var(--font-weight-bold);
+}
+
+/* there in every state (hidden when nothing changed), so the letter does not move */
+.transport__changed {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0.125rem;
+  font-size: var(--font-size-7);
+  line-height: 1;
+  visibility: hidden;
+}
+
+.transport__current[data-changed="true"] .transport__changed {
+  visibility: visible;
+}
+
+.transport__cam {
+  border-inline-start: var(--border-width-1) solid var(--black-30);
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+/* the phone's one button: shown only under the breakpoint below */
+.transport__snap-menu {
+  display: none;
 }
 
 /*
@@ -150,9 +243,40 @@
     inline-size: 1.75rem;
   }
 
-  .transport__where {
+  /*
+   * The song box: the toggle and one button of the spot's size. The stepper and the camera buttons are
+   * gone; in snapshot mode the one button (the current letter) opens a menu of the snapshots, New snapshot and
+   * Update; in song mode it is the readout.
+   */
+  .transport__spot {
     inline-size: 3rem;
+  }
+
+  .transport__where {
     font-size: 0.6875rem;
+  }
+
+  .transport__stepper,
+  .transport__cam {
+    display: none;
+  }
+
+  .transport__snap-menu {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+
+    & .popup-menu__button {
+      inline-size: 100%;
+      min-inline-size: 0;
+      min-block-size: var(--transport-h);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: var(--font-size-5);
+      text-transform: none;
+    }
   }
 
   .transport__tempo {
