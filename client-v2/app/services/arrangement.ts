@@ -61,8 +61,13 @@ export default class ArrangementService extends Service {
   @service declare audio: AudioService;
   @service declare snapshots: SnapshotsService;
 
-  /** The section Play starts at (pressed in the drawer). Not stored. */
+  /** The section the tools (bars, move, duplicate, remove) act on: what was last clicked, added or dropped. Not stored. */
   @tracked selectedId: string | null = null;
+  /**
+   * The section Play starts at, once one block has been clicked (`pick`); until then Play starts at the first
+   * that plays. Adding, dropping or moving a section changes `selectedId` only. Not stored.
+   */
+  @tracked startId: string | null = null;
   /** Where the song is while it plays in Song mode; null otherwise (Loop mode, stopped). */
   @tracked position: SectionPosition | null = null;
   /** Called with the new position at each section boundary, on the scheduler's clock (ahead of the sound). */
@@ -126,8 +131,14 @@ export default class ArrangementService extends Service {
 
   // --- Editing -------------------------------------------------------------------------------------
 
+  /** Song or Loop: saved with the project, but no step to undo (and undo never takes it back). */
   setMode(mode: PlayMode): void {
-    this.project.apply({ type: 'setPlayMode', mode });
+    this.project.apply({ type: 'setPlayMode', mode }, { untracked: true });
+  }
+
+  /** A snapshot was recalled by hand (a card, a key, MIDI, the stepper): the song is left, the present state loops. */
+  leaveSong(): void {
+    if (this.arrangement.mode === 'song') this.setMode('loop');
   }
 
   setRepeat(loop: boolean): void {
@@ -193,6 +204,7 @@ export default class ArrangementService extends Service {
 
   remove(id: string): void {
     if (this.selectedId === id) this.selectedId = null;
+    if (this.startId === id) this.startId = null;
     this.project.apply({ type: 'removeSection', id });
   }
 
@@ -214,8 +226,29 @@ export default class ArrangementService extends Service {
     this.selectedId = id;
   }
 
+  /** The tools act on this section; where Play starts is not changed. */
   select(id: string): void {
     this.selectedId = id;
+  }
+
+  /**
+   * A click on a section block. Stopped: it is where Play starts. Playing in Song: the song jumps to it at the
+   * next bar line. Playing in Loop: Song is switched on and joins at it at the next bar line.
+   */
+  pick(id: string): void {
+    const section = this.sections.find((sec) => sec.id === id);
+    if (!section) return;
+    this.selectedId = id;
+    this.startId = id;
+    if (!this.audio.playing || !this.hasSnapshot(section)) return;
+    if (this.arrangement.mode !== 'song') {
+      this.setMode('song'); // (`sync` makes the run, at the start section just set)
+      return;
+    }
+    // the section that sounds goes on showing until the bar line where the jump lands
+    this.#drop();
+    const run = this.#begin(false);
+    if (run) this.snapshots.preload(section.snapshotId);
   }
 
   // --- Playing -------------------------------------------------------------------------------------
@@ -228,14 +261,14 @@ export default class ArrangementService extends Service {
     );
   }
 
-  /** The section Play starts the song at (the selected one, else the first that plays); undefined for none. */
+  /** The section Play starts the song at (the one clicked, else the first that plays); undefined for none. */
   get startSection(): ArrangementSection | undefined {
     return this.sections[this.#startIndex()];
   }
 
   #startIndex(): number {
     const sections = this.sections;
-    const selected = sections.findIndex((sec) => sec.id === this.selectedId);
+    const selected = sections.findIndex((sec) => sec.id === this.startId);
     if (selected >= 0 && this.hasSnapshot(sections[selected]!)) {
       return selected;
     }
@@ -309,14 +342,20 @@ export default class ArrangementService extends Service {
   }
 
   #end(cancelArm: boolean): void {
+    const run = this.#drop();
+    if (run && cancelArm) this.snapshots.cancelArm();
+    this.position = null;
+  }
+
+  /** The run stops listening, and what it waited for (the end of the song) is cancelled; the position stays. */
+  #drop(): Run | null {
     const run = this.#run;
     if (run) {
       this.#run = null;
       run.off?.();
       run.cancelStop?.();
-      if (cancelArm) this.snapshots.cancelArm();
     }
-    this.position = null;
+    return run;
   }
 
   #show(

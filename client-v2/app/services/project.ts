@@ -173,6 +173,9 @@ export default class ProjectService extends Service {
    * @param derived the operation follows from another change (the runner dropping an override the
    *   script has overtaken) and is not a step of its own to undo.
    * @param silent a change made by playback (the arrangement's recall): not undoable, not saved by itself.
+   * @param untracked a change that is saved with the project but is no step of its own: not undoable, the redo
+   *   list is left as it is, and undo and redo never take it back (they keep the document's present value of
+   *   it; see `#keeping`). The play mode is one (Song or Loop): a state of the sitting, not an edit.
    * @param group a name for the gesture this is part of (one drag of a handle): every operation of the
    *   same target given the same name is one step to undo, however long the gesture takes.
    */
@@ -182,7 +185,13 @@ export default class ProjectService extends Service {
       derived = false,
       group,
       silent = false,
-    }: { derived?: boolean; group?: string; silent?: boolean } = {},
+      untracked = false,
+    }: {
+      derived?: boolean;
+      group?: string;
+      silent?: boolean;
+      untracked?: boolean;
+    } = {},
   ): void {
     const before = this.doc;
     const after = applyOperation(before, op);
@@ -192,6 +201,13 @@ export default class ProjectService extends Service {
       // marked changed (nothing is written for it, and the redo list is left as it is)
       this.doc = after;
       this.#tell({ kind: 'operation', op, derived: false });
+      return;
+    }
+    if (untracked) {
+      this.doc = after;
+      this.#dirty = true;
+      this.#tell({ kind: 'operation', op, derived: false });
+      this.#saveSoon();
       return;
     }
     if (!derived) {
@@ -230,12 +246,20 @@ export default class ProjectService extends Service {
     this.#saveSoon();
   }
 
+  /** A document brought back by undo or redo, with the state that is no step of its own (the play mode) as it is now. */
+  #keeping(restored: ProjectDocument): ProjectDocument {
+    const mode = this.doc.arrangement.mode;
+    return restored.arrangement.mode === mode
+      ? restored
+      : { ...restored, arrangement: { ...restored.arrangement, mode } };
+  }
+
   undo(): void {
     const entry = this.past.at(-1);
     if (!entry) return;
     this.past = this.past.slice(0, -1);
     this.future = [...this.future, this.doc];
-    this.doc = entry.doc;
+    this.doc = this.#keeping(entry.doc);
     this.#tell({ kind: 'replace', reason: 'undo' });
     this.#saveSoon();
   }
@@ -249,7 +273,7 @@ export default class ProjectService extends Service {
       // the operation is only used to group gestures; a redo never joins one
       { doc: this.doc, op: { type: 'setProjectName', name: next.name }, at: 0 },
     ];
-    this.doc = next;
+    this.doc = this.#keeping(next);
     this.#tell({ kind: 'replace', reason: 'redo' });
     this.#saveSoon();
   }

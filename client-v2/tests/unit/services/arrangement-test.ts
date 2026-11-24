@@ -177,7 +177,7 @@ module('Unit | Service | arrangement', function (hooks) {
     t.section('sec_2', t.b, 2);
     t.section('sec_3', t.a, 1);
     t.song(false);
-    t.arrangement.select('sec_2');
+    t.arrangement.pick('sec_2');
     t.audio.play();
     assert.strictEqual(t.arrangement.position?.id, 'sec_2');
     await t.audio.engine!.render();
@@ -290,7 +290,7 @@ module('Unit | Service | arrangement', function (hooks) {
     assert.deepEqual(t.stored(), B);
   });
 
-  test('a pad pressed by hand during Song applies at the next bar and is overridden at the next boundary', async function (assert) {
+  test('a snapshot recalled by hand during Song leaves the song: it is not overridden at the next boundary', async function (assert) {
     const t = await setup(this.owner);
     t.section('sec_1', t.a, 2);
     t.section('sec_2', t.a, 2);
@@ -307,19 +307,239 @@ module('Unit | Service | arrangement', function (hooks) {
     assert.deepEqual(t.stored(), A);
     t.snapshots.press(t.b);
     assert.strictEqual(t.snapshots.armedId, t.b, 'armed for the next bar');
-    bar(0.5); // bar 1 of section 1: the pad's own bar line (the real transport fires its callback here)
+    assert.strictEqual(t.arrangement.arrangement.mode, 'song', 'still Song');
+    bar(0.5);
     assert.strictEqual(t.arrangement.position?.bar, 1);
     t.snapshots.recall(t.b, 'now');
     assert.deepEqual(t.stored(), B, 'the hand’s recall is in');
-    t.snapshots.press(t.b);
-    bar(1); // the boundary: section 2 begins
+    assert.strictEqual(t.arrangement.arrangement.mode, 'loop', 'Song is left');
+    assert.strictEqual(t.arrangement.position, null, 'the position is gone');
+    bar(1); // where section 2 would have begun
     await settled();
-    assert.strictEqual(t.arrangement.position?.id, 'sec_2');
-    assert.deepEqual(t.stored(), A, 'the section’s snapshot overrides it');
+    assert.deepEqual(t.stored(), B, 'nothing overrides it');
+    t.audio.stop();
+  });
+
+  test('a recall by hand leaves Song when it lands, not before: armed, the song plays on; cancelled, it never leaves', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 4);
+    t.section('sec_2', t.a, 4);
+    t.song(false);
+    t.audio.play();
+    const seen: unknown[] = [];
+    atBeat(t, 1, () => {
+      assert.strictEqual(t.snapshots.recall(t.b, 'bar'), 'armed');
+    });
+    atBeat(t, 3, () => {
+      seen.push(
+        t.arrangement.arrangement.mode,
+        t.arrangement.position?.id,
+        t.snapshots.armedId,
+      );
+    });
+    atBeat(t, 5, () => {
+      seen.push(
+        t.arrangement.arrangement.mode,
+        t.arrangement.position,
+        t.snapshots.armedId,
+        JSON.stringify(t.stored()),
+      );
+    });
+    await t.audio.engine!.render();
+    await settled();
+    assert.deepEqual(
+      seen,
+      ['song', 'sec_1', t.b, 'loop', null, null, JSON.stringify(B)],
+      'armed, still the song; at the bar line it lands and the song is left',
+    );
     assert.strictEqual(
-      t.snapshots.armedId,
+      played(t, 8),
+      'ABBBBBBB',
+      'B loops on past the song’s boundary',
+    );
+    t.audio.stop();
+  });
+
+  test('cancelling an armed recall before the bar leaves the song running', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 2);
+    t.section('sec_2', t.b, 2);
+    t.song(false);
+    t.audio.play();
+    atBeat(t, 1, () => {
+      t.snapshots.press(t.b); // armed (the pad is Quantised)
+      t.snapshots.press(t.b); // pressed again: cancelled
+    });
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(t.arrangement.arrangement.mode, 'song');
+    assert.strictEqual(played(t, 4), 'AABB', 'the song played through');
+    t.audio.stop();
+  });
+
+  test('a hand recall armed for the same bar line as a section boundary wins over the song’s own recall', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.a, 1);
+    t.song(false);
+    t.audio.play();
+    atBeat(t, 1, () => {
+      t.snapshots.recall(t.b, 'bar');
+    });
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(played(t, 3), 'ABB', 'B from the boundary on');
+    assert.strictEqual(t.arrangement.arrangement.mode, 'loop');
+    assert.strictEqual(t.arrangement.position, null);
+    t.audio.stop();
+  });
+
+  test('a track snapshot recalled by hand leaves Song too; the player’s own recalls do not', async function (assert) {
+    const t = await setup(this.owner);
+    const track = t.snapshots.take(KICK);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.song(true);
+    t.audio.play(); // the player recalls A, then B
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(
+      t.arrangement.arrangement.mode,
+      'song',
+      'the song’s recalls keep it',
+    );
+    t.audio.stop();
+    t.snapshots.recall(track, 'now');
+    assert.strictEqual(t.arrangement.arrangement.mode, 'loop');
+  });
+
+  test('a recall by hand, stopped, leaves Song at once', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.song(true);
+    t.snapshots.recall(t.b);
+    assert.strictEqual(t.arrangement.arrangement.mode, 'loop');
+  });
+
+  test('pick: stopped, it is where Play starts; a section added later is not', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.song(true);
+    t.arrangement.add(t.a); // goes in, and is what the tools act on
+    assert.strictEqual(t.arrangement.selectedId, t.arrangement.sections[2]!.id);
+    assert.strictEqual(
+      t.arrangement.startSection?.id,
+      'sec_1',
+      'Play still starts at the first',
+    );
+    t.arrangement.insertAt(t.b, 0);
+    assert.strictEqual(
+      t.arrangement.startSection?.id,
+      t.arrangement.sections[0]!.id,
+      'the first that plays is the first that is there',
+    );
+    t.arrangement.pick('sec_2');
+    t.arrangement.add(t.b);
+    assert.strictEqual(
+      t.arrangement.startSection?.id,
+      'sec_2',
+      'a click is the start, adding after it does not move it',
+    );
+    t.arrangement.remove('sec_2');
+    assert.notStrictEqual(t.arrangement.startSection?.id, 'sec_2');
+    assert.strictEqual(
+      t.arrangement.startId,
       null,
-      'and what was waiting is gone',
+      'a removed start is forgotten',
+    );
+  });
+
+  test('pick while the song plays jumps to that section at the next bar line, the old one showing until then', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 4);
+    t.section('sec_2', t.b, 4);
+    t.section('sec_3', t.a, 4);
+    t.song(false);
+    t.audio.play();
+    const seen: unknown[] = [];
+    atBeat(t, 1, () => t.arrangement.pick('sec_2'));
+    atBeat(t, 3, () => seen.push(t.arrangement.position?.id));
+    atBeat(t, 5, () =>
+      seen.push(t.arrangement.position?.id, t.arrangement.position?.bar),
+    );
+    await t.audio.engine!.render();
+    await settled();
+    assert.deepEqual(seen, ['sec_1', 'sec_2', 0]);
+    assert.strictEqual(played(t, 5), 'ABBBB', 'B from the next bar line on');
+    assert.strictEqual(t.arrangement.arrangement.mode, 'song');
+    t.audio.stop();
+  });
+
+  test('pick while the pattern loops turns Song on and joins at that section at the next bar line', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 2);
+    t.section('sec_2', t.b, 2);
+    t.arrangement.setRepeat(false);
+    t.setSteps(A);
+    t.audio.play(); // Loop
+    atBeat(t, 1, () => {
+      t.arrangement.pick('sec_2');
+      assert.strictEqual(t.arrangement.arrangement.mode, 'song');
+      assert.strictEqual(t.arrangement.position, null, 'not yet');
+    });
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(played(t, 3), 'ABB');
+    assert.strictEqual(t.arrangement.position?.id, 'sec_2');
+    t.audio.stop();
+  });
+
+  test('the play mode is no undo step, undo and redo leave it as it is, and it is saved with the project', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    await t.project.flush();
+    const past = () =>
+      (t.project as unknown as { past: unknown[] }).past.length;
+    const depth = past();
+    t.arrangement.setMode('song');
+    assert.strictEqual(past(), depth, 'no step added');
+    assert.strictEqual(t.project.saveState, 'saving', 'but it is to be saved');
+    await t.project.flush();
+    const stored = await t.project.storage.readProject(t.project.currentId);
+    assert.strictEqual(stored?.doc.arrangement.mode, 'song', 'saved');
+
+    // an undo that goes back past the mode's change does not take it back
+    t.project.undo(); // the section added before: back to a project with no section
+    assert.strictEqual(t.arrangement.sections.length, 0);
+    assert.strictEqual(t.arrangement.arrangement.mode, 'song');
+    t.arrangement.setMode('loop');
+    t.project.redo();
+    assert.strictEqual(t.arrangement.sections.length, 1, 'the section is back');
+    assert.strictEqual(
+      t.arrangement.arrangement.mode,
+      'loop',
+      'the mode is as it was left',
+    );
+    // and it leaves the redo list alone
+    t.project.undo();
+    t.arrangement.setMode('song');
+    assert.true(t.project.canRedo, 'redo is still there');
+  });
+
+  test('the song’s own recalls and edits while it plays leave it in Song', async function (assert) {
+    const t = await setup(this.owner);
+    t.section('sec_1', t.a, 1);
+    t.section('sec_2', t.b, 1);
+    t.song(true);
+    t.audio.play();
+    atBeat(t, 1, () => t.setSteps(A));
+    await t.audio.engine!.render();
+    await settled();
+    assert.strictEqual(
+      t.arrangement.arrangement.mode,
+      'song',
+      'an edit does not leave it',
     );
     t.audio.stop();
   });
@@ -425,7 +645,7 @@ module('Unit | Service | arrangement', function (hooks) {
     t.section('sec_2', t.b, 2);
     t.section('sec_3', t.a, 1);
     t.arrangement.setRepeat(false);
-    t.arrangement.select('sec_2');
+    t.arrangement.pick('sec_2');
     t.setSteps(A);
     t.audio.play(); // Loop mode
     assert.strictEqual(t.arrangement.position, null);
@@ -579,7 +799,7 @@ module('Unit | Service | arrangement', function (hooks) {
     const one = t.arrangement.add(t.a)!;
     t.arrangement.add(t.b);
     assert.deepEqual(ids(), [t.a, t.b]);
-    t.arrangement.select(one);
+    t.arrangement.pick(one);
     t.arrangement.add(t.b);
     assert.deepEqual(ids(), [t.a, t.b, t.b], 'after the selected one');
     assert.strictEqual(

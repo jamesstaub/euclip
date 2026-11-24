@@ -17,6 +17,7 @@ import {
   type ProjectDocument,
   type Snapshot,
 } from 'client-v2/project/schema';
+import type ArrangementService from 'client-v2/services/arrangement';
 import type AudioService from 'client-v2/services/audio';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
@@ -41,6 +42,7 @@ export type PadState = 'armed' | 'changed' | 'current' | null;
 export default class SnapshotsService extends Service {
   @service declare project: ProjectService;
   @service declare audio: AudioService;
+  @service declare arrangement: ArrangementService;
   @service declare view: ViewService;
 
   /** The snapshot last recalled or saved; null for none, and for a project just opened. */
@@ -138,6 +140,18 @@ export default class SnapshotsService extends Service {
 
   // --- Recalling -------------------------------------------------------------------------------------
 
+  /** Whether this is the current snapshot and the present values differ from it (an armed recall does not hide it). */
+  isChanged(id: string): boolean {
+    if (this.currentId !== id) return false;
+    const snapshot = findSnapshot(this.project.doc, id);
+    return (
+      !!snapshot &&
+      differsFromPresent(this.#present, snapshot, (scope, key) =>
+        this.audio.declares(scope, key),
+      )
+    );
+  }
+
   /** What a pad's mark shows for a snapshot. */
   stateOf(id: string): PadState {
     if (this.armedId === id) return 'armed';
@@ -200,7 +214,9 @@ export default class SnapshotsService extends Service {
   ): 'armed' | 'done' | 'missing' {
     const snapshot = findSnapshot(this.project.doc, id);
     if (!snapshot) return 'missing';
-    this.cancelArm();
+    // (the player's recall at a bar line leaves a hand's armed recall alone: that one lands at the same
+    // bar line, after it, and is what wins)
+    if (!player) this.cancelArm();
     const quantised =
       when === 'bar' || (when === 'auto' && this.view.snapQuantise === 'bar');
     if (quantised && this.audio.playing) {
@@ -250,6 +266,8 @@ export default class SnapshotsService extends Service {
         );
       }
       this.currentId = id;
+      // a snapshot recalled by hand is played by hand: the song is left, when the recall lands
+      if (!player) this.arrangement.leaveSong();
       done?.();
     };
     const names = soundsOf(this.project.doc, snapshot);

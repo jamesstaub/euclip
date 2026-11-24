@@ -236,6 +236,10 @@ export default class SongView extends Component<SongViewSignature> {
   isSelected = (section: ArrangementSection): boolean =>
     this.arrangement.selected?.id === section.id;
 
+  /** Whether Play starts here: the block clicked last (until one is clicked, the first is the start, but not marked). */
+  isStart = (section: ArrangementSection): boolean =>
+    this.arrangement.startId === section.id;
+
   /** `--bars` sizes the block; `--section-seconds` is how long its playhead takes across. */
   styleOf = (section: ArrangementSection): ReturnType<typeof htmlSafe> => {
     const seconds = (section.bars * 4 * 60) / this.project.doc.bpm;
@@ -256,13 +260,18 @@ export default class SongView extends Component<SongViewSignature> {
       playing && position
         ? S.statePlaying(position.bar + 1, position.bars)
         : this.isSelected(section)
-          ? S.stateSelected
-          : null,
+          ? this.isStart(section)
+            ? S.stateSelectedStart
+            : S.stateSelected
+          : this.isStart(section)
+            ? S.stateStart
+            : null,
     );
   };
 
+  /** A click on a block: where Play starts; while it plays, the song jumps there at the next bar line. */
   select = (section: ArrangementSection): void =>
-    this.arrangement.select(section.id);
+    this.arrangement.pick(section.id);
 
   get playingId(): string | undefined {
     return this.arrangement.position?.id;

@@ -98,7 +98,9 @@ export const SNAPSHOT_STRINGS = {
     state: string | null,
   ): string =>
     `Section ${letter}, ${bars === 1 ? '1 bar' : `${bars} bars`}, ${order} of ${of}${state ? `, ${state}` : ''}`,
-  stateSelected: 'selected: Play starts here',
+  stateSelected: 'selected',
+  stateStart: 'Play starts here',
+  stateSelectedStart: 'selected: Play starts here',
   statePlaying: (bar: number, bars: number): string =>
     `playing, bar ${bar} of ${bars}`,
   barStart: (bar: number): string => String(bar),

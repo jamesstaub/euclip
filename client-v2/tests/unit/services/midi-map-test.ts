@@ -326,6 +326,16 @@ module('Unit | Service | midi-map', function (hooks) {
     assert.strictEqual(h.control(CUTOFF).value, original, 'stopped: at once');
   });
 
+  test('a snapshot recalled by its message leaves Song when it lands', async function (assert) {
+    const h = await setup(this.owner);
+    const snap = h.snapshots.take();
+    h.project.apply({ type: 'setPlayMode', mode: 'song' });
+    h.learn(snapshotTarget(snap), ...PROGRAM(1, 3));
+    h.pad.send(...PROGRAM(1, 3));
+    await settled();
+    assert.strictEqual(h.project.doc.arrangement.mode, 'loop');
+  });
+
   test('a mapped message is not played as a note', async function (assert) {
     const h = await setup(this.owner);
     const played: number[] = [];

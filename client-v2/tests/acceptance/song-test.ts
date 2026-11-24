@@ -746,10 +746,10 @@ module(
       const loopWidth = width();
       assert.dom(WHERE).hasText('', 'Loop: empty');
       await click('[data-test-play-song]');
-      arrangement.select(arrangement.sections[0]!.id);
+      arrangement.pick(arrangement.sections[0]!.id);
       await settled();
       assert.dom(WHERE).hasText('A', 'Song, stopped: where Play starts');
-      arrangement.select(second.id);
+      arrangement.pick(second.id);
       await settled();
       assert.dom(WHERE).hasText('B', 'the selected section');
       await audio.boot();
@@ -1281,6 +1281,202 @@ module(
         .dom(`${block('sec_gone')} [data-test-section-letter]`)
         .hasText('–');
       assert.dom(`${block('sec_gone')} [data-test-picture]`).doesNotExist();
+    });
+  },
+);
+
+const SECTION = (id: string) =>
+  `[data-test-section="${id}"] [data-test-section-pick]`;
+const TOGGLE = '[data-test-play-song]';
+
+/**
+ * Two snapshots (A, B, which differ in one step) and a section of two bars for each, Song on, at 480 bpm (a
+ * bar is half a second). Nothing sets `arrangement.boundaryHook`: the app does not.
+ */
+async function songOfTwo(owner: Owner) {
+  const services = await open(owner);
+  const { arrangement, project, audio } = services;
+  await audio.boot();
+  await audio.runner!.samplesReady();
+  await settled();
+  project.apply({ type: 'setBpm', bpm: 480 });
+  await click('[data-test-snapshot-save]');
+  await click('[data-test-rows-view-option="sequence"]');
+  await click('[data-test-step-grid="steps"] [data-test-step="1"]');
+  await click('[data-test-rows-view-option="song"]');
+  await click('[data-test-snapshot-save]');
+  await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+  await click('[data-test-snapshot="snap_2"] [data-test-snapshot-add]');
+  const [one, two] = arrangement.sections;
+  project.apply({ type: 'setSectionBars', id: one!.id, bars: 2 });
+  project.apply({ type: 'setSectionBars', id: two!.id, bars: 2 });
+  project.apply({ type: 'setArrangementLoop', loop: false });
+  await click(TOGGLE);
+  return { ...services, one: one!.id, two: two!.id };
+}
+
+module(
+  'Acceptance | Song: cards play a snapshot, blocks play the song',
+  function (hooks) {
+    setupApplicationTest(hooks);
+
+    test('a card click, stopped, leaves song mode at once', async function (assert) {
+      const { arrangement } = await songOfTwo(this.owner);
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      await click(PAD('snap_1'));
+      assert.dom(TOGGLE).hasAria('pressed', 'false');
+      assert.strictEqual(arrangement.arrangement.mode, 'loop');
+    });
+
+    test('while the song plays a card click leaves it only when the recall lands: armed, the song goes on; at the bar line the playhead and readout leave', async function (assert) {
+      const { arrangement, audio, snapshots } = await songOfTwo(this.owner);
+      await click(SECTION(arrangement.sections[0]!.id));
+      await click('[data-test-transport-play]');
+      assert.dom('[data-test-song-where]').hasText('A 1/2');
+      await click(PAD('snap_2'));
+      assert.strictEqual(snapshots.armedId, 'snap_2');
+      assert.dom(TOGGLE).hasAria('pressed', 'true', 'armed: still song mode');
+      assert.dom('[data-test-playhead]').exists();
+      assert.dom('[data-test-song-where]').hasText('A 1/2');
+      assert.dom(CARD('snap_2')).hasAttribute('data-state', 'armed');
+      await audio.engine!.render();
+      await settled();
+      assert.strictEqual(snapshots.currentId, 'snap_2');
+      assert.dom(TOGGLE).hasAria('pressed', 'false', 'landed: snapshot mode');
+      assert.dom('[data-test-playhead]').doesNotExist();
+      assert.dom('[data-test-song-where]').hasText('', 'the readout is gone');
+      assert.strictEqual(arrangement.position, null);
+      assert.true(audio.playing, 'the snapshot loops on');
+      await click('[data-test-transport-stop]');
+    });
+
+    test('cancelling the armed card before the bar leaves the song running', async function (assert) {
+      const { arrangement, audio, snapshots } = await songOfTwo(this.owner);
+      await click('[data-test-transport-play]');
+      await click(PAD('snap_2'));
+      await click(PAD('snap_2'));
+      assert.strictEqual(snapshots.armedId, null);
+      await audio.engine!.render();
+      await settled();
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      assert.strictEqual(arrangement.arrangement.mode, 'song');
+      await click('[data-test-transport-stop]');
+    });
+
+    test('a digit key leaves song mode, and so does a card for a snapshot the song does not use', async function (assert) {
+      const { arrangement, snapshots } = await songOfTwo(this.owner);
+      await triggerKeyEvent(document.body, 'keydown', '2');
+      assert.strictEqual(snapshots.currentId, 'snap_2');
+      assert.dom(TOGGLE).hasAria('pressed', 'false');
+      await click(TOGGLE);
+      assert.strictEqual(arrangement.arrangement.mode, 'song');
+      await click('[data-test-snapshot-save]'); // snap_3: in no section
+      assert.strictEqual(arrangement.arrangement.mode, 'song');
+      await click(PAD('snap_3'));
+      assert.dom(TOGGLE).hasAria('pressed', 'false');
+    });
+
+    test('a track snapshot recalled from its card leaves song mode too', async function (assert) {
+      const { snapshots } = await songOfTwo(this.owner);
+      const id = snapshots.take('t-kick');
+      await settled();
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      await click(PAD(id));
+      assert.dom(TOGGLE).hasAria('pressed', 'false');
+    });
+
+    test('a block click, stopped, is where Play starts; a section added afterwards is not', async function (assert) {
+      const { arrangement, audio } = await songOfTwo(this.owner);
+      await click(SECTION(arrangement.sections[1]!.id));
+      assert.dom('[data-test-song-where]').hasText('B');
+      await click('[data-test-snapshot="snap_1"] [data-test-snapshot-add]');
+      assert
+        .dom('[data-test-song-where]')
+        .hasText('B', 'adding does not move it');
+      await click('[data-test-transport-play]');
+      assert.strictEqual(arrangement.position?.id, arrangement.sections[1]!.id);
+      audio.stop();
+      await settled();
+    });
+
+    test('with no block clicked, Play starts at the first section even after sections were added', async function (assert) {
+      const { arrangement, audio } = await songOfTwo(this.owner);
+      assert.strictEqual(
+        arrangement.selectedId,
+        arrangement.sections[1]!.id,
+        'the last added is what the tools act on',
+      );
+      assert.dom('[data-test-song-where]').hasText('A');
+      await click('[data-test-transport-play]');
+      assert.strictEqual(arrangement.position?.id, arrangement.sections[0]!.id);
+      audio.stop();
+      await settled();
+    });
+
+    test('a block click while the song plays jumps there at the next bar line', async function (assert) {
+      const { arrangement, audio, two } = await songOfTwo(this.owner);
+      await click('[data-test-transport-play]');
+      assert.dom('[data-test-song-where]').hasText('A 1/2');
+      await click(SECTION(two));
+      assert.dom('[data-test-song-where]').hasText('A 1/2', 'not yet');
+      await audio.engine!.render();
+      await settled();
+      assert.strictEqual(arrangement.position?.id, two);
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      await click('[data-test-transport-stop]');
+    });
+
+    test('a block click while the present state loops turns song mode on and joins there at the next bar line', async function (assert) {
+      const { arrangement, audio, two } = await songOfTwo(this.owner);
+      await click(TOGGLE);
+      await click('[data-test-transport-play]');
+      assert.dom(TOGGLE).hasAria('pressed', 'false');
+      await click(SECTION(two));
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      assert.strictEqual(
+        arrangement.position,
+        null,
+        'it joins at the bar line',
+      );
+      await audio.engine!.render();
+      await settled();
+      assert.strictEqual(arrangement.position?.id, two);
+      await click('[data-test-transport-stop]');
+    });
+
+    test('turning a control while the song plays leaves song mode alone', async function (assert) {
+      const { project, audio } = await songOfTwo(this.owner);
+      await click('[data-test-transport-play]');
+      await click('[data-test-rows-view-option="sequence"]');
+      await click('[data-test-step-grid="steps"] [data-test-step="3"]');
+      project.apply({
+        type: 'setControlValue',
+        scope: 't-kick',
+        key: CUTOFF,
+        value: 400,
+      });
+      await settled();
+      assert.dom(TOGGLE).hasAria('pressed', 'true');
+      audio.stop();
+      await settled();
+    });
+
+    test('the play mode is no undo step: Undo undoes the edit before it, and the mode stays', async function (assert) {
+      const { project, arrangement } = await songOfTwo(this.owner);
+      await click(TOGGLE); // loop
+      await click('[data-test-rows-view-option="sequence"]');
+      await click('[data-test-step-grid="steps"] [data-test-step="5"]');
+      await click(TOGGLE); // song
+      const depth = () =>
+        (project as unknown as { past: unknown[] }).past.length;
+      const before = depth();
+      await click(TOGGLE);
+      await click(TOGGLE);
+      assert.strictEqual(depth(), before, 'no steps');
+      await click('[data-test-undo-button]'); // the step
+      assert.strictEqual(arrangement.arrangement.mode, 'song');
+      await click('[data-test-redo-button]');
+      assert.strictEqual(arrangement.arrangement.mode, 'song');
     });
   },
 );
