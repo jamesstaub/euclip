@@ -170,29 +170,6 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
     >
       <div class="channel-strip__title">
         <h3>channel</h3>
-        {{! mute and solo are the track's values, like its level and pan; the audio follows them }}
-        <div class="channel-strip__switches">
-          <button
-            type="button"
-            class="btn channel-strip__switch channel-strip__switch--mute"
-            aria-pressed={{if @track.mute "true" "false"}}
-            aria-label="Mute track"
-            data-midi-learning={{if this.learnMute "true"}}
-            data-test-strip-mute
-            {{on "click" this.toggleMute}}
-            {{on "contextmenu" this.openMuteMenu}}
-          >M</button>
-          <button
-            type="button"
-            class="btn channel-strip__switch channel-strip__switch--solo"
-            aria-pressed={{if @track.solo "true" "false"}}
-            aria-label="Solo track"
-            data-midi-learning={{if this.learnSolo "true"}}
-            data-test-strip-solo
-            {{on "click" this.toggleSolo}}
-            {{on "contextmenu" this.openSoloMenu}}
-          >S</button>
-        </div>
       </div>
       <PopupMenu
         class="midi-menu"
@@ -252,6 +229,29 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             data-test-strip-pan
           />
           <output>{{panText @track.pan}}</output>
+        </div>
+        {{! mute and solo are the track's values, like its level and pan; the audio follows them }}
+        <div class="channel-strip__switches">
+          <button
+            type="button"
+            class="btn channel-strip__switch channel-strip__switch--mute"
+            aria-pressed={{if @track.mute "true" "false"}}
+            aria-label="Mute track"
+            data-midi-learning={{if this.learnMute "true"}}
+            data-test-strip-mute
+            {{on "click" this.toggleMute}}
+            {{on "contextmenu" this.openMuteMenu}}
+          >M</button>
+          <button
+            type="button"
+            class="btn channel-strip__switch channel-strip__switch--solo"
+            aria-pressed={{if @track.solo "true" "false"}}
+            aria-label="Solo track"
+            data-midi-learning={{if this.learnSolo "true"}}
+            data-test-strip-solo
+            {{on "click" this.toggleSolo}}
+            {{on "contextmenu" this.openSoloMenu}}
+          >S</button>
         </div>
       </div>
     </section>

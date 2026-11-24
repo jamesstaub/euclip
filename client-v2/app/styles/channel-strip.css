@@ -47,10 +47,32 @@
   border-radius: 0;
 }
 
-.channel-strip__switch--mute[aria-pressed="true"] {
-  border-color: var(--light-red);
+/*
+ * Off: yellow with dark grey edge and letter. On: mute is red, solo is the cyan. `.btn` is in the
+ * selectors so these outrank the button's own hover and pressed colours.
+ */
+.btn.channel-strip__switch:not(:disabled),
+.btn.channel-strip__switch:not(:disabled):hover {
+  border-color: var(--dark-gray);
+  background: var(--yellow);
+  color: var(--dark-gray);
+}
+
+@media (hover: hover) {
+  .btn.channel-strip__switch:not(:disabled, [aria-pressed="true"]):hover {
+    background: var(--dark-yellow);
+  }
+}
+
+.btn.channel-strip__switch--mute[aria-pressed="true"]:not(:disabled),
+.btn.channel-strip__switch--mute[aria-pressed="true"]:not(:disabled):hover {
   background: var(--light-red);
   color: var(--white);
+}
+
+.btn.channel-strip__switch--solo[aria-pressed="true"]:not(:disabled),
+.btn.channel-strip__switch--solo[aria-pressed="true"]:not(:disabled):hover {
+  background: var(--blue);
 }
 
 .channel-strip__controls {
