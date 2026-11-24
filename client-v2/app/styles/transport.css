@@ -1,25 +1,39 @@
-/* The transport (play, stop, the song toggle and where the song is, record, the take's time, tempo). It sits in the project bar; see app-header.css for where. */
+/*
+ * The transport, in three parts left to right: the deck (play, stop and record in one bordered group),
+ * the tempo, then the song toggle and where the song is, and the take's time at the end. Every part is a
+ * box of one height with the same dark border. It sits in the project bar; see app-header.css for where.
+ */
 
 .transport {
+  --transport-h: max(2.5rem, var(--target-min));
+
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .transport__btn {
-  inline-size: max(2.5rem, var(--target-min));
-  block-size: max(2.5rem, var(--target-min));
+  inline-size: var(--transport-h);
+  block-size: var(--transport-h);
+}
+
+.transport__deck {
+  display: flex;
+  border: var(--border-dark);
+
+  & .transport__btn + .transport__btn {
+    border-inline-start: var(--border-width-1) solid var(--black-30);
+  }
 }
 
 .transport__tempo {
   display: flex;
   align-items: center;
-  margin-inline-start: var(--space-2);
   border: var(--border-dark);
 
   & input {
     inline-size: 3.5rem;
-    min-block-size: max(2.25rem, var(--target-min));
+    min-block-size: var(--transport-h);
     padding: 0 var(--space-1);
     border: 0;
     background: transparent;
@@ -81,6 +95,8 @@
  * its own, empty when off, so nothing moves when it fills. With no section to play the toggle is dimmed and inert.
  */
 .transport__song {
+  border: var(--border-dark);
+
   &[aria-pressed="true"] {
     background: var(--yellow);
     color: var(--near-black);
@@ -107,12 +123,13 @@
  */
 @container project-bar (width < 30rem) {
   .transport {
+    --transport-h: 2.75rem;
+
+    /* (the parts' borders, side by side, still part them) */
     gap: 0;
   }
 
   .transport__btn {
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
     min-inline-size: 0;
   }
 
@@ -126,10 +143,8 @@
   }
 
   .transport__tempo {
-    margin-inline-start: 0;
-
     & input {
-      inline-size: 2.75rem;
+      inline-size: 2.5rem;
       padding: 0;
     }
   }

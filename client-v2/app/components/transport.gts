@@ -160,30 +160,73 @@ export default class Transport extends Component<TransportSignature> {
         @open={{this.midiOpen}}
         @onOpenChange={{this.setMidiOpen}}
       />
-      <button
-        type="button"
-        class="icon-btn transport__btn"
-        aria-label="Play"
-        aria-pressed={{if this.audio.playing "true" "false"}}
-        data-midi-learning={{if this.learnPlay "true"}}
-        data-test-transport-play
-        {{on "click" this.play}}
-        {{on "contextmenu" this.openPlayMenu}}
+      {{! the deck: play, stop and record, one bordered group }}
+      <div
+        class="transport__deck"
+        role="group"
+        aria-label="Play, stop and record"
+        data-test-transport-deck
       >
-        <Icon @name="play" />
-      </button>
-      <button
-        type="button"
-        class="icon-btn transport__btn"
-        aria-label="Stop"
-        title="Stop"
-        data-midi-learning={{if this.learnStop "true"}}
-        data-test-transport-stop
-        {{on "click" this.stop}}
-        {{on "contextmenu" this.openStopMenu}}
-      >
-        <Icon @name="stop" />
-      </button>
+        <button
+          type="button"
+          class="icon-btn transport__btn"
+          aria-label="Play"
+          aria-pressed={{if this.audio.playing "true" "false"}}
+          data-midi-learning={{if this.learnPlay "true"}}
+          data-test-transport-play
+          {{on "click" this.play}}
+          {{on "contextmenu" this.openPlayMenu}}
+        >
+          <Icon @name="play" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn transport__btn"
+          aria-label="Stop"
+          title="Stop"
+          data-midi-learning={{if this.learnStop "true"}}
+          data-test-transport-stop
+          {{on "click" this.stop}}
+          {{on "contextmenu" this.openStopMenu}}
+        >
+          <Icon @name="stop" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn transport__btn transport__rec"
+          aria-label={{RECORD_LABEL}}
+          aria-pressed={{if this.recorder.busy "true" "false"}}
+          aria-describedby={{if this.recorder.unavailable "transport-rec-why"}}
+          disabled={{if this.recorder.canRecord false true}}
+          data-state={{this.recorder.state}}
+          data-test-transport-record
+          {{on "click" this.recorder.toggle}}
+        >
+          <Icon @name="record" />
+        </button>
+        {{#if this.recorder.unavailable}}
+          <span
+            class="sr-only"
+            id="transport-rec-why"
+            data-test-record-why
+          >{{this.recorder.unavailable}}</span>
+        {{/if}}
+      </div>
+      <div class="transport__tempo">
+        <input
+          type="number"
+          inputmode="numeric"
+          min={{BPM_MIN}}
+          max={{BPM_MAX}}
+          step="1"
+          aria-label="Tempo in beats per minute"
+          data-test-transport-tempo
+          {{ownText this.project.doc.bpm}}
+          {{on "change" this.setBpm}}
+          {{on "keydown" this.onTempoKey}}
+        />
+        <span class="transport__unit" aria-hidden="true">bpm</span>
+      </div>
       {{! one toggle, no word: pressed, Play walks the song's sections; not pressed, it loops the present state }}
       <button
         type="button"
@@ -207,48 +250,13 @@ export default class Transport extends Component<TransportSignature> {
         aria-label={{this.where.label}}
         data-test-song-where
       >{{this.where.text}}</span>
-      <button
-        type="button"
-        class="icon-btn transport__btn transport__rec"
-        aria-label={{RECORD_LABEL}}
-        aria-pressed={{if this.recorder.busy "true" "false"}}
-        aria-describedby={{if this.recorder.unavailable "transport-rec-why"}}
-        disabled={{if this.recorder.canRecord false true}}
-        data-state={{this.recorder.state}}
-        data-test-transport-record
-        {{on "click" this.recorder.toggle}}
-      >
-        <Icon @name="record" />
-      </button>
-      {{#if this.recorder.unavailable}}
-        <span
-          class="sr-only"
-          id="transport-rec-why"
-          data-test-record-why
-        >{{this.recorder.unavailable}}</span>
-      {{/if}}
-      {{! the take's time: this cell is there, empty, in every state, so nothing moves when it fills }}
+      {{! the take's time, at the row's end: this cell is there, empty, in every state, so nothing moves when it fills }}
       <span
         class="transport__time"
         role="timer"
         aria-label={{RECORD_TIME_LABEL}}
         data-test-transport-time
       >{{this.recorder.time}}</span>
-      <div class="transport__tempo">
-        <input
-          type="number"
-          inputmode="numeric"
-          min={{BPM_MIN}}
-          max={{BPM_MAX}}
-          step="1"
-          aria-label="Tempo in beats per minute"
-          data-test-transport-tempo
-          {{ownText this.project.doc.bpm}}
-          {{on "change" this.setBpm}}
-          {{on "keydown" this.onTempoKey}}
-        />
-        <span class="transport__unit" aria-hidden="true">bpm</span>
-      </div>
     </div>
   </template>
 }
