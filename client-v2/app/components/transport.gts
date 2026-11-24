@@ -227,29 +227,32 @@ export default class Transport extends Component<TransportSignature> {
         />
         <span class="transport__unit" aria-hidden="true">bpm</span>
       </div>
-      {{! one toggle, no word: pressed, Play walks the song's sections; not pressed, it loops the present state }}
-      <button
-        type="button"
-        class="icon-btn transport__btn transport__song"
-        aria-label={{if
-          this.canSong
-          S.songToggleLabel
-          S.songToggleUnavailableLabel
-        }}
-        aria-pressed={{if this.isSong "true" "false"}}
-        disabled={{if this.canSong false true}}
-        data-test-play-song
-        {{on "click" this.toggleSong}}
-      >
-        <Icon @name="playSong" />
-      </button>
-      {{! where the song is: there, empty, in every state, so nothing moves when it fills }}
-      <span
-        class="transport__where"
-        role="status"
-        aria-label={{this.where.label}}
-        data-test-song-where
-      >{{this.where.text}}</span>
+      {{! the song toggle and where the song is, in one box }}
+      <div class="transport__song-box" data-test-transport-song-box>
+        {{! one toggle, no word: pressed, Play walks the song's sections; not pressed, it loops the present state }}
+        <button
+          type="button"
+          class="icon-btn transport__btn transport__song"
+          aria-label={{if
+            this.canSong
+            S.songToggleLabel
+            S.songToggleUnavailableLabel
+          }}
+          aria-pressed={{if this.isSong "true" "false"}}
+          disabled={{if this.canSong false true}}
+          data-test-play-song
+          {{on "click" this.toggleSong}}
+        >
+          <Icon @name="playSong" />
+        </button>
+        {{! where the song is: there, empty, in every state, so nothing moves when it fills }}
+        <span
+          class="transport__where"
+          role="status"
+          aria-label={{this.where.label}}
+          data-test-song-where
+        >{{this.where.text}}</span>
+      </div>
       {{! the take's time, at the row's end: this cell is there, empty, in every state, so nothing moves when it fills }}
       <span
         class="transport__time"

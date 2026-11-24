@@ -91,15 +91,28 @@
 
 /*
  * The song toggle (a row of blocks and an arrow, no word): pressed is filled yellow, Play follows the song;
- * not pressed, Play loops the present state. Beside it the readout of where the song is, which has a cell of
+ * not pressed, Play loops the present state. Beside it, in the same box, the readout of where the song is, which has a cell of
  * its own, empty when off, so nothing moves when it fills. With no section to play the toggle is dimmed and inert.
  */
-.transport__song {
+.transport__song-box {
+  display: flex;
+  align-items: center;
   border: var(--border-dark);
+}
+
+.transport__song {
+  border-inline-end: var(--border-width-1) solid var(--black-30);
 
   &[aria-pressed="true"] {
     background: var(--yellow);
     color: var(--near-black);
+  }
+
+  /* pressed, a hover darkens the yellow: the grey of an unpressed hover would read as off */
+  @media (hover: hover) {
+    &[aria-pressed="true"]:not(:disabled):hover {
+      background: var(--surface-selected-hover);
+    }
   }
 
   &:disabled {
@@ -134,7 +147,7 @@
   }
 
   .transport__time {
-    inline-size: 2rem;
+    inline-size: 1.75rem;
   }
 
   .transport__where {
