@@ -348,6 +348,11 @@ export interface ScopeRuntime {
   /** sequences muted because their callback threw */
   errored: Set<string>;
   playheads: Map<string, number>;
+  /**
+   * What the running version's script gave each sampler as its `buffer`, by the sampler's sound control
+   * key (the sound's name, or null for none): before the stored pick is applied over it.
+   */
+  scriptBuffers: Map<string, string | null>;
   /** whether the running version's script called `sounds()`: it runs again when the pool changes */
   usesSounds: boolean;
   /** the listeners a script gave its own controls (`onChange`), by control key; the last run's are let go */

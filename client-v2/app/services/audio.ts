@@ -1151,7 +1151,8 @@ export default class AudioService extends Service {
     const token = runWaiter.beginAsync();
     const timer = setTimeout(() => {
       this.#pending.delete(scopeId);
-      const run = this.runner?.run(scopeId) ?? Promise.resolve();
+      // (the person's own edit of the script: the only run that lets a changed `buffer:` overtake a stored pick)
+      const run = this.runner?.run(scopeId, false, true) ?? Promise.resolve();
       void run.finally(() => runWaiter.endAsync(token));
     }, RUN_DELAY_MS);
     this.#pending.set(scopeId, { timer, token });

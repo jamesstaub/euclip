@@ -401,9 +401,17 @@ waveform();`),
       await h.setScript(ONE, `${SAMPLER('hat')}waveform('#s');`);
       assert.strictEqual(
         h.runner.sampler(ONE, 's')!.buffer?.key,
-        'snare',
-        'and a change of the default in the code',
+        'hat',
+        'a change of the sound the code names wins: the pick is forgotten',
       );
+      assert.false(wave(h).soundStored);
+      h.apply({
+        type: 'setControlValue',
+        scope: ONE,
+        key: '#s › buffer',
+        value: 'snare',
+      });
+      assert.strictEqual(h.runner.sampler(ONE, 's')!.buffer?.key, 'snare');
 
       h.apply({ type: 'resetControl', scope: ONE, key: '#s › buffer' });
       await h.runner.run(ONE, true);

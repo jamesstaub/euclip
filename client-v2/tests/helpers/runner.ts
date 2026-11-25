@@ -96,7 +96,8 @@ export async function startProject(
         scope,
         script,
       });
-      await harness.runner.run(scope);
+      // (the person's edit: see `ProjectRunner#run`)
+      await harness.runner.run(scope, false, true);
     },
     render() {
       engine.transport.start();

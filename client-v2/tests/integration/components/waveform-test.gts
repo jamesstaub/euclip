@@ -1118,7 +1118,8 @@ module('Integration | Component | waveform', function (hooks) {
 
     // the track's script names no sound (the project holds the choice): nothing to reset to
     assert.dom('[data-test-sound-reset]').doesNotExist();
-    // a script that does name one: that is the default, and Reset returns to it
+    // the script is edited to name one: that changes what the sampler's script says, so the script's
+    // sound plays and the pick is forgotten
     await click('[data-test-script-toggle]');
     await typeScript((text) =>
       text.replace(
@@ -1129,9 +1130,14 @@ module('Integration | Component | waveform', function (hooks) {
     await click('[data-test-script-toggle]');
     assert.strictEqual(
       audio.sampler(loopId, 'sampler')!.buffer?.key,
-      'snare',
-      'the stored choice still wins',
+      'loop',
+      'the script’s sound plays',
     );
+    assert.strictEqual(stored('#sampler › buffer'), undefined, 'no pick kept');
+    assert.dom('[data-test-sound-reset]').doesNotExist();
+    // a pick over the script's sound: that is what Reset returns from
+    await select('[data-test-sound-select]', 'snare');
+    assert.strictEqual(audio.sampler(loopId, 'sampler')!.buffer?.key, 'snare');
     await click('[data-test-sound-reset]');
     assert.strictEqual(audio.sampler(loopId, 'sampler')!.buffer?.key, 'loop');
     assert.dom('[data-test-sound-reset]').doesNotExist();
@@ -1707,3 +1713,128 @@ waveform(hat);
     });
   });
 });
+
+module(
+  'Integration | Component | waveform: the script and the sound picked',
+  function (hooks) {
+    setupRenderingTest(hooks);
+
+    let project: ProjectService;
+    let audio: AudioService;
+    hooks.beforeEach(function () {
+      const view = this.owner.lookup('service:view');
+      view.footerOpen = true;
+      view.footerPane = 'sound';
+      project = this.owner.lookup('service:project');
+      audio = this.owner.lookup('service:audio');
+    });
+
+    const SOUND = '#sampler › buffer';
+    const kick = () => project.doc.tracks[0]!;
+    const storedOf = (key: string): unknown =>
+      kick().values.controls[key]?.value;
+    const playing = (id = 'sampler'): string | undefined =>
+      audio.sampler(kick().id, id)?.buffer?.key;
+
+    test('a template track keeps its stored sound until the script says another: then the script’s plays, and undo brings both back', async function (assert) {
+      await render(<template><AppShell /></template>);
+      await waitFor(`${STAGE}[data-ready]`);
+      assert.strictEqual(storedOf(SOUND), 'kick');
+      const first = kick().script;
+
+      await click('[data-test-script-toggle]');
+      await typeScript((text) =>
+        text.replace(
+          ".sampler({ id: 'sampler' })",
+          ".sampler({ id: 'sampler', buffer: sounds()[1] })",
+        ),
+      );
+      const second = Object.keys(project.doc.samples)[1]!;
+      await click('[data-test-script-toggle]');
+      assert.strictEqual(playing(), second, 'sounds()[1] plays');
+      assert.dom('[data-test-sound-select]').hasValue(second);
+      assert.strictEqual(storedOf(SOUND), undefined, 'the pick is forgotten');
+      assert.dom('[data-test-sound-reset]').doesNotExist();
+
+      project.undo();
+      await settled();
+      assert.strictEqual(kick().script, first, 'the script is back');
+      assert.strictEqual(storedOf(SOUND), 'kick', 'and the pick with it');
+      assert.strictEqual(playing(), 'kick');
+      assert.dom('[data-test-sound-select]').hasValue('kick');
+
+      project.redo();
+      await settled();
+      assert.strictEqual(storedOf(SOUND), undefined, 'redo takes both again');
+      assert.strictEqual(playing(), second);
+    });
+
+    test('Reset: per sampler, only where a pick overrides a sound the script gives, and it is one step to undo; a pool change keeps the picks', async function (assert) {
+      await render(<template><AppShell /></template>);
+      await waitFor(`${STAGE}[data-ready]`);
+      await click('[data-test-script-toggle]');
+      await typeScript(
+        () => `__().sampler({ id: 'a', buffer: 'snare' }).to('channel');
+__().sampler({ id: 'b', buffer: sounds()[2] }).to('channel');
+__().sampler({ id: 'c' }).to('channel');
+waveform('#a');
+waveform('#b');
+waveform('#c');`,
+      );
+      await click('[data-test-script-toggle]');
+      const id = kick().id;
+      const view = this.owner.lookup('service:view');
+      const show = async (sampler: string): Promise<void> => {
+        view.chooseWaveform(id, `#${sampler} › waveform`);
+        await settled();
+      };
+      await show('a');
+      assert.dom('[data-test-sound-reset]').doesNotExist('nothing picked yet');
+
+      await select('[data-test-sound-select]', 'clap');
+      assert.strictEqual(playing('a'), 'clap');
+      assert
+        .dom('[data-test-sound-reset]')
+        .exists('a pick over the script’s snare');
+      await show('b');
+      assert.dom('[data-test-sound-reset]').doesNotExist('b has no pick');
+      await show('c');
+      await select('[data-test-sound-select]', 'hat');
+      assert
+        .dom('[data-test-sound-reset]')
+        .doesNotExist(
+          'c: its script gives no sound, so there is nothing to go back to',
+        );
+
+      // the pool changes: sounds()[2] is another name, and the picks stay
+      const picks = { a: storedOf('#a › buffer'), c: storedOf('#c › buffer') };
+      project.apply({ type: 'removeSample', name: 'kick' });
+      await settled();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.deepEqual(
+        { a: storedOf('#a › buffer'), c: storedOf('#c › buffer') },
+        picks,
+      );
+      assert.strictEqual(playing('a'), 'clap');
+      assert.strictEqual(playing('c'), 'hat');
+
+      // Reset on a: a only, at once, and gone
+      await show('a');
+      await click('[data-test-sound-reset]');
+      assert.strictEqual(playing('a'), 'snare');
+      assert.dom('[data-test-sound-select]').hasValue('snare');
+      assert.dom('[data-test-sound-reset]').doesNotExist();
+      assert.strictEqual(storedOf('#c › buffer'), 'hat', 'c kept its pick');
+
+      project.undo();
+      await settled();
+      assert.strictEqual(
+        storedOf('#a › buffer'),
+        'clap',
+        'one undo brings the pick back',
+      );
+      assert.strictEqual(playing('a'), 'clap');
+      assert.dom('[data-test-sound-reset]').exists();
+    });
+  },
+);

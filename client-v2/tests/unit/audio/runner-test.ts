@@ -2037,6 +2037,185 @@ controls();`;
         assert.strictEqual(after[0]!.soundDefault, undefined);
       });
 
+      module('a script edit and the sound a person picked', function () {
+        const TWO = `__().sampler({ id: 'a' }).to('channel');
+__().sampler({ id: 'b' }).to('channel');
+controls();`;
+        const A = '#a › buffer';
+        const B = '#b › buffer';
+
+        /** A project whose script names no sounds, the way a new track's does, with sounds picked. */
+        async function picked(
+          script: string,
+          picks: Record<string, string>,
+        ): Promise<Harness> {
+          const track = {
+            ...newTrack('t', 'kick'),
+            id: ONE,
+            script,
+            values: emptyValues(),
+          };
+          const h = await startProject(
+            { ...arrayDefaultProject(), script: '', tracks: [track] },
+            1,
+          );
+          for (const [key, value] of Object.entries(picks)) {
+            move(h, ONE, key, value);
+          }
+          await h.runner.run(ONE, true);
+          return h;
+        }
+        const soundsOf = (h: Harness): (string | undefined)[] =>
+          h.runner.waveforms(ONE).map((view) => view.sound?.key);
+        const reset = (h: Harness): number =>
+          h.derived.filter((op) => op.type === 'resetControl').length;
+
+        test('a literal the script now gives drops the pick, and its sound plays', async function (assert) {
+          const h = await picked(TWO, { [A]: 'kick', [B]: 'hat' });
+          assert.deepEqual(soundsOf(h), ['kick', 'hat']);
+          await h.setScript(
+            ONE,
+            TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: 'snare' }"),
+          );
+          assert.deepEqual(
+            soundsOf(h),
+            ['snare', 'hat'],
+            'a changed, b kept its pick',
+          );
+          assert.strictEqual(storedIn(h, ONE)[A], undefined);
+          assert.strictEqual(storedIn(h, ONE)[B], 'hat');
+          assert.strictEqual(reset(h), 1);
+        });
+
+        test('a computed name does too, and an edit that leaves buffer alone keeps the pick', async function (assert) {
+          const h = await picked(TWO, { [A]: 'kick' });
+          await h.setScript(ONE, `${TWO}\n// a comment`);
+          assert.strictEqual(storedIn(h, ONE)[A], 'kick', 'not touched');
+          assert.strictEqual(reset(h), 0);
+          await h.setScript(
+            ONE,
+            TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: sounds()[1] }"),
+          );
+          assert.strictEqual(
+            soundsOf(h)[0],
+            'snare',
+            'sounds()[1] of the pool',
+          );
+          assert.strictEqual(storedIn(h, ONE)[A], undefined);
+          // and the same sound given again is not a change
+          const before = reset(h);
+          await h.setScript(
+            ONE,
+            TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: 'snare' }"),
+          );
+          assert.strictEqual(reset(h), before);
+          assert.strictEqual(soundsOf(h)[0], 'snare');
+        });
+
+        test('a pick made after the edit holds through later edits that leave the sampler’s buffer alone', async function (assert) {
+          const h = await picked(
+            TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: 'snare' }"),
+            {},
+          );
+          move(h, ONE, A, 'openhat');
+          await h.runner.run(ONE, true);
+          assert.strictEqual(
+            soundsOf(h)[0],
+            'openhat',
+            'the pick wins over the script',
+          );
+          await h.setScript(ONE, `${h.doc.tracks[0]!.script}\n// more`);
+          assert.strictEqual(soundsOf(h)[0], 'openhat');
+          await h.setScript(
+            ONE,
+            h.doc.tracks[0]!.script.replace("buffer: 'snare'", "buffer: 'hat'"),
+          );
+          assert.strictEqual(soundsOf(h)[0], 'hat');
+          assert.strictEqual(storedIn(h, ONE)[A], undefined);
+        });
+
+        test('Reset is for a sampler with a pick over a sound its own script gives it, and nothing else', async function (assert) {
+          const script = `__().sampler({ id: 'a', buffer: 'snare' }).to('channel');
+__().sampler({ id: 'b', buffer: 'hat' }).to('channel');
+__().sampler({ id: 'c' }).to('channel');
+controls();`;
+          const h = await picked(script, {
+            [A]: 'openhat',
+            [B]: 'hat',
+            '#c › buffer': 'kick',
+          });
+          assert.deepEqual(
+            h.runner.waveforms(ONE).map((view) => view.soundDefault),
+            [true, undefined, undefined],
+            'a: a pick over the script’s sound. b: the same sound, nothing to see. c: the script gives none',
+          );
+          // pressing it: that sampler only, at once
+          h.apply({ type: 'resetControl', scope: ONE, key: A });
+          await h.runner.run(ONE, true);
+          assert.deepEqual(soundsOf(h), ['snare', 'hat', 'kick']);
+          assert.deepEqual(
+            h.runner.waveforms(ONE).map((view) => view.soundDefault),
+            [undefined, undefined, undefined],
+            'and it is gone',
+          );
+        });
+
+        test('what is not an edit leaves the picks: a pool change, a load, an undo', async function (assert) {
+          const script = TWO.replace(
+            "{ id: 'a' }",
+            "{ id: 'a', buffer: sounds()[1] }",
+          );
+          const h = await picked(script, { [A]: 'openhat' });
+          assert.strictEqual(soundsOf(h)[0], 'openhat');
+          h.apply({ type: 'removeSample', name: 'kick' });
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          assert.strictEqual(
+            storedIn(h, ONE)[A],
+            'openhat',
+            'the pool changed: sounds()[1] is another name now',
+          );
+          assert.strictEqual(soundsOf(h)[0], 'openhat');
+          assert.strictEqual(reset(h), 0);
+
+          // a document brought back whole (load, undo, redo, a recalled snapshot) with a script that
+          // gives another sound than the last run's
+          h.doc = {
+            ...h.doc,
+            tracks: [
+              {
+                ...h.doc.tracks[0]!,
+                script: TWO.replace(
+                  "{ id: 'a' }",
+                  "{ id: 'a', buffer: 'hat' }",
+                ),
+              },
+            ],
+          };
+          await h.runner.sync();
+          assert.strictEqual(storedIn(h, ONE)[A], 'openhat');
+          assert.strictEqual(soundsOf(h)[0], 'openhat');
+          assert.strictEqual(reset(h), 0);
+        });
+
+        test('a script that fails changes nothing, and the next that works is compared with the last that did', async function (assert) {
+          const h = await picked(TWO, { [A]: 'kick' });
+          await h.setScript(
+            ONE,
+            `${TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: 'snare' }")}\nthrow new Error('no');`,
+          );
+          assert.notStrictEqual(h.runner.error(ONE), null);
+          assert.strictEqual(storedIn(h, ONE)[A], 'kick', 'kept');
+          assert.strictEqual(reset(h), 0);
+          await h.setScript(
+            ONE,
+            TWO.replace("{ id: 'a' }", "{ id: 'a', buffer: 'snare' }"),
+          );
+          assert.strictEqual(h.runner.error(ONE), null);
+          assert.strictEqual(storedIn(h, ONE)[A], undefined);
+          assert.strictEqual(soundsOf(h)[0], 'snare');
+        });
+      });
+
       test('waveform() returns the editor: show() asks for a sampler’s editor once a frame, as view state; an unknown one is ignored; onChange hears the person', async function (assert) {
         const shown: [string, string][] = [];
         const SCRIPT = `__().sampler({ id: 'a', buffer: 'kick' }).to('channel');

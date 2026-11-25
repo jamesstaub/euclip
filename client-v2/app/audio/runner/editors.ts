@@ -258,23 +258,23 @@ export class Editors {
     }
   }
 
+  /**
+   * Whether a sampler's sound is a pick of the project's that overrides one the script gives it: only
+   * then is there something for Reset to go back to, and pressing it changes what plays. A sampler whose
+   * script names no sound (a new track's: its sound is the project's) has nothing to reset to. What the
+   * script gave this sampler is what the last run recorded (`ScopeRuntime.scriptBuffers`), per sampler.
+   */
   soundDefault(
     runtime: ScopeRuntime,
     soundKey: string,
   ): { soundDefault?: boolean } {
-    const doc = this.ctx.host.getDoc();
-    if (
-      typeof valuesOf(doc, runtime.id)?.controls[soundKey]?.value !== 'string'
-    ) {
-      return {};
-    }
-    // (The library keeps no record a host can read of the options a node was made with, so whether
-    // the script names a sound is read from its text.)
-    const script =
-      runtime.id === PROJECT_SCOPE
-        ? doc.script
-        : (doc.tracks.find((track) => track.id === runtime.id)?.script ?? '');
-    return /\bbuffer\s*:/.test(script) ? { soundDefault: true } : {};
+    const stored = valuesOf(this.ctx.host.getDoc(), runtime.id)?.controls[
+      soundKey
+    ]?.value;
+    const given = runtime.scriptBuffers.get(soundKey);
+    return typeof stored === 'string' && given != null && given !== stored
+      ? { soundDefault: true }
+      : {};
   }
 
   /** A node of a scope's script by id: for drawing its sound and play position, and auditioning it. */

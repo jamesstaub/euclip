@@ -190,7 +190,7 @@ slider('#synth', 'cutoff');`,
     section: 'sounds',
     signature: 'sounds()',
     summary:
-      'The names of the project’s sounds, as an array of strings in the order the sound lists show them (0 first, the number beside each name). A new array every call. An index past the end is undefined, and a sampler given undefined has no sound. A script that calls it runs again when sounds are added, removed or renamed. A sound picked for a sampler in its waveform editor is the person’s choice and wins over the script’s buffer: use ids the person has not picked for, or Reset.',
+      'The names of the project’s sounds, as an array of strings in the order the sound lists show them (0 first, the number beside each name). A new array every call. An index past the end is undefined, and a sampler given undefined has no sound. A script that calls it runs again when sounds are added, removed or renamed. A sound picked for a sampler in its waveform editor is the person’s choice and wins over the script’s buffer, until the buffer you write for that sampler changes (a different name, or one where there was none): editing it forgets that sampler’s pick, so your sound plays. The pick also survives the pool changing, which can make sounds()[1] another name. Reset in the editor goes back to the script’s sound.',
     options: [],
     example: `sounds().slice(0, 3).forEach((name, i) => {
   __().sampler({ id: 'hit' + i, buffer: name }).to('channel');

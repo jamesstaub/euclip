@@ -37,6 +37,7 @@ import {
   CHANNEL_BUS,
   type Declaration,
   type DeclarationWarning,
+  BUFFER_OPTION,
 } from 'client-v2/controls/declarations';
 import {
   createControlApi,
@@ -105,6 +106,7 @@ import {
 import {
   describeError,
   valuesOf,
+  ownNodes,
   scriptOf,
   heardKey,
   busHeardKey,
@@ -199,8 +201,11 @@ export class ProjectRunner {
    * leaves the version that was running untouched and records the error.
    * @param force run even though this text was the last one tried (a control was reset, or the
    *   document was replaced: the stored values the declarations read have changed)
+   * @param edited the person edited this script (the text changed under their hands: not a load, an
+   *   undo, a snapshot, a pool change). A sampler whose `buffer:` is not what the script gave it in the
+   *   last run that worked loses the sound pick the project stored for it, so the script's sound plays.
    */
-  async run(scopeId: string, force = false): Promise<void> {
+  async run(scopeId: string, force = false, edited = false): Promise<void> {
     const doc = this.#host.getDoc();
     const code = scriptOf(doc, scopeId);
     if (code === null) return;
@@ -379,6 +384,7 @@ export class ProjectRunner {
       }
       runtime.errored.clear();
       this.#afterBuild(runtime);
+      this.#settleSounds(runtime, edited);
     } catch (error) {
       // The version that was running is untouched, and so is what it declared.
       runtime.error = describeError(error);
@@ -386,6 +392,45 @@ export class ProjectRunner {
       if (usedSounds) runtime.usesSounds = true;
     }
     this.#host.changed();
+  }
+
+  /**
+   * After a build: what the script itself gave each sampler as its sound is read (the build has applied
+   * it, and no stored pick yet), recorded for the editor's Reset (`ScopeRuntime.scriptBuffers`), and the
+   * project's stored picks are put over it.
+   *
+   * When the person has just edited the script, a sampler that now gets another sound than it got in the
+   * last run that worked (a different name, or one where there was none) loses its stored pick instead,
+   * so the script's sound plays. Each sampler on its own: one that kept its `buffer:` keeps its pick. A
+   * sampler the last run did not have has nothing to compare. The removal is `derived`: part of the
+   * edit's own step to undo, which brings the script and the pick back together.
+   */
+  #settleSounds(runtime: ScopeRuntime, edited: boolean): void {
+    const earlier = runtime.scriptBuffers;
+    const given = new Map<string, string | null>();
+    const dropped: string[] = [];
+    for (const declaration of runtime.declarations) {
+      if (declaration.kind !== BUFFER_OPTION) continue;
+      const node = ownNodes(runtime).find(
+        (candidate) => candidate.id === declaration.nodes[0],
+      );
+      if (!node) continue;
+      const key = declaration.key;
+      const script = node.buffer?.key ?? null;
+      given.set(key, script);
+      const stored = valuesOf(this.#host.getDoc(), runtime.id)?.controls[key]
+        ?.value;
+      if (typeof stored !== 'string' || stored === '') continue;
+      if (edited && earlier.has(key) && earlier.get(key) !== script) {
+        dropped.push(key);
+      } else {
+        node.setOption(BUFFER_OPTION, stored);
+      }
+    }
+    runtime.scriptBuffers = given;
+    for (const key of dropped) {
+      this.#host.dispatch({ type: 'resetControl', scope: runtime.id, key });
+    }
   }
 
   /** The pool's names, in order, as of the last time scripts saw them (see `#poolChanged`). */
@@ -1041,6 +1086,7 @@ export class ProjectRunner {
       differing: new Map(),
       errored: new Set(),
       playheads: new Map(),
+      scriptBuffers: new Map(),
       usesSounds: false,
       watchers: new Map(),
       off: [],

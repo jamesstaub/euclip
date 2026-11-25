@@ -946,7 +946,8 @@ export function createControlApi(
     line: number | undefined,
   ): void {
     const selector = idSelector(node);
-    // The sound it plays, first: a stored choice is set here, after the node, so it has the last word.
+    // The sound it plays, first. (A stored choice is applied after the build, by the runner, which
+    // reads what the script itself gave the sampler first: see `ProjectRunner#settleSounds`.)
     {
       const key = controlKey(selector, BUFFER_OPTION);
       host.declare({
@@ -959,10 +960,6 @@ export function createControlApi(
         hidden: true,
         line,
       });
-      const stored = host.stored(key);
-      if (typeof stored === 'string' && stored !== '') {
-        node.setOption(BUFFER_OPTION, stored);
-      }
     }
     const bindings: Binding[] = [];
     for (const name of WAVEFORM_PARAMS) {
