@@ -80,6 +80,19 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
     if (!open) this.midiPart = null;
   };
 
+  get levelTarget(): string {
+    return stripTarget(this.args.track.id, 'level');
+  }
+  get panTarget(): string {
+    return stripTarget(this.args.track.id, 'pan');
+  }
+  get muteTarget(): string {
+    return stripTarget(this.args.track.id, 'mute');
+  }
+  get soloTarget(): string {
+    return stripTarget(this.args.track.id, 'solo');
+  }
+
   learning = (part: StripPart): boolean =>
     this.midiMap.isLearning(stripTarget(this.args.track.id, part));
   get learnLevel(): boolean {
@@ -203,6 +216,7 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
               @onReset={{this.resetLevel}}
               @onMenu={{this.openLevelMenu}}
               data-midi-learning={{if this.learnLevel "true"}}
+              data-midi-target={{this.levelTarget}}
               data-test-strip-level
             />
             {{! post fader: what leaves the strip, after its level and pan }}
@@ -226,6 +240,7 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             @onReset={{this.resetPan}}
             @onMenu={{this.openPanMenu}}
             data-midi-learning={{if this.learnPan "true"}}
+            data-midi-target={{this.panTarget}}
             data-test-strip-pan
           />
           <output>{{panText @track.pan}}</output>
@@ -238,6 +253,7 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             aria-pressed={{if @track.mute "true" "false"}}
             aria-label="Mute track"
             data-midi-learning={{if this.learnMute "true"}}
+            data-midi-target={{this.muteTarget}}
             data-test-strip-mute
             {{on "click" this.toggleMute}}
             {{on "contextmenu" this.openMuteMenu}}
@@ -248,6 +264,7 @@ export default class ChannelStrip extends Component<ChannelStripSignature> {
             aria-pressed={{if @track.solo "true" "false"}}
             aria-label="Solo track"
             data-midi-learning={{if this.learnSolo "true"}}
+            data-midi-target={{this.soloTarget}}
             data-test-strip-solo
             {{on "click" this.toggleSolo}}
             {{on "contextmenu" this.openSoloMenu}}

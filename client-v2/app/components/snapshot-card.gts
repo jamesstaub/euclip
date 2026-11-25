@@ -230,6 +230,7 @@ export default class SnapshotCard extends Component<SnapshotCardSignature> {
       data-state={{this.state}}
       data-scope={{if this.isProject "project" "track"}}
       data-midi-learning={{if (this.midiMap.isLearning this.midiTarget) "true"}}
+      data-midi-target={{this.midiTarget}}
       data-test-snapshot={{this.snapshot.id}}
       ...attributes
     >

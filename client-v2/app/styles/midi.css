@@ -34,6 +34,15 @@
   min-inline-size: 0;
 }
 
+.midi-panel__map {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-2);
+  min-inline-size: 0;
+}
+
 .midi-panel__toggle {
   flex: none;
 }
@@ -113,8 +122,125 @@
 
 /* what is waiting for a message: an outline inside the box, which changes no size */
 [data-midi-learning="true"] {
-  outline: var(--border-width-3) solid var(--light-blue);
+  outline: var(--border-width-3) solid var(--midi-map);
   outline-offset: calc(-1 * var(--border-width-3));
+}
+
+/*
+ * MIDI map mode. The tint, the outline and the badges are drawn by one overlay (midi-map-overlay.gts)
+ * that stands over the page: fixed, no layout of its own, and no pointer events except the bar and the
+ * badge's remove button. Nothing moves when the mode toggles.
+ */
+html[data-midi-map] [data-midi-target] {
+  cursor: pointer;
+}
+
+/* a finger that starts on a mappable element can still scroll the page: a drag does not move a slider here */
+html[data-midi-map] [data-midi-target],
+html[data-midi-map] [data-midi-target] * {
+  touch-action: pan-x pan-y;
+}
+
+.midi-map {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-tour);
+  pointer-events: none;
+}
+
+.midi-map__box {
+  position: absolute;
+  inset-inline-start: calc(var(--x) * 1px);
+  inset-block-start: calc(var(--y) * 1px);
+  inline-size: calc(var(--w) * 1px);
+  block-size: calc(var(--h) * 1px);
+  box-sizing: border-box;
+  border: var(--border-width-2) solid var(--midi-map);
+  background: color-mix(in srgb, var(--midi-map) 18%, transparent);
+
+  &[data-selected="true"] {
+    border-width: var(--border-width-3);
+    background: color-mix(in srgb, var(--midi-map) 40%, transparent);
+  }
+}
+
+/* a mapping's badge: a box of one size, from the element's top right corner (its top left when it has no room) */
+.midi-map__badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 6.5rem;
+  block-size: 1.25rem;
+  padding-inline: var(--space-1);
+  background: var(--midi-map);
+  color: var(--text-on-midi-map);
+  font-size: var(--font-size-7);
+  line-height: 1;
+
+  .midi-map__box[data-flip="true"] > & {
+    inset-inline: 0 auto;
+  }
+}
+
+.midi-map__source {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* drawn small; its hit area is --target-min square, by the pseudo-element */
+.midi-map__remove {
+  position: relative;
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: var(--target-min);
+    block-size: var(--target-min);
+    transform: translate(-50%, -50%);
+  }
+}
+
+.midi-map__bar {
+  position: absolute;
+  inset-block-end: calc(var(--safe-bottom) + var(--space-2));
+  inset-inline-start: calc(var(--safe-left) + var(--space-2));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  inline-size: 9.5rem;
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-2);
+  background: var(--midi-map);
+  color: var(--text-on-midi-map);
+  font-size: var(--font-size-6);
+  pointer-events: auto;
+}
+
+.midi-map__bar .btn {
+  min-block-size: var(--target-min);
+}
+
+.midi-map__title {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  white-space: nowrap;
 }
 
 /*

@@ -28,6 +28,13 @@
   --red: #9d534f;
   --light-red: #e7040f;
 
+  /*
+   * MIDI learn and MIDI map mode: a magenta that is none of yellow (selection), violet (--song), cyan
+   * (steps, focus, the old learn outline) or the reds. Near-black on it is 9:1.
+   */
+  --midi-map: #ff5fb8;
+  --text-on-midi-map: var(--near-black);
+
   /* ---- colour: translucent overlays ---- */
   --black-10: rgb(0 0 0 / 10%);
   --black-20: rgb(0 0 0 / 20%);

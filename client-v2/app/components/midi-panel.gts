@@ -32,7 +32,11 @@ const CLOCK_MODES: readonly SelectOption[] = [
 
 export interface MidiPanelSignature {
   Element: HTMLDivElement;
-  Args: { onBack: () => void };
+  Args: {
+    onBack: () => void;
+    /** the mode was turned on from here: the menu has done its part (it would cover what is to be mapped) */
+    onMap?: () => void;
+  };
 }
 
 /**
@@ -92,6 +96,15 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
       : this.clock.setOutput(key));
   };
 
+  setMapMode = (on: boolean): void => {
+    if (on) {
+      this.map.enterMapMode();
+      this.args.onMap?.();
+    } else {
+      this.map.exitMapMode();
+    }
+  };
+
   get unavailable(): boolean {
     return !this.midi.usable;
   }
@@ -129,6 +142,16 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
           data-test-midi-unavailable
         >{{S.unavailable}}</p>
       {{else}}
+        <div class="midi-panel__map menu__separated">
+          <span class="midi-panel__name">{{S.map}}</span>
+          <Toggle
+            class="midi-panel__toggle"
+            @checked={{this.map.mapMode}}
+            @label={{S.mapBarLabel}}
+            @onChange={{this.setMapMode}}
+            data-test-midi-map-toggle
+          />
+        </div>
         <h3 class="menu__heading menu__separated">{{S.inputs}}</h3>
         {{#if this.requesting}}
           <p class="midi-panel__state" role="status">{{S.requesting}}</p>

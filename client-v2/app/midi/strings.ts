@@ -36,6 +36,21 @@ export const MIDI_STRINGS = {
   cancelLearn: 'Cancel learn MIDI',
   learning: 'Waiting for MIDI…',
   mappedItem: (source: string): string => `MIDI: ${source} · Remove`,
+  /** MIDI map mode: the panel's toggle, the project menu's item, the bar, the announcements */
+  map: 'Map',
+  mapMenuItem: 'MIDI map',
+  mapBar: 'MIDI map',
+  mapDone: 'Done',
+  mapBarLabel: 'MIDI map mode',
+  mapOn:
+    'MIDI map mode on. Choose a control, then move a control on your device.',
+  mapOff: 'MIDI map mode off',
+  /** an element's description while the mode is on */
+  mapMode: 'MIDI map mode',
+  mapSelected: 'selected, waiting for MIDI',
+  mapMapped: (source: string): string => `mapped to ${source}`,
+  mapUnmapped: 'not mapped',
+  mapRemove: '×',
   menuFor: (what: string): string => `${what} MIDI menu`,
   /** names of targets the panel lists */
   level: 'Level',

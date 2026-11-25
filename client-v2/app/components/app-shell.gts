@@ -12,6 +12,7 @@ import SoundBrowser from 'client-v2/components/sound-browser';
 import TrackFooter from 'client-v2/components/track-footer';
 import TrackRail from 'client-v2/components/track-rail';
 import TrackList from 'client-v2/components/track-list';
+import MidiMapOverlay from 'client-v2/components/midi-map-overlay';
 import onEscape from 'client-v2/modifiers/on-escape';
 import shortcuts from 'client-v2/modifiers/shortcuts';
 import {
@@ -346,6 +347,7 @@ export default class AppShell extends Component<AppShellSignature> {
         <WelcomeDialog />
       {{/if}}
       <Tour />
+      <MidiMapOverlay />
     </div>
   </template>
 }

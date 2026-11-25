@@ -61,6 +61,9 @@ export default class Transport extends Component<TransportSignature> {
     if (!open) this.midiOnly = null;
   };
 
+  playTarget = transportTarget('play');
+  stopTarget = transportTarget('stop');
+
   get learnPlay(): boolean {
     return this.midiMap.isLearning(transportTarget('play'));
   }
@@ -127,6 +130,7 @@ export default class Transport extends Component<TransportSignature> {
           aria-label="Play"
           aria-pressed={{if this.audio.playing "true" "false"}}
           data-midi-learning={{if this.learnPlay "true"}}
+          data-midi-target={{this.playTarget}}
           data-test-transport-play
           {{on "click" this.play}}
           {{on "contextmenu" this.openPlayMenu}}
@@ -139,6 +143,7 @@ export default class Transport extends Component<TransportSignature> {
           aria-label="Stop"
           title="Stop"
           data-midi-learning={{if this.learnStop "true"}}
+          data-midi-target={{this.stopTarget}}
           data-test-transport-stop
           {{on "click" this.stop}}
           {{on "contextmenu" this.openStopMenu}}

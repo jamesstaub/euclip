@@ -271,6 +271,7 @@ export default class ControlRow extends Component<ControlRowSignature> {
       data-linked={{if this.linked "true"}}
       data-waiting={{if @control.waiting "true"}}
       data-midi-learning={{if (this.midiMap.isLearning this.midiTarget) "true"}}
+      data-midi-target={{this.midiTarget}}
       data-mode={{@control.mode}}
       title={{@control.waiting}}
       data-test-control={{@control.key}}

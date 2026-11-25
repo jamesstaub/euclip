@@ -30,6 +30,37 @@ import type ViewService from 'client-v2/services/view';
  */
 export const MIDI_PAUSE_MS = 400;
 
+/**
+ * MIDI map mode finds what can be mapped by this attribute: each mappable element declares its target
+ * key (`control:t-kick:#filter › frequency`, `strip:t-kick:mute`, `transport:play`, `snapshot:s1`) and
+ * nothing else. The mode's own parts (the bar, the badges) carry `data-midi-ui` and are left alone.
+ */
+export const MIDI_TARGET_ATTR = 'data-midi-target';
+export const MIDI_UI_ATTR = 'data-midi-ui';
+const TARGET_SELECTOR = `[${MIDI_TARGET_ATTR}]`;
+const UI_SELECTOR = `[${MIDI_UI_ATTR}]`;
+
+/** Events a mappable element never hears while the mode is on (a press, a drag, a long press, a touch). */
+const SWALLOWED = [
+  'pointerdown',
+  'pointerup',
+  'touchstart',
+  'touchend',
+  'mouseup',
+  'dblclick',
+  'contextmenu',
+  'auxclick',
+] as const;
+
+function isEditable(node: EventTarget | null): boolean {
+  return (
+    node instanceof HTMLElement &&
+    (node.isContentEditable ||
+      node instanceof HTMLTextAreaElement ||
+      (node instanceof HTMLInputElement && node.type !== 'checkbox'))
+  );
+}
+
 /** What a mapping is shown as in the panel. */
 export interface MappingRow {
   target: string;
@@ -56,6 +87,15 @@ export default class MidiMapService extends Service {
 
   /** The target waiting for a message (see `targetKey`): at most one. */
   @tracked learning: string | null = null;
+
+  /**
+   * MIDI map mode (Ableton's): every mappable element is marked, a click or Enter on one selects it (it
+   * becomes `learning`) instead of operating it, and the next message maps it. View state: not stored,
+   * no undo.
+   */
+  @tracked mapMode = false;
+  /** what a screen reader is told when the mode turns on or off (empty until it does) */
+  @tracked announcement = '';
 
   /** The clock, in ms. Tests replace it. */
   now: () => number = () => performance.now();
@@ -86,6 +126,7 @@ export default class MidiMapService extends Service {
 
   willDestroy(): void {
     super.willDestroy();
+    this.#unwatchMap();
     this.#off();
     this.#offProject();
     this.#stopWatching();
@@ -221,6 +262,123 @@ export default class MidiMapService extends Service {
     document.removeEventListener('keydown', this.#onKey, true);
   }
 
+  // --- map mode ------------------------------------------------------------------------------------
+
+  /** Turns the mode on (a user gesture: it may ask for MIDI, as opening the panel does). */
+  enterMapMode = (): void => {
+    if (this.mapMode || !this.midi.usable) return;
+    this.mapMode = true;
+    this.announcement = S.mapOn;
+    document.documentElement.setAttribute('data-midi-map', 'on');
+    this.#watchMap();
+    void this.midi.request().then(() => {
+      if (!this.midi.usable) this.exitMapMode();
+    });
+  };
+
+  exitMapMode = (): void => {
+    if (!this.mapMode) return;
+    this.mapMode = false;
+    this.announcement = S.mapOff;
+    this.cancelLearn();
+    this.#unwatchMap();
+  };
+
+  toggleMapMode = (): void => {
+    if (this.mapMode) this.exitMapMode();
+    else this.enterMapMode();
+  };
+
+  /** Selects a target to be mapped by the next message (unlike `learn`, again does not give up). */
+  select = (target: string): void => {
+    if (this.mapMode) this.learning = target;
+  };
+
+  #watchMap(): void {
+    const options = { capture: true };
+    for (const type of SWALLOWED) {
+      document.addEventListener(type, this.#swallow, options);
+    }
+    document.addEventListener('mousedown', this.#mouseDown, options);
+    document.addEventListener('click', this.#click, options);
+    document.addEventListener('keydown', this.#mapKey, options);
+  }
+
+  #unwatchMap(): void {
+    const options = { capture: true };
+    for (const type of SWALLOWED) {
+      document.removeEventListener(type, this.#swallow, options);
+    }
+    document.removeEventListener('mousedown', this.#mouseDown, options);
+    document.removeEventListener('click', this.#click, options);
+    document.removeEventListener('keydown', this.#mapKey, options);
+    document.documentElement.removeAttribute('data-midi-map');
+  }
+
+  /** The element in the event's path that declares a target (not one of the mode's own parts). */
+  #targetOf(event: Event): HTMLElement | null {
+    const node = event.target;
+    if (!(node instanceof Element) || node.closest(UI_SELECTOR)) return null;
+    return node.closest<HTMLElement>(TARGET_SELECTOR);
+  }
+
+  /** (no preventDefault: a touch that starts on a mappable element can still scroll) */
+  #swallow = (event: Event): void => {
+    if (this.#targetOf(event)) event.stopPropagation();
+  };
+
+  /** A mouse press would focus and, on a select, open it; neither happens. */
+  #mouseDown = (event: Event): void => {
+    if (!this.#targetOf(event)) return;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  #click = (event: Event): void => {
+    const target = this.#targetOf(event);
+    if (target) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.select(target.getAttribute(MIDI_TARGET_ATTR)!);
+      return;
+    }
+    const node = event.target;
+    if (node instanceof Element && !node.closest(UI_SELECTOR)) {
+      // empty space: nothing is selected
+      this.learning = null;
+    }
+  };
+
+  #mapKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      this.exitMapMode();
+      return;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      const selected = this.learning;
+      const inTarget = this.#targetOf(event) !== null;
+      if (
+        selected !== null &&
+        this.mappingOf(selected) &&
+        (inTarget || !isEditable(event.target))
+      ) {
+        event.stopPropagation();
+        event.preventDefault();
+        this.remove(selected);
+      }
+      return;
+    }
+    const target = this.#targetOf(event);
+    if (!target || event.key === 'Tab') return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.key === 'Enter' || event.key === ' ') {
+      this.select(target.getAttribute(MIDI_TARGET_ATTR)!);
+    }
+  };
+
   /**
    * The entries a target's context menu has: Learn MIDI (or its cancelling), and where it is mapped, its
    * source with Remove. Where MIDI is not available, one disabled entry says so.
@@ -295,13 +453,21 @@ export default class MidiMapService extends Service {
     const learning = this.learning;
     if (learning !== null) {
       const source = sourceOf(message);
-      if (!source) return;
-      this.cancelLearn();
-      this.project.apply({
-        type: 'setMidiMapping',
-        mapping: { target: learning, source },
-      });
-      return;
+      // In map mode the selected target stays selected once it is mapped, and from then on a source that
+      // is mapped already keeps driving what it drives; only a new source moves the mapping.
+      const settled =
+        this.mapMode &&
+        this.mappingOf(learning) !== undefined &&
+        (source === null || this.#lookupTable().has(sourceKey(source)));
+      if (!settled) {
+        if (!source) return;
+        if (!this.mapMode) this.cancelLearn();
+        this.project.apply({
+          type: 'setMidiMapping',
+          mapping: { target: learning, source },
+        });
+        return;
+      }
     }
     // a note off finds the mapping its note on found: a mapped note is the mapping's, not played
     const source =

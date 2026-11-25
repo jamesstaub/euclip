@@ -19,6 +19,7 @@ import { REFERENCE_TEXT } from 'client-v2/help/reference-text';
 import { TOUR_TEXT } from 'client-v2/help/tour-text';
 import type HelpService from 'client-v2/services/help';
 import type MidiService from 'client-v2/services/midi';
+import type MidiMapService from 'client-v2/services/midi-map';
 import { STARTERS, emptyProject } from 'client-v2/project/starters';
 import { STARTERS_TEXT, STARTER_TEXTS } from 'client-v2/help/starters-text';
 import type { ProjectInfo } from 'client-v2/project/storage';
@@ -66,6 +67,7 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
   @service declare view: ViewService;
   @service declare help: HelpService;
   @service declare midi: MidiService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked open = false;
   @tracked panel: 'menu' | 'projects' | 'new' | 'help' | 'midi' = 'menu';
@@ -186,6 +188,12 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
   showMidi = (): void => {
     this.panel = 'midi';
     void this.midi.request();
+  };
+
+  /** MIDI map mode, from the menu itself: the menu closes, so what is to be mapped is in view. */
+  toggleMap = (): void => {
+    this.midiMap.toggleMapMode();
+    this.close();
   };
 
   showHelp = (): void => {
@@ -406,6 +414,14 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
             <button
               type="button"
               class="menu__item"
+              aria-pressed={{if this.midiMap.mapMode "true" "false"}}
+              disabled={{if this.midi.usable false true}}
+              data-test-midi-map-menu
+              {{on "click" this.toggleMap}}
+            >{{this.midiText.mapMenuItem}}</button>
+            <button
+              type="button"
+              class="menu__item"
               data-test-help
               {{on "click" this.showHelp}}
             >{{this.helpText.helpMenu}}…</button>
@@ -416,7 +432,7 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
               >{{this.saveText}}</span>
             </p>
           {{else if (is this.panel "midi")}}
-            <MidiPanel @onBack={{this.showMenu}} />
+            <MidiPanel @onBack={{this.showMenu}} @onMap={{this.close}} />
           {{else if (is this.panel "help")}}
             <button
               type="button"
