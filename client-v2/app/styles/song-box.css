@@ -113,6 +113,26 @@
   visibility: visible;
 }
 
+/* a recall waits for the bar line: the letter that is coming in breathes until it lands */
+@media (prefers-reduced-motion: no-preference) {
+  .song-box__current[data-pending="true"] .song-box__letter {
+    animation: song-box-pending 0.9s ease-in-out infinite;
+  }
+}
+
+/* without motion, it is dimmed while it waits */
+@media (prefers-reduced-motion: reduce) {
+  .song-box__current[data-pending="true"] .song-box__letter {
+    opacity: 0.55;
+  }
+}
+
+@keyframes song-box-pending {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .song-box__cam {
   border-inline-start: var(--border-width-1) solid var(--mid-gray);
 }

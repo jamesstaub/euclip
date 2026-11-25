@@ -71,6 +71,8 @@ export const SNAPSHOT_STRINGS = {
   stepChangedMark: '•',
   stepCurrentLabel: (letter: string, name: string, changed: boolean): string =>
     `Snapshot ${letter}, ${name}${changed ? ', changed since' : ''}`,
+  stepPendingLabel: (letter: string, name: string): string =>
+    `Snapshot ${letter}, ${name}, comes in at the next bar`,
   /** the two camera buttons (icons only) */
   transportNewLabel: 'New snapshot: save the present state',
   transportUpdateLabel: (letter: string): string =>

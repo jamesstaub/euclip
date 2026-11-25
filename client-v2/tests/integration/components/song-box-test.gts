@@ -301,6 +301,36 @@ module(
       assert.dom(BUTTON).hasText('C');
     });
 
+    test('a recall that waits for the bar: the stepper shows the letter that is coming in, marked pending and animated, at the same width', async function (assert) {
+      const { snapshots } = await prepare(this.owner, 'loop');
+      const wide = bar(900);
+      await render(
+        <template>
+          <div {{wide}}><StageTabs /></div>
+        </template>,
+      );
+      snapshots.recall('snap_2');
+      await settled();
+      const before = width(BOX);
+      const current = '[data-test-snapshot-current]';
+      assert.dom(current).hasAttribute('data-pending', 'false');
+      assert.dom('[data-test-snapshot-current-letter]').hasText('B');
+
+      snapshots.armedId = 'snap_1';
+      await settled();
+      assert.dom(current).hasAttribute('data-pending', 'true');
+      assert.dom('[data-test-snapshot-current-letter]').hasText('A');
+      assert
+        .dom(current)
+        .hasAttribute('aria-label', /comes in at the next bar/);
+      assert.strictEqual(width(BOX), before, 'the box keeps its width');
+
+      snapshots.armedId = null;
+      await settled();
+      assert.dom(current).hasAttribute('data-pending', 'false');
+      assert.dom('[data-test-snapshot-current-letter]').hasText('B');
+    });
+
     test('the toggle is one icon in both states: on is filled violet, off is plain like the buttons beside it', async function (assert) {
       const { arrangement } = await prepare(this.owner, 'loop');
       const wide = bar(900);

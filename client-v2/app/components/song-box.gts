@@ -89,15 +89,30 @@ export default class SongBox extends Component<SongBoxSignature> {
     return this.steps.find((snap) => snap.id === this.snapshots.currentId);
   }
 
+  /** The project snapshot whose recall waits for the next bar line, when there is one. */
+  get pending(): Snapshot | undefined {
+    return this.steps.find((snap) => snap.id === this.snapshots.armedId);
+  }
+
+  /** What the stepper shows: the snapshot that is about to come in while one waits, else the current one. */
   get currentLetter(): string {
-    return this.current ? snapshotLetter(this.current.id) : S.stepNone;
+    const shown = this.pending ?? this.current;
+    return shown ? snapshotLetter(shown.id) : S.stepNone;
   }
 
   get isChanged(): boolean {
-    return !!this.current && this.snapshots.isChanged(this.current.id);
+    return (
+      !this.pending &&
+      !!this.current &&
+      this.snapshots.isChanged(this.current.id)
+    );
   }
 
   get currentLabel(): string {
+    const pending = this.pending;
+    if (pending) {
+      return S.stepPendingLabel(snapshotLetter(pending.id), pending.name);
+    }
     const current = this.current;
     return current
       ? S.stepCurrentLabel(
@@ -245,6 +260,7 @@ export default class SongBox extends Component<SongBoxSignature> {
               role="status"
               aria-label={{this.currentLabel}}
               data-changed={{if this.isChanged "true" "false"}}
+              data-pending={{if this.pending "true" "false"}}
               data-test-snapshot-current
             >
               <span
