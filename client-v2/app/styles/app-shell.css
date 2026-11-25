@@ -59,6 +59,12 @@
 }
 
 .app-shell__header {
+  /*
+   * one layer over the stage's tabs (which are over the rows, for the song box's menu), so that the header's
+   * menus (the project menu, New Track's kinds) open over the tabs; drawers, the tour and dialogs stay above
+   */
+  position: relative;
+  z-index: calc(var(--layer-menu) + 1);
   grid-area: header;
   min-inline-size: 0;
 }
