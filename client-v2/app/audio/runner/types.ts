@@ -317,6 +317,8 @@ export interface RunnerHost {
   readFile?(id: string): Promise<ArrayBuffer | null>;
   /** Where the audio of a file of the sound library is fetched from (library/client.ts). */
   libraryUrl?(path: string): string;
+  /** A script asks the source pane to show the waveform editor with this key (view state, not the project's). */
+  showWaveform?(scopeId: string, key: string): void;
 }
 
 export interface ScopeRuntime {
@@ -346,6 +348,10 @@ export interface ScopeRuntime {
   /** sequences muted because their callback threw */
   errored: Set<string>;
   playheads: Map<string, number>;
+  /** whether the running version's script called `sounds()`: it runs again when the pool changes */
+  usesSounds: boolean;
+  /** the listeners a script gave its own controls (`onChange`), by control key; the last run's are let go */
+  watchers: Map<string, ((value: StoredValue) => void)[]>;
   off: (() => void)[];
 }
 /** Where the script's nodes and buses are in the order of things: see ProjectRunner#layout. */

@@ -15,6 +15,7 @@ export interface ReferenceOption {
 export const REFERENCE_SECTION_IDS = [
   'controls',
   'editors',
+  'sounds',
   'options',
   'basics',
 ] as const;
@@ -162,9 +163,10 @@ stepGrid('steps');`,
     section: 'editors',
     signature: 'waveform(target, options?)',
     summary:
-      'A waveform editor for a sampler, in the track’s source pane: start, end, loop points, slices and which sound it plays.',
+      "A waveform editor for a sampler, in the track’s source pane: start, end, loop points, slices and which sound it plays. With several samplers one editor shows at a time, chosen from a list; the call returns the editor, and .show('#hit3') shows that sampler’s (what is on screen only: nothing is stored, a sampler with no editor is ignored). A control of your own has .onChange(fn), called when the person moves it.",
     options: [LABEL],
-    example: `waveform('#sampler');`,
+    example: `const wave = waveform('sampler');
+wave.show('#hit3');`,
   },
   {
     name: 'synth',
@@ -182,6 +184,17 @@ stepGrid('steps');`,
     ],
     example: `synth('#synth');
 slider('#synth', 'cutoff');`,
+  },
+  {
+    name: 'sounds',
+    section: 'sounds',
+    signature: 'sounds()',
+    summary:
+      'The names of the project’s sounds, as an array of strings in the order the sound lists show them (0 first, the number beside each name). A new array every call. An index past the end is undefined, and a sampler given undefined has no sound. A script that calls it runs again when sounds are added, removed or renamed. A sound picked for a sampler in its waveform editor is the person’s choice and wins over the script’s buffer: use ids the person has not picked for, or Reset.',
+    options: [],
+    example: `sounds().slice(0, 3).forEach((name, i) => {
+  __().sampler({ id: 'hit' + i, buffer: name }).to('channel');
+});`,
   },
 ];
 

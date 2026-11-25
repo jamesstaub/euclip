@@ -61,6 +61,7 @@ module('Unit | Editor | catalog', function (hooks) {
         'select',
         'stepGrid',
         'controls',
+        'sounds',
         'waveform',
         'synth',
       ],
@@ -127,7 +128,7 @@ module('Unit | Editor | catalog', function (hooks) {
     assert.true(named(catalog.get().sequences).includes('four'));
     assert.strictEqual(
       catalog.get().functions?.length,
-      8,
+      9,
       'and the functions are still there',
     );
   });

@@ -39,6 +39,7 @@ import type {
   StoredValue,
 } from 'client-v2/project/schema';
 import type ArrangementService from 'client-v2/services/arrangement';
+import type ViewService from 'client-v2/services/view';
 import type ProjectService from 'client-v2/services/project';
 import type ChainMetersService from 'client-v2/services/chain-meters';
 import type SourceScopeService from 'client-v2/services/source-scope';
@@ -67,6 +68,7 @@ const text = (value: unknown, otherwise: string): string =>
  */
 export default class AudioService extends Service {
   @service declare project: ProjectService;
+  @service declare view: ViewService;
   @service declare arrangement: ArrangementService;
   @service('chain-meters') declare meters: ChainMetersService;
   @service('source-scope') declare scopes: SourceScopeService;
@@ -163,6 +165,9 @@ export default class AudioService extends Service {
       },
       readFile: async (id) => (await this.project.files.get(id))?.bytes ?? null,
       libraryUrl: (path) => this.library.audioUrl(path),
+      showWaveform: (scopeId, key) => {
+        if (!isDestroying(this)) this.view.chooseWaveform(scopeId, key);
+      },
     });
     this.runner = runner;
     this.#off.push(
@@ -520,10 +525,11 @@ export default class AudioService extends Service {
     const doc = this.project.doc;
     const failed = new Set(this.runner?.missingSamples() ?? []);
     const missing = new Set(this.runner?.missingFiles() ?? []);
-    return Object.entries(doc.samples).map(([name, source]) => {
+    return Object.entries(doc.samples).map(([name, source], index) => {
       const ref = this.engine?.buffers.get(name);
       return {
         name,
+        index,
         duration: ref?.duration ?? null,
         slices: Math.max(1, (source.slices?.length ?? 2) - 1),
         added: source.file !== undefined,
@@ -1163,6 +1169,8 @@ export default class AudioService extends Service {
 /** A sound of the project's pool, as a picker lists it. */
 export interface PoolEntry {
   name: string;
+  /** its place in the pool, from 0: what `sounds()[index]` is in a script */
+  index: number;
   /** seconds, once it has loaded */
   duration: number | null;
   /** how many slices it is cut into */

@@ -82,6 +82,19 @@ export interface ControlHost {
   typeInfo(
     type: string,
   ): { source: boolean; macro: boolean; pitchTrigger: boolean } | null;
+  /**
+   * The names of the project's sounds, in pool order, as things stand now. The host notes that the
+   * script asked, so it can run the script again when the pool changes. (Plain data: it crosses a
+   * sandbox's link as it is.)
+   */
+  sounds(): readonly string[];
+  /**
+   * Asks the source pane to show the waveform editor with this key (view state: nothing is stored, no
+   * undo step). A key with no waveform declared is ignored. Cheap to call often.
+   */
+  showWaveform(key: string): void;
+  /** Calls `listener` when the person moves the control with this key, until the script runs again. */
+  watch(key: string, listener: (value: StoredValue) => void): void;
 }
 
 /** What a declaration returns to the script. */
@@ -90,11 +103,27 @@ export interface ControlHandle {
   readonly value: StoredValue | undefined;
   /** moves the control and its parameter together, as if the user had. In a callback it lands on the step. */
   set(value: StoredValue): void;
+  /** Calls `listener` with the value whenever the person moves a control of your own (one with no node). */
+  onChange(listener: (value: StoredValue) => void): void;
+}
+
+/** What `waveform()` returns: the editor, for the script to point at a sampler. */
+export interface WaveformHandle {
+  /**
+   * Shows this sampler's editor, when the script declares several (a selector, a node or a selection;
+   * the first sampler found). View state only: nothing is stored, and a sampler with no editor is ignored.
+   */
+  show(target: unknown): void;
 }
 
 export type ControlApi = Record<string, (...args: unknown[]) => unknown>;
 
-const INERT: ControlHandle = { value: undefined, set: () => undefined };
+const INERT: ControlHandle = {
+  value: undefined,
+  set: () => undefined,
+  onChange: () => undefined,
+};
+const INERT_WAVEFORM: WaveformHandle = { show: () => undefined };
 
 function isOptions(value: unknown): value is ControlOptions {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -372,6 +401,7 @@ export function createControlApi(
         if (host.perStep(key)) return;
         host.moved(key, value, seconds);
       },
+      onChange: () => undefined,
     };
   }
 
@@ -450,6 +480,7 @@ export function createControlApi(
         bus.gain.set(value, seconds > 0 ? { glide: seconds } : undefined);
         host.moved(key, value, seconds);
       },
+      onChange: () => undefined,
     };
   }
 
@@ -490,10 +521,16 @@ export function createControlApi(
       options.default ?? (kind === 'toggle' ? false : (options.min ?? 0));
     const handle: ControlHandle = {
       get value() {
+        // (a lane in play: the value of the step now sounding, as a parameter's control reads it)
+        const step = host.perStep(name);
+        if (step) return step.value;
         return host.stored(name) ?? fallback;
       },
       set(value) {
         host.moved(name, value);
+      },
+      onChange(listener) {
+        if (typeof listener === 'function') host.watch(name, listener);
       },
     };
     own.set(handle, name);
@@ -824,6 +861,7 @@ export function createControlApi(
         api.transport.get(name)?.update({ steps: value });
         host.moved(key, [...value]);
       },
+      onChange: () => undefined,
     };
   }
 
@@ -833,7 +871,10 @@ export function createControlApi(
    * key a `slider` for it would have) and over the sound the sampler plays; what the project holds for
    * each is applied here, as any declaration applies its stored value.
    */
-  functions['waveform'] = (first: unknown, second?: unknown): void => {
+  functions['waveform'] = (
+    first: unknown,
+    second?: unknown,
+  ): WaveformHandle => {
     const line = lineOfCaller();
     let target: Target | null = null;
     try {
@@ -843,7 +884,7 @@ export function createControlApi(
         message: `waveform(${typeof first === 'string' ? `'${first}'` : '…'}): ${error instanceof Error ? error.message : String(error)}`,
         line,
       });
-      return;
+      return INERT_WAVEFORM;
     }
     if (!target) {
       host.warn({
@@ -851,7 +892,7 @@ export function createControlApi(
           "waveform() needs a sampler: a selector ('#sampler'), or a chain, a selection or a node.",
         line,
       });
-      return;
+      return INERT_WAVEFORM;
     }
     const call = `waveform(${target.said})`;
     const samplers = target.nodes.filter(isSampler);
@@ -865,11 +906,33 @@ export function createControlApi(
             : `${call}: there is no sampler there (found: ${[...new Set(target.nodes.map((node) => node.type))].join(', ')}), so there is no waveform editor. Point it at a sampler.`,
         line,
       });
-      return;
+      return INERT_WAVEFORM;
     }
     const options = isOptions(second) ? second : {};
     for (const node of samplers) waveformOf(node, options, false, call, line);
+    return waveformHandle();
   };
+
+  /**
+   * The editor as the script holds it: `show(target)` points the source pane at one sampler's editor.
+   * The target is looked at when it is called (a selector finds today's nodes), so a handle kept from the
+   * build works from a callback. Nothing here is stored.
+   */
+  function waveformHandle(): WaveformHandle {
+    return {
+      show(target) {
+        let found: Target | null = null;
+        try {
+          found = isBus(target) ? null : resolve(target);
+        } catch {
+          return; // (a selector that is not one: nothing to show)
+        }
+        const node = found?.nodes.find(isSampler);
+        if (node)
+          host.showWaveform(controlKey(idSelector(node), WAVEFORM_PART));
+      },
+    };
+  }
 
   /**
    * Declares the waveform editor of one sampler: the sound it plays (a stored choice is applied), its
@@ -1171,6 +1234,11 @@ export function createControlApi(
     }
     return handles;
   };
+
+  // `sounds()`: a fresh array of the names each call (a script's `.sort()` or `.push()` changes nothing
+  // but its own copy). Kept a plain array of names: nothing hangs on it, so a later, richer lookup is free
+  // to be another function.
+  functions['sounds'] = (): string[] => [...host.sounds()];
 
   return {
     functions,

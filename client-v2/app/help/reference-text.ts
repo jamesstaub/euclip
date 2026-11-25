@@ -9,6 +9,7 @@ export const REFERENCE_TEXT = {
   sections: {
     controls: 'Controls',
     editors: 'Editors',
+    sounds: 'Sounds',
     options: 'Options',
     basics: 'Sound basics',
   },
@@ -16,6 +17,7 @@ export const REFERENCE_TEXT = {
     'The controls a script declares. Each appears in the track’s sound pane, in the lane of the node it belongs to.',
   editorsIntro:
     'Editors a script asks for: a richer view of a sequence or a source than a single control.',
+  soundsIntro: 'The project’s sounds, for a script that picks them by number.',
   optionsIntro:
     'The options slider and knob take. The other controls take a label, and any option listed with them.',
   sharedOptions: 'Also takes the options listed under Options.',

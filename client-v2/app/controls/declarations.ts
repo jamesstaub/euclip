@@ -309,7 +309,7 @@ export const CONTROL_FUNCTIONS: readonly ControlFunction[] = [
       ' Several nodes get one slider that moves them together. ' +
       'Its range, unit and curve come from the parameter. Moving it sets the parameter and stores the value in the project; ' +
       'the number in the node is the default. Returns the control: .value reads it, .set(v) moves it and the parameter together. ' +
-      "With a name and an object instead, a control of its own: const density = slider('density', { min: 0, max: 1, default: 0.5 }). " +
+      "With a name and an object instead, a control of its own: const density = slider('density', { min: 0, max: 1, default: 0.5 }); its .onChange(fn) is called when the person moves it. " +
       OPTIONS,
     signatures: NUMBER_SIGNATURES,
   },
@@ -479,6 +479,23 @@ export const CONTROL_FUNCTIONS: readonly ControlFunction[] = [
     ],
   },
   {
+    name: 'sounds',
+    kind: null,
+    accepts: [],
+    signature: 'sounds()',
+    description:
+      "The names of the project's sounds, in the order the sound lists show them (0 first), as an array of strings: " +
+      "sounds()[2], sounds().length, sounds().filter((name) => name.startsWith('hat')). " +
+      "A sampler plays one by name: .sampler({ id: 'a', buffer: sounds()[0] }). A number beyond the list is undefined, and a sampler given undefined has no sound. " +
+      'A script that calls it runs again when sounds are added, removed or renamed.',
+    signatures: [
+      {
+        description: 'The names of the project’s sounds, in pool order.',
+        args: [],
+      },
+    ],
+  },
+  {
     name: 'waveform',
     kind: 'waveform',
     accepts: [],
@@ -488,7 +505,8 @@ export const CONTROL_FUNCTIONS: readonly ControlFunction[] = [
       'It draws the sound the sampler plays and edits its start, end, loop points, loop and reverse, its slices, and which sound it is. ' +
       'Those are ordinary controls: a slider() for the same parameter shows the same value, and what is set is stored in the project and applied here when the script runs. ' +
       'The numbers in the sampler are the defaults. Slices belong to the sound, so every track that plays it shares them. ' +
-      'The target can be a selector, a chain, a selection or a node; several samplers get an editor each.',
+      'The target can be a selector, a chain, a selection or a node; several samplers get an editor each, one shown at a time. ' +
+      "Returns the editor: .show('#hit3') shows that sampler's (view only: nothing is stored; a sampler with no editor is ignored).",
     signatures: [
       {
         args: [

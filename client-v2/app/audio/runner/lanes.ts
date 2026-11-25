@@ -39,7 +39,9 @@ export class Lanes {
     declaration: Declaration,
   ): { sequence: string; found: boolean; sequences: string[] } | null {
     const binding = declaration.bindings[0];
-    if (binding?.type !== 'param') return null;
+    // (a control of the script's own, with no node, has a lane too: its steps' values are what the
+    // script reads on the step, `control.value`, where a parameter's are what it is set to)
+    if (binding?.type !== 'param' && binding?.type !== 'value') return null;
     if (
       declaration.kind !== 'slider' &&
       declaration.kind !== 'knob' &&
@@ -152,6 +154,12 @@ export class Lanes {
       return fallback as number | boolean;
     }
     const binding = declaration.bindings[0];
+    if (binding?.type === 'value') {
+      // (no node to ask: what the script said it starts at)
+      const { default: start, min } = declaration.options;
+      if (toggle) return start === true;
+      return typeof start === 'number' ? start : (min ?? 0);
+    }
     const node =
       binding?.type === 'param'
         ? select(runtime, binding.selector)[0]

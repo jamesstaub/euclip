@@ -141,6 +141,7 @@ export default class ScriptReference extends Component {
   }));
   controls = entriesOf('controls');
   editors = entriesOf('editors');
+  sounds = entriesOf('sounds');
 
   /** the section the scroll is in, marked in the row of links */
   @tracked current: ReferenceSectionId = 'controls';
@@ -298,6 +299,27 @@ export default class ScriptReference extends Component {
           >{{this.text.sections.editors}}</h3>
           <p>{{this.text.editorsIntro}}</p>
           {{#each this.editors key="name" as |entry|}}
+            <Entry
+              @entry={{entry}}
+              @buttonText={{this.copyText}}
+              @buttonLabel={{this.copyLabel}}
+              @onCopy={{this.copy}}
+            />
+          {{/each}}
+        </section>
+
+        <section
+          class="reference__section"
+          aria-labelledby="reference-sounds"
+          data-reference-section="sounds"
+          data-test-reference-section="sounds"
+        >
+          <h3
+            class="reference__heading"
+            id="reference-sounds"
+          >{{this.text.sections.sounds}}</h3>
+          <p>{{this.text.soundsIntro}}</p>
+          {{#each this.sounds key="name" as |entry|}}
             <Entry
               @entry={{entry}}
               @buttonText={{this.copyText}}

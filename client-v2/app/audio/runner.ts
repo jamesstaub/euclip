@@ -235,7 +235,28 @@ export class ProjectRunner {
             ? [`bus:${binding.name}/gain`]
             : [],
       );
+    // whether this run called `sounds()`: the script then runs again when the pool's names change
+    let usedSounds = false;
+    // (listeners of this run's value controls: the last run's are let go)
+    const watchers = new Map<string, ((value: StoredValue) => void)[]>();
     const host: ControlHost = {
+      showWaveform: (key) => {
+        const there =
+          declared.get(key)?.kind === 'waveform' ||
+          runtime.declarations.some(
+            (d) => d.key === key && d.kind === 'waveform',
+          );
+        if (there) this.#showWaveform(scopeId, key);
+      },
+      watch: (key, listener) => {
+        const list = watchers.get(key) ?? [];
+        list.push(listener);
+        watchers.set(key, list);
+      },
+      sounds: () => {
+        usedSounds = true;
+        return Object.keys(this.#host.getDoc().samples);
+      },
       stored: (key) =>
         valuesOf(this.#host.getDoc(), scopeId)?.controls[key]?.value,
       declare: (declaration) => {
@@ -340,6 +361,8 @@ export class ProjectRunner {
         controls.finish();
       });
       runtime.built = true;
+      runtime.usesSounds = usedSounds;
+      runtime.watchers = watchers;
       runtime.declarations = [...declared.values()];
       // (every sequence is made by now, wherever in the script: synced speeds are put right)
       this.#parts.sync.resync(runtime);
@@ -359,8 +382,34 @@ export class ProjectRunner {
     } catch (error) {
       // The version that was running is untouched, and so is what it declared.
       runtime.error = describeError(error);
+      // (a run that failed after asking for the sounds still wants to be run when they change)
+      if (usedSounds) runtime.usesSounds = true;
     }
     this.#host.changed();
+  }
+
+  /** The pool's names, in order, as of the last time scripts saw them (see `#poolChanged`). */
+  #poolNames: string[] = [];
+
+  /**
+   * The pool's names or their order changed: the scripts that called `sounds()` run again, so they see
+   * the new list. Scripts that did not call it are left alone. Waits for added files to be handed to the
+   * buffer store first, so a sampler made for a new sound finds its entry.
+   */
+  async #poolChanged(): Promise<void> {
+    const names = Object.keys(this.#host.getDoc().samples);
+    const before = this.#poolNames;
+    this.#poolNames = names;
+    if (
+      names.length === before.length &&
+      names.every((name, index) => name === before[index])
+    ) {
+      return;
+    }
+    await this.#parts.sounds.filesRead();
+    for (const [id, runtime] of [...this.#scopes]) {
+      if (runtime.usesSounds) await this.run(id, true);
+    }
   }
 
   /** Brings the engine in line with a document that was replaced whole (loaded, undone, redone). */
@@ -368,6 +417,7 @@ export class ProjectRunner {
     const doc = this.#host.getDoc();
     this.engine.transport.bpm = doc.bpm;
     this.#parts.sounds.loadSamples(doc);
+    this.#poolNames = Object.keys(doc.samples);
     await this.#parts.sounds.filesRead();
     for (const id of [...this.#scopes.keys()]) {
       if (
@@ -444,6 +494,8 @@ export class ProjectRunner {
       case 'addSample':
       case 'removeSample':
         this.#parts.sounds.loadSamples(doc);
+        // (scripts that called sounds() see the new list)
+        void this.#poolChanged();
         break;
       case 'setSampleSlices':
         if (!fromScript) this.#parts.sounds.applySlices(op.name);
@@ -764,7 +816,41 @@ export class ProjectRunner {
     } else if (binding.type === 'sequence' && Array.isArray(value)) {
       const sequence = runtime.scope.transport.get(binding.name);
       sequence?.update({ steps: fitSteps(value, sequence.steps) });
+    } else if (binding.type === 'value') {
+      // a control of the script's own: what listens (`onChange`) hears it
+      for (const listener of runtime.watchers.get(key) ?? []) {
+        try {
+          listener(value);
+        } catch (error) {
+          runtime.error = describeError(error);
+          this.#host.changed();
+        }
+      }
     }
+  }
+
+  /** The waveform editor each scope's source pane is asked to show, waiting for the next frame. */
+  readonly #toShow = new Map<string, string>();
+  #showQueued = false;
+
+  /**
+   * A script asked for a waveform editor to be shown: view state, passed to the host once a frame (the
+   * last ask of the frame wins), so a script that asks on every step does not make the screen work for it.
+   */
+  #showWaveform(scopeId: string, key: string): void {
+    this.#toShow.set(scopeId, key);
+    if (this.#showQueued) return;
+    this.#showQueued = true;
+    const flush = (): void => {
+      this.#showQueued = false;
+      const asked = [...this.#toShow];
+      this.#toShow.clear();
+      for (const [scope, wanted] of asked)
+        this.#host.showWaveform?.(scope, wanted);
+    };
+    if (typeof requestAnimationFrame === 'function')
+      requestAnimationFrame(flush);
+    else setTimeout(flush, 16);
   }
 
   /**
@@ -955,6 +1041,8 @@ export class ProjectRunner {
       differing: new Map(),
       errored: new Set(),
       playheads: new Map(),
+      usesSounds: false,
+      watchers: new Map(),
       off: [],
     };
     runtime = created;

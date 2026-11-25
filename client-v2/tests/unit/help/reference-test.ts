@@ -80,5 +80,11 @@ module('Unit | Script reference', function () {
       ),
       ['stepGrid', 'waveform', 'synth'],
     );
+    assert.deepEqual(
+      REFERENCE_FUNCTIONS.filter((e) => e.section === 'sounds').map(
+        (e) => e.name,
+      ),
+      ['sounds'],
+    );
   });
 });

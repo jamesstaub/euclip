@@ -1838,6 +1838,300 @@ waveform('#s');`;
       assert.true(named.runner.waveforms(ONE)[0]!.soundDefault);
     });
 
+    module('sounds() in a script', function () {
+      const POOL = ['kick', 'snare', 'hat', 'openhat', 'clap'];
+      const keysOf = (h: Harness, scope: string): (string | undefined)[] =>
+        [...h.engine.scope(scope).select('sampler')]
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((node) => node.buffer?.key);
+
+      test('is the pool’s names in pool order, a fresh array each call', async function (assert) {
+        const h = await startProject(
+          oneTrack(`const a = sounds();
+a.reverse();
+const b = sounds();
+a.push('mine');
+__().sampler({ id: 'first', buffer: sounds()[0] }).to('channel');
+__().sampler({ id: 'last', buffer: sounds()[sounds().length - 1] }).to('channel');
+__().sampler({ id: 'copy', buffer: b[2] }).to('channel');
+__().sampler({ id: 'hats', buffer: sounds().filter((n) => n.startsWith('open'))[0] }).to('channel');
+__().sampler({ id: 'count', buffer: sounds().length === 6 ? 'clap' : 'kick' }).to('channel');
+__().sampler({ id: 'sound', buffer: Array.isArray(sounds()) && Object.keys(sounds()).length === 6 ? 'snare' : 'kick' }).to('channel');`),
+          1,
+        );
+        assert.strictEqual(h.runner.error(ONE), null);
+        const by = (id: string): string | undefined =>
+          h.runner.sampler(ONE, id)?.buffer?.key;
+        assert.strictEqual(by('first'), POOL[0]);
+        assert.strictEqual(
+          by('last'),
+          h.doc.samples ? Object.keys(h.doc.samples).at(-1) : '',
+        );
+        assert.strictEqual(
+          by('copy'),
+          'hat',
+          'a second call is not the first one, reversed',
+        );
+        assert.strictEqual(by('hats'), 'openhat');
+        assert.strictEqual(by('count'), 'clap', 'length counts the pool');
+        assert.strictEqual(
+          by('sound'),
+          'snare',
+          'a plain array: nothing hangs on it',
+        );
+      });
+
+      test('an index past the end is undefined, and a sampler given it has no sound and fetches nothing', async function (assert) {
+        const asked: string[] = [];
+        const realFetch = globalThis.fetch;
+        globalThis.fetch = (input, init) => {
+          asked.push(
+            typeof input === 'string'
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url,
+          );
+          return realFetch(input, init);
+        };
+        try {
+          const h = await startProject(
+            oneTrack(`__().sampler({ id: 'none', buffer: sounds()[99] }).to('channel');
+__().sampler({ id: 'neg', buffer: sounds()[-1] }).to('channel');
+waveform('#none');`),
+            1,
+          );
+          assert.strictEqual(h.runner.error(ONE), null, 'no throw');
+          assert.deepEqual(h.runner.warnings(ONE), []);
+          assert.strictEqual(h.runner.sampler(ONE, 'none')!.buffer, null);
+          assert.strictEqual(h.runner.sampler(ONE, 'neg')!.buffer, null);
+          assert.strictEqual(h.engine.buffers.get('undefined'), undefined);
+          assert.false(
+            asked.some((url) => url.includes('undefined')),
+            'no URL called "undefined"',
+          );
+          const view = h.runner.waveforms(ONE)[0]!;
+          assert.strictEqual(view.sound, null);
+          assert.strictEqual(rms(await h.render()), 0, 'silent');
+        } finally {
+          globalThis.fetch = realFetch;
+        }
+      });
+
+      test('scripts that called it run again when the pool changes, and the others do not', async function (assert) {
+        const counter = `globalThis.__soundsRuns = globalThis.__soundsRuns || {};`;
+        const doc = oneTrack(
+          `${counter}
+__soundsRuns.uses = (__soundsRuns.uses || 0) + 1;
+sounds().forEach((name, i) => __().sampler({ id: 's' + i, buffer: name }).to('channel'));`,
+        );
+        const other = {
+          id: 't-2',
+          name: 'two',
+          script: `${counter}
+__soundsRuns.plain = (__soundsRuns.plain || 0) + 1;
+__().sampler({ id: 'p', buffer: 'kick' }).to('channel');`,
+          level: 1,
+          pan: 0,
+          values: emptyValues(),
+        };
+        const counts = (): { uses?: number; plain?: number } =>
+          (
+            globalThis as unknown as {
+              __soundsRuns: { uses?: number; plain?: number };
+            }
+          ).__soundsRuns;
+        (globalThis as unknown as { __soundsRuns?: unknown }).__soundsRuns =
+          undefined;
+        try {
+          const h = await startProject(
+            { ...doc, tracks: [...doc.tracks, other] },
+            1,
+          );
+          assert.deepEqual(counts(), { uses: 1, plain: 1 });
+          assert.strictEqual(keysOf(h, ONE).length, 6);
+
+          h.apply({
+            type: 'addSample',
+            name: 'zap',
+            source: { url: '/samples/clap.wav' },
+          });
+          await h.runner.samplesReady();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          assert.deepEqual(
+            counts(),
+            { uses: 2, plain: 1 },
+            'only the script that asked ran again',
+          );
+          assert.strictEqual(keysOf(h, ONE).length, 7);
+          assert.true(keysOf(h, ONE).includes('zap'));
+
+          h.apply({ type: 'removeSample', name: 'zap' });
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          assert.strictEqual(counts().uses, 3);
+          assert.strictEqual(keysOf(h, ONE).length, 6);
+
+          // the same names again (a sound's source changed): nothing to see, nothing run
+          h.apply({
+            type: 'setSample',
+            name: 'kick',
+            url: '/samples/kick.wav',
+          });
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          assert.strictEqual(counts().uses, 3, 'the list did not change');
+
+          h.apply({
+            type: 'renameSample',
+            from: 'hat',
+            to: 'tss',
+            scripts: false,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          assert.true(
+            keysOf(h, ONE).includes('tss'),
+            'a rename: the script sees the new name',
+          );
+          assert.false(keysOf(h, ONE).includes('hat'));
+        } finally {
+          (globalThis as unknown as { __soundsRuns?: unknown }).__soundsRuns =
+            undefined;
+        }
+      });
+
+      test('a computed name plays and shows in the waveform editor when nothing is stored; a stored choice still wins', async function (assert) {
+        const LOOPED = `sounds().slice(0, 3).forEach((name, i) => {
+  __().sampler({ id: 'a' + i, buffer: name }).to('channel');
+});
+controls();`;
+        const h = await startProject(oneTrack(LOOPED), 1);
+        const views = h.runner.waveforms(ONE);
+        assert.deepEqual(
+          views.map((view) => view.sound?.key),
+          ['kick', 'snare', 'hat'],
+          'each sampler of the loop shows its own sound',
+        );
+        assert.deepEqual(
+          views.map((view) => view.soundStored),
+          [false, false, false],
+        );
+        assert.deepEqual(
+          views.map((view) => view.soundDefault),
+          [undefined, undefined, undefined],
+          'nothing stored, nothing to reset',
+        );
+
+        // the person picks a sound for one of them: that is stored, and it wins over the script's
+        move(h, ONE, '#a1 › buffer', 'openhat');
+        await h.runner.run(ONE, true);
+        const after = h.runner.waveforms(ONE);
+        assert.deepEqual(
+          after.map((view) => view.sound?.key),
+          ['kick', 'openhat', 'hat'],
+          'the stored choice beats `buffer: sounds()[1]`, for that sampler only',
+        );
+        assert.true(after[1]!.soundStored);
+        assert.true(
+          after[1]!.soundDefault,
+          'and the script does name a sound, so Reset is offered',
+        );
+        assert.strictEqual(after[0]!.soundDefault, undefined);
+      });
+
+      test('waveform() returns the editor: show() asks for a sampler’s editor once a frame, as view state; an unknown one is ignored; onChange hears the person', async function (assert) {
+        const shown: [string, string][] = [];
+        const SCRIPT = `__().sampler({ id: 'a', buffer: 'kick' }).to('channel');
+__().sampler({ id: 'b', buffer: 'snare' }).to('channel');
+const wave = waveform('sampler');
+const pick = slider('pick', { min: 0, max: 1, step: 1, default: 0 });
+wave.show('#nothing');
+wave.show('#a');
+wave.show('#b');
+pick.onChange((n) => wave.show(n ? '#b' : '#a'));`;
+        const h = await startProject(oneTrack(SCRIPT), 1, [], {}, new Map(), {
+          showWaveform: (scope, key) => shown.push([scope, key]),
+        });
+        assert.strictEqual(h.runner.error(ONE), null);
+        assert.deepEqual(h.runner.warnings(ONE), []);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        assert.deepEqual(
+          shown,
+          [[ONE, '#b › waveform']],
+          'the calls of one frame make one ask: the last, and the unknown one nothing',
+        );
+        const before = JSON.stringify(h.doc);
+        move(h, ONE, 'pick', 0);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        assert.deepEqual(shown.at(-1), [ONE, '#a › waveform']);
+        move(h, ONE, 'pick', 1);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        assert.deepEqual(shown.at(-1), [ONE, '#b › waveform']);
+        assert.strictEqual(h.runner.error(ONE), null);
+        assert.notStrictEqual(
+          JSON.stringify(h.doc),
+          before,
+          'the slider is stored',
+        );
+        assert.false(
+          JSON.stringify(h.doc.tracks[0]!.values).includes('waveform'),
+          'but what is shown is not in the project',
+        );
+      });
+
+      test('a control of the script’s own has a lane: on each step the script reads that step’s value, else the single one', async function (assert) {
+        const SCRIPT = `__().sampler({ id: 'a', buffer: 'kick' }).to('channel');
+const pick = slider('pick', { min: 0, max: 5, step: 1, default: 1 });
+__.transport.sequence('steps', { steps: 4, step: '1/16' }, (ev) => {
+  (globalThis.__laneReads ||= []).push(ev.index + ':' + pick.value);
+});
+stepGrid('steps');`;
+        const reads: string[] = [];
+        (globalThis as unknown as { __laneReads: string[] }).__laneReads =
+          reads;
+        try {
+          const h = await startProject(oneTrack(SCRIPT), 1);
+          assert.strictEqual(h.runner.error(ONE), null);
+          const view = h.runner.allControls(ONE).find((c) => c.key === 'pick')!;
+          assert.strictEqual(view.lane?.sequence, 'steps', 'it has a lane');
+          assert.strictEqual(view.lane?.steps, 4);
+          h.apply(h.runner.laneOperation(ONE, 'pick', 2, 4));
+          h.apply(h.runner.laneOperation(ONE, 'pick', 3, 0));
+          const lane = h.runner.lanes(ONE, 'steps')[0]!;
+          assert.deepEqual(
+            lane.values,
+            [1, 1, 4, 0],
+            'steps with a value of their own, the single value on the others',
+          );
+          h.engine.transport.start();
+          await h.engine.render();
+          assert.deepEqual(
+            reads.slice(0, 4),
+            ['0:1', '1:1', '2:4', '3:0'],
+            'the lane’s value on a step that has one, the slider’s on the others',
+          );
+        } finally {
+          delete (globalThis as unknown as { __laneReads?: string[] })
+            .__laneReads;
+        }
+      });
+
+      test('a step can choose the sound the sampler plays from then on', async function (assert) {
+        const h = await startProject(
+          oneTrack(`__().sampler({ id: 's' }).to('channel');
+__.transport.sequence('s', { steps: 1, step: '1/16' }, (ev) => {
+  __('#s').setOption('buffer', sounds()[ev.index + 2]);
+});`),
+          1,
+        );
+        h.engine.transport.start();
+        await h.engine.render();
+        assert.strictEqual(
+          h.runner.sampler(ONE, 's')!.buffer?.key,
+          'hat',
+          'the step set the sound (index 0 + 2)',
+        );
+      });
+    });
+
     test('a library file is fetched where the library says, decoded once, and shared by every name on it', async function (assert) {
       const asked: string[] = [];
       const doc = oneTrack(PLAY);
