@@ -93,7 +93,9 @@ export default class MidiMapService extends Service {
 
   /** Goes live without a prompt where MIDI is already allowed (see `MidiService#reconnect`). */
   reconnect = (): void => {
-    void this.midi.reconnect(this.mappings.length > 0);
+    void this.midi.reconnect(
+      this.mappings.length > 0 || this.view.midiClock.mode !== 'off',
+    );
   };
 
   // --- the mappings --------------------------------------------------------------------------------

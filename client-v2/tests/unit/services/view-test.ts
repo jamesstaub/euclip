@@ -72,6 +72,7 @@ module('Unit | Service | view', function (hooks) {
         snapQuantise: 'bar',
         midiPorts: {},
         midiOpened: false,
+        midiClock: { mode: 'off', output: null, input: null },
       },
     );
   });

@@ -22,6 +22,7 @@ import {
 } from 'client-v2/project/default-project';
 import { PROJECT_SCOPE, type TrackDocument } from 'client-v2/project/schema';
 import type MidiMapService from 'client-v2/services/midi-map';
+import type MidiClockService from 'client-v2/services/midi-clock';
 import type SnapshotsService from 'client-v2/services/snapshots';
 import type HelpService from 'client-v2/services/help';
 import type AudioService from 'client-v2/services/audio';
@@ -58,6 +59,7 @@ export default class AppShell extends Component<AppShellSignature> {
   @service declare help: HelpService;
   @service declare snapshots: SnapshotsService;
   @service('midi-map') declare midiMap: MidiMapService;
+  @service('midi-clock') declare midiClock: MidiClockService;
 
   /** The rows show signal chains, not steps (the stage's Signal tab). */
   get showChains(): boolean {
@@ -86,6 +88,8 @@ export default class AppShell extends Component<AppShellSignature> {
       this.help.considerWelcome();
       // (looks at the permission only: a prompt is never opened on load)
       this.midiMap.reconnect();
+      // (a clock mode kept from before: puts it into effect; nothing is asked)
+      void this.midiClock.apply();
     });
     this.view.openSounds = () => {
       this.sidebarOpen = true;

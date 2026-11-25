@@ -14,12 +14,25 @@ export interface MidiInputLike {
   name?: string | null;
   manufacturer?: string | null;
   state?: string;
-  onmidimessage: ((event: { data?: ArrayLike<number> | null }) => void) | null;
+  onmidimessage:
+    | ((event: { data?: ArrayLike<number> | null; timeStamp?: number }) => void)
+    | null;
+}
+
+/** What it needs of a MIDI output port (a `MIDIOutput`). */
+export interface MidiOutputLike {
+  id: string;
+  name?: string | null;
+  manufacturer?: string | null;
+  state?: string;
+  send(data: number[], timestamp?: number): void;
 }
 
 /** What it needs of `MIDIAccess`. */
 export interface MidiAccessLike {
   inputs: { values(): Iterable<MidiInputLike> };
+  /** outputs come with the same access (no sysex needed) */
+  outputs?: { values(): Iterable<MidiOutputLike> };
   onstatechange: ((event: unknown) => void) | null;
 }
 
@@ -44,6 +57,12 @@ export interface MidiInputInfo {
 export function portKey(name: string, manufacturer: string): string {
   return `${name}\u0000${manufacturer}`;
 }
+
+/** One output as the panel lists it. */
+export type MidiOutputInfo = MidiInputInfo;
+
+/** A real-time byte (clock, start, continue, stop) and when it arrived (ms, as `performance.now()`). */
+export type RealTimeListener = (status: number, time: number) => void;
 
 type Listener = (message: MidiMessage, inputId: string) => void;
 
@@ -73,7 +92,9 @@ function realRequest(): (() => Promise<MidiAccessLike>) | null {
  * Web MIDI, wrapped: access is asked for once, when the person first opens the MIDI panel or starts a
  * Learn (never on load), inputs come and go while it is open, and what arrives is parsed
  * (midi/messages.ts) and handed to whoever listens, after the input's own settings (on or off, one
- * channel or all) have been applied. No output, no clock, no sysex.
+ * channel or all) have been applied. Outputs (for the clock to be sent to) come with the same access; no
+ * sysex. The real-time bytes (clock, start, stop) are parsed by nobody and heard only by `onRealTime`
+ * listeners (`midi-clock`), which are asked for the one input they follow; they are never mapped or learned.
  *
  * Every message of every input also tells the activity listeners, with no tracked state: the panel's
  * marks are drawn by hand, one frame at a time.
@@ -102,12 +123,18 @@ export default class MidiService extends Service {
   @tracked private asked: 'idle' | 'requesting' | 'ready' | 'denied' = 'idle';
   /** the inputs present now, in the order the browser lists them */
   @tracked inputs: readonly MidiInputInfo[] = [];
+  /** the outputs present now */
+  @tracked outputs: readonly MidiOutputInfo[] = [];
 
   #access: MidiAccessLike | undefined;
   #attached = new Map<string, MidiInputLike>();
   #listeners = new Set<Listener>();
+  #realTime = new Set<RealTimeListener>();
+  /** the input real-time bytes are heard from (its port key), asked as each arrives; null: from none */
+  realTimeFrom: () => string | null = () => null;
   #activity = new Set<(inputId: string) => void>();
   #pending: Promise<void> | undefined;
+  #outputs = new Map<string, MidiOutputLike>();
 
   get status(): MidiStatus {
     return this.requestAccess === null && this.asked === 'idle'
@@ -173,6 +200,24 @@ export default class MidiService extends Service {
     return () => this.#listeners.delete(listener);
   }
 
+  /** Hears the clock's bytes of the one input `realTimeFrom` names. Returns the way to stop. */
+  onRealTime(listener: RealTimeListener): () => void {
+    this.#realTime.add(listener);
+    return () => this.#realTime.delete(listener);
+  }
+
+  /** Sends bytes to an output, at a `performance.now()` time (or now). False where there is no such port. */
+  send(outputId: string, data: number[], timestamp?: number): boolean {
+    const output = this.#outputs.get(outputId);
+    if (!output) return false;
+    try {
+      output.send(data, timestamp);
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
   /** Hears that an input sent something (whatever its settings say), for a mark to blink. */
   onActivity(listener: (inputId: string) => void): () => void {
     this.#activity.add(listener);
@@ -194,6 +239,27 @@ export default class MidiService extends Service {
     for (const input of access.inputs.values()) {
       if (input.state !== 'disconnected') present.set(input.id, input);
     }
+    const outputs = new Map<string, MidiOutputLike>();
+    const outputList: MidiOutputInfo[] = [];
+    for (const output of access.outputs?.values() ?? []) {
+      if (output.state === 'disconnected') continue;
+      outputs.set(output.id, output);
+      const name = output.name ?? output.id;
+      const manufacturer = output.manufacturer ?? '';
+      outputList.push({
+        id: output.id,
+        name,
+        manufacturer,
+        key: portKey(name, manufacturer),
+      });
+    }
+    this.#outputs = outputs;
+    if (
+      outputList.length !== this.outputs.length ||
+      outputList.some((item, at) => item.id !== this.outputs[at]?.id)
+    ) {
+      this.outputs = outputList;
+    }
     for (const [id, input] of this.#attached) {
       if (present.get(id) !== input) {
         input.onmidimessage = null;
@@ -207,7 +273,8 @@ export default class MidiService extends Service {
       list.push({ id, name, manufacturer, key: portKey(name, manufacturer) });
       if (!this.#attached.has(id)) {
         this.#attached.set(id, input);
-        input.onmidimessage = (event) => this.#message(id, event.data);
+        input.onmidimessage = (event) =>
+          this.#message(id, event.data, event.timeStamp);
       }
     }
     const same =
@@ -216,8 +283,26 @@ export default class MidiService extends Service {
     if (!same) this.inputs = list;
   }
 
-  #message(inputId: string, data: ArrayLike<number> | null | undefined): void {
-    if (!data || isRealTime(data)) return;
+  #clockByte(inputId: string, status: number, timeStamp: number): void {
+    const wanted = this.realTimeFrom();
+    if (wanted === null) return;
+    const info = this.inputs.find((candidate) => candidate.id === inputId);
+    if (info?.key !== wanted) return;
+    for (const listener of this.#realTime) listener(status, timeStamp);
+  }
+
+  #message(
+    inputId: string,
+    data: ArrayLike<number> | null | undefined,
+    timeStamp = 0,
+  ): void {
+    if (!data) return;
+    if (isRealTime(data)) {
+      // (24 a beat: one test and out unless a clock is being followed, and no blink, no parsing)
+      if (this.#realTime.size > 0)
+        this.#clockByte(inputId, data[0]!, timeStamp);
+      return;
+    }
     for (const listener of this.#activity) listener(inputId);
     const info = this.inputs.find((candidate) => candidate.id === inputId);
     if (!info) return;

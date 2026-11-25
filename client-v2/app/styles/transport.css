@@ -43,7 +43,10 @@
   }
 
   & span {
+    /* "bpm" and "ext" (the clock leads) take the same room: the transport does not change width */
+    inline-size: 3.25ch;
     padding-inline-end: var(--space-2);
+    box-sizing: content-box;
     font-size: var(--font-size-7);
   }
 }

@@ -13,6 +13,7 @@ import {
   RECORD_TIME_LABEL,
 } from 'client-v2/audio/recording/strings';
 import type AudioService from 'client-v2/services/audio';
+import type MidiClockService from 'client-v2/services/midi-clock';
 import type MidiMapService from 'client-v2/services/midi-map';
 import type RecorderService from 'client-v2/services/recorder';
 import type ProjectService from 'client-v2/services/project';
@@ -27,6 +28,7 @@ export default class Transport extends Component<TransportSignature> {
   @service declare project: ProjectService;
   @service declare recorder: RecorderService;
   @service('midi-map') declare midiMap: MidiMapService;
+  @service('midi-clock') declare midiClock: MidiClockService;
 
   /** The MIDI menu of Play and Stop: from a right click on either (a long press, on a phone), or its button. */
   @tracked midiOpen = false;
@@ -172,12 +174,18 @@ export default class Transport extends Component<TransportSignature> {
           max={{BPM_MAX}}
           step="1"
           aria-label="Tempo in beats per minute"
+          readonly={{this.midiClock.following}}
+          data-following={{if this.midiClock.following "true"}}
           data-test-transport-tempo
           {{ownText this.project.doc.bpm}}
           {{on "change" this.setBpm}}
           {{on "keydown" this.onTempoKey}}
         />
-        <span class="transport__unit" aria-hidden="true">bpm</span>
+        <span
+          class="transport__unit"
+          aria-hidden="true"
+          data-test-transport-unit
+        >{{if this.midiClock.following MIDI_STRINGS.externalTempo "bpm"}}</span>
       </div>
       {{! the take's time, at the row's end: this cell is there, empty, in every state, so nothing moves when it fills }}
       <span

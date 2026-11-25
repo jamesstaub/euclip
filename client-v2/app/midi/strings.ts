@@ -7,6 +7,16 @@ export const MIDI_STRINGS = {
   back: '← Menu',
   close: 'Close MIDI',
   inputs: 'Inputs',
+  /** the clock setting */
+  clock: 'Clock',
+  clockOff: 'Off',
+  clockSend: 'Send',
+  clockFollow: 'Follow',
+  clockOutput: 'Clock output',
+  clockInput: 'Clock input',
+  clockNoPort: 'No port',
+  /** what the tempo field's unit says while the clock leads */
+  externalTempo: 'ext',
   mappings: 'Mappings',
   noInputs: 'No MIDI inputs found',
   noMappings: 'No mappings',

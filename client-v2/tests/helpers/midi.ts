@@ -1,4 +1,8 @@
-import type { MidiAccessLike, MidiInputLike } from 'client-v2/services/midi';
+import type {
+  MidiAccessLike,
+  MidiInputLike,
+  MidiOutputLike,
+} from 'client-v2/services/midi';
 
 /** A stand-in MIDIInput: `send` is the device speaking. */
 export class FakeInput implements MidiInputLike {
@@ -13,6 +17,26 @@ export class FakeInput implements MidiInputLike {
   send(...bytes: number[]): void {
     this.onmidimessage?.({ data: Uint8Array.from(bytes) });
   }
+
+  /** The device speaking at a time (ms, the event's `timeStamp`). */
+  sendAt(timeStamp: number, ...bytes: number[]): void {
+    this.onmidimessage?.({ data: Uint8Array.from(bytes), timeStamp });
+  }
+}
+
+/** A stand-in MIDIOutput that keeps what was sent to it. */
+export class FakeOutput implements MidiOutputLike {
+  state = 'connected';
+  sent: Array<{ data: number[]; timestamp: number | undefined }> = [];
+  constructor(
+    public id: string,
+    public name: string,
+    public manufacturer = 'Acme',
+  ) {}
+
+  send(data: number[], timestamp?: number): void {
+    this.sent.push({ data, timestamp });
+  }
 }
 
 /** A stand-in MIDIAccess whose inputs can come and go. */
@@ -20,9 +44,16 @@ export class FakeAccess implements MidiAccessLike {
   map = new Map<string, FakeInput>();
   onstatechange: ((event: unknown) => void) | null = null;
   inputs = { values: () => this.map.values() };
+  outputMap = new Map<string, FakeOutput>();
+  outputs = { values: () => this.outputMap.values() };
 
   constructor(...inputs: FakeInput[]) {
     for (const input of inputs) this.map.set(input.id, input);
+  }
+
+  withOutput(output: FakeOutput): this {
+    this.outputMap.set(output.id, output);
+    return this;
   }
 
   plug(input: FakeInput): void {

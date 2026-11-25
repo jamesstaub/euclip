@@ -9,7 +9,9 @@ import selectOptions, {
 } from 'client-v2/modifiers/select-options';
 import { MIDI_STRINGS as S } from 'client-v2/midi/strings';
 import type MidiService from 'client-v2/services/midi';
+import type { ClockMode } from 'client-v2/midi/clock';
 import type { MidiInputInfo } from 'client-v2/services/midi';
+import type MidiClockService from 'client-v2/services/midi-clock';
 import type MidiMapService from 'client-v2/services/midi-map';
 import type ViewService from 'client-v2/services/view';
 
@@ -20,6 +22,12 @@ const CHANNELS: readonly SelectOption[] = [
     value: String(at + 1),
     label: S.channelN(at + 1),
   })),
+];
+
+const CLOCK_MODES: readonly SelectOption[] = [
+  { value: 'off', label: S.clockOff },
+  { value: 'send', label: S.clockSend },
+  { value: 'follow', label: S.clockFollow },
 ];
 
 export interface MidiPanelSignature {
@@ -37,9 +45,52 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
   @service declare midi: MidiService;
   @service('midi-map') declare map: MidiMapService;
   @service declare view: ViewService;
+  @service('midi-clock') declare clock: MidiClockService;
 
   S = S;
   channels = CHANNELS;
+  clockModes = CLOCK_MODES;
+
+  get clockMode(): string {
+    return this.clock.mode;
+  }
+
+  /** The ports the clock's direction uses, as options: its own cell (and a placeholder) in every mode. */
+  get clockPorts(): SelectOption[] {
+    const ports =
+      this.clock.mode === 'follow' ? this.midi.inputs : this.midi.outputs;
+    return ports.length === 0
+      ? [{ value: '', label: S.clockNoPort }]
+      : ports.map((port) => ({ value: port.key, label: port.name }));
+  }
+
+  get clockPort(): string {
+    const port =
+      this.clock.mode === 'follow' ? this.clock.input : this.clock.output;
+    return port?.key ?? '';
+  }
+
+  get clockPortLabel(): string {
+    return this.clock.mode === 'follow' ? S.clockInput : S.clockOutput;
+  }
+
+  get clockOff(): boolean {
+    return this.clock.mode === 'off';
+  }
+
+  setClockMode = (event: Event): void => {
+    void this.clock.setMode(
+      (event.target as HTMLSelectElement).value as ClockMode,
+    );
+  };
+
+  setClockPort = (event: Event): void => {
+    const key = (event.target as HTMLSelectElement).value;
+    if (key === '') return;
+    void (this.clock.mode === 'follow'
+      ? this.clock.setInput(key)
+      : this.clock.setOutput(key));
+  };
 
   get unavailable(): boolean {
     return !this.midi.usable;
@@ -120,6 +171,27 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
           >{{S.noInputs}}</p>
         {{/if}}
       {{/if}}
+
+      {{#unless this.unavailable}}
+        <h3 class="menu__heading menu__separated">{{S.clock}}</h3>
+        <div class="midi-panel__clock" data-test-midi-clock>
+          <select
+            class="select midi-panel__clock-mode"
+            aria-label={{S.clock}}
+            data-test-midi-clock-mode
+            {{on "change" this.setClockMode}}
+            {{selectOptions this.clockModes this.clockMode}}
+          ></select>
+          <select
+            class="select midi-panel__clock-port"
+            aria-label={{this.clockPortLabel}}
+            disabled={{this.clockOff}}
+            data-test-midi-clock-port
+            {{on "change" this.setClockPort}}
+            {{selectOptions this.clockPorts this.clockPort}}
+          ></select>
+        </div>
+      {{/unless}}
 
       <div class="midi-panel__mappings-head menu__separated">
         <h3 class="menu__heading">{{S.mappings}}</h3>

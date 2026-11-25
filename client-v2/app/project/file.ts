@@ -63,8 +63,7 @@ export function fromBase64(text: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-const toBuffer = (bytes: Uint8Array): ArrayBuffer =>
-  bytes.slice().buffer;
+const toBuffer = (bytes: Uint8Array): ArrayBuffer => bytes.slice().buffer;
 
 /** The name of an archive entry for a sound: from its key, with the extension its name had. */
 function entryName(id: string, name: string, taken: Set<string>): string {

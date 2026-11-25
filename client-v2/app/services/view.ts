@@ -37,10 +37,32 @@ interface Stored {
   snapQuantise?: unknown;
   midiPorts?: unknown;
   midiOpened?: unknown;
+  midiClock?: unknown;
 }
 
 /** How tall the phone's track sheet is when it is open: half the screen, or up to the project bar. */
 export type SheetSize = 'half' | 'full';
+
+/**
+ * The MIDI clock setting: off, sent to one output port, or followed from one input port. The ports are
+ * named by the device (`portKey`), not by the id, which changes between sessions. It belongs to the
+ * person's gear and this browser, not to the project.
+ */
+export interface MidiClockSetting {
+  mode: 'off' | 'send' | 'follow';
+  output: string | null;
+  input: string | null;
+}
+
+function readClock(value: unknown): MidiClockSetting {
+  const clock: MidiClockSetting = { mode: 'off', output: null, input: null };
+  if (typeof value !== 'object' || value === null) return clock;
+  const { mode, output, input } = value as Record<string, unknown>;
+  if (mode === 'send' || mode === 'follow') clock.mode = mode;
+  if (typeof output === 'string') clock.output = output;
+  if (typeof input === 'string') clock.input = input;
+  return clock;
+}
 
 /** One MIDI input's setting. */
 export interface MidiPortSetting {
@@ -171,6 +193,15 @@ export default class ViewService extends Service {
   markMidiOpened(): void {
     if (this.midiOpened) return;
     this.midiOpened = true;
+    this.#save();
+  }
+
+  @tracked midiClock: Readonly<MidiClockSetting> = readClock(
+    this.#stored.midiClock,
+  );
+
+  setMidiClock(change: Partial<MidiClockSetting>): void {
+    this.midiClock = { ...this.midiClock, ...change };
     this.#save();
   }
 
@@ -609,6 +640,7 @@ export default class ViewService extends Service {
           snapQuantise: this.snapQuantise,
           midiPorts: this.midiPorts,
           midiOpened: this.midiOpened,
+          midiClock: this.midiClock,
           // (only a phone remembers whether the footer was open: elsewhere it starts open)
           sheetOpen: this.phone ? this.opened : this.#stored.sheetOpen,
         }),
