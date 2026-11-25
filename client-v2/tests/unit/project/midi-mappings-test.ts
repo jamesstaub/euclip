@@ -78,7 +78,7 @@ module('Unit | Project | schema 9: MIDI mappings', function () {
   test('mappings travel with an exported file and an import', async function (assert) {
     const doc = { ...arrayDefaultProject(), midiMappings: [MAPPING] };
     const file = await buildExport(doc, new MemoryFiles());
-    const back = parseEuclipFile(JSON.stringify(file));
+    const back = parseEuclipFile(file);
     assert.deepEqual(back.doc.midiMappings, [MAPPING]);
   });
 });

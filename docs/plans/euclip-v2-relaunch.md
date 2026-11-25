@@ -102,7 +102,7 @@ The aim is to finish the instrument and to freeze what other people's projects w
   - the script API: function names and options;
   - the pending cracked-up renames: `bus.chain()` becomes send or branch, and `to(null)` becomes detach;
   - whether a pattern mini-language goes in the grid (section 9);
-  - the `.euclip` file format;
+  - the `.euclip` file format (a zip of `project.json` and the sounds, file version 2; version 1 JSON files still import);
   - the snapshot and arrangement model in section 6a, including whether scripts are ever part of it;
   - the track preset format;
   - the signal-chain toolbar icon pass.

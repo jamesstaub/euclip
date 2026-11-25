@@ -40,7 +40,8 @@
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
     "acorn": "^8.19.0",
-    "cracked-up": "file:../../cracked-up"
+    "cracked-up": "file:../../cracked-up",
+    "fflate": "0.8.2"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

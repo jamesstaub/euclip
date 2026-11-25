@@ -1,4 +1,5 @@
 import { module, test } from 'qunit';
+import { strFromU8, unzipSync } from 'fflate';
 import { setupTest } from 'client-v2/tests/helpers';
 import { defaultProject } from 'client-v2/project/default-project';
 import {
@@ -209,16 +210,24 @@ module('Unit | Service | many projects', function (hooks) {
     };
     project.doc = withFile;
     const file = await project.exportFile();
-    assert.strictEqual(file.format, 'euclip-project');
-    assert.strictEqual(file.version, EUCLIP_FILE_VERSION);
+    const manifest = JSON.parse(
+      strFromU8(unzipSync(file)['project.json']!),
+    ) as {
+      format: string;
+      version: number;
+      project: { samples: Record<string, { url?: string }> };
+      sounds: Array<{ id: string }>;
+    };
+    assert.strictEqual(manifest.format, 'euclip-project');
+    assert.strictEqual(manifest.version, EUCLIP_FILE_VERSION);
     assert.strictEqual(
-      file.sounds.length,
+      manifest.sounds.length,
       1,
       'only the person’s own sound is embedded',
     );
-    assert.strictEqual(file.sounds[0]?.id, 'f-mine');
+    assert.strictEqual(manifest.sounds[0]?.id, 'f-mine');
     assert.strictEqual(
-      file.project.samples['kick']?.url,
+      manifest.project.samples['kick']?.url,
       '/samples/kick.wav',
       'built-ins stay references',
     );
@@ -227,7 +236,7 @@ module('Unit | Service | many projects', function (hooks) {
     assert.ok(before);
     // the other machine: nothing on its shelf
     const other = setup(this.owner);
-    const id = await other.importFile(JSON.stringify(file));
+    const id = await other.importFile(file);
     assert.notStrictEqual(id, 'p-none');
     assert.strictEqual(other.doc.name, 'Travels');
     const key = other.doc.samples['snap']?.file;
@@ -237,7 +246,7 @@ module('Unit | Service | many projects', function (hooks) {
     assert.strictEqual(stored?.name, 'snap.wav');
 
     // importing it again: a second project, and the sound is not on the shelf twice
-    await other.importFile(JSON.stringify(file));
+    await other.importFile(file);
     assert.strictEqual((await other.files.list()).length, 1);
     assert.strictEqual(
       (await other.projects()).length,
@@ -272,7 +281,7 @@ module('Unit | Service | many projects', function (hooks) {
         await refused(
           JSON.stringify({
             format: 'euclip-project',
-            version: 2,
+            version: 3,
             project: defaultProject(),
             sounds: [],
           }),
@@ -312,10 +321,9 @@ module('Unit | Service | many projects', function (hooks) {
   test('embedded sounds already on the shelf are not added again (same name and size and bytes)', async function (assert) {
     const files = new MemoryFiles();
     await files.put('f-old', { bytes: BYTES, name: 'a.wav', type: '' });
-    const data = btoa(String.fromCharCode(...new Uint8Array(BYTES)));
     const keys = await shelveEmbedded(
       [
-        { id: 'x', name: 'a.wav', type: '', size: 8, added: 0, data },
+        { id: 'x', name: 'a.wav', type: '', size: 8, added: 0, bytes: BYTES },
         // same name and size, other bytes: a different sound
         {
           id: 'y',
@@ -323,7 +331,7 @@ module('Unit | Service | many projects', function (hooks) {
           type: '',
           size: 8,
           added: 0,
-          data: btoa('abcdefgh'),
+          bytes: new TextEncoder().encode('abcdefgh').buffer,
         },
       ],
       files,
@@ -366,9 +374,9 @@ module('Unit | Service | snapshots in files', function (hooks) {
     };
     project.apply({ type: 'addSnapshot', snapshot });
     const file = await project.exportFile();
-    assert.deepEqual(file.project.snapshots, [snapshot]);
+    assert.deepEqual(parseEuclipFile(file).doc.snapshots, [snapshot]);
     const other = this.owner.lookup('service:project');
-    await other.importFile(JSON.stringify(file));
+    await other.importFile(file);
     assert.deepEqual(other.doc.snapshots, [snapshot], 'imported');
     const copy = await other.duplicateProject(other.currentId);
     assert.deepEqual(
@@ -395,9 +403,9 @@ module('Unit | Service | arrangement in files', function (hooks) {
     project.apply({ type: 'setArrangementLoop', loop: false });
     const arrangement = project.doc.arrangement;
     const file = await project.exportFile();
-    assert.deepEqual(file.project.arrangement, arrangement);
+    assert.deepEqual(parseEuclipFile(file).doc.arrangement, arrangement);
     const other = this.owner.lookup('service:project');
-    await other.importFile(JSON.stringify(file));
+    await other.importFile(file);
     assert.deepEqual(other.doc.arrangement, arrangement, 'imported');
     const copy = await other.duplicateProject(other.currentId);
     assert.deepEqual(

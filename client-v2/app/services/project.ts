@@ -9,7 +9,6 @@ import {
   parseEuclipFile,
   shelveEmbedded,
   withShelfKeys,
-  type EuclipFile,
 } from 'client-v2/project/file';
 import {
   applyOperation,
@@ -384,15 +383,15 @@ export default class ProjectService extends Service {
   }
 
   /**
-   * The project as a `.euclip` file's content: the document and the person's own sounds it uses.
+   * The project as a `.euclip` file's bytes (a zip): the document and the person's own sounds it uses.
    * (What is not yet written is in it: it is the open document.)
    */
-  exportFile(): Promise<EuclipFile> {
+  exportFile(): Promise<Uint8Array> {
     return buildExport(this.doc, this.files);
   }
 
   /**
-   * Reads a `.euclip` file's text into a NEW project (never over one) and opens it; its embedded sounds
+   * Reads a `.euclip` file's bytes (a zip, or the older JSON text) into a NEW project (never over one) and opens it; its embedded sounds
    * join the shelf unless the shelf has them. Throws an ImportError for a file that cannot be used.
    *
    * It is somebody's script, stored and opened like any project: this adds nothing that runs it any
@@ -401,8 +400,8 @@ export default class ProjectService extends Service {
    * projects exists (docs/plans/euclip-sandbox-only-in-collaboration), this is where its scripts would
    * be opened in the sandbox instead of directly: mark the new record as foreign here.
    */
-  async importFile(text: string): Promise<string> {
-    const { doc, sounds } = parseEuclipFile(text);
+  async importFile(file: Uint8Array | string): Promise<string> {
+    const { doc, sounds } = parseEuclipFile(file);
     const keys = await shelveEmbedded(sounds, this.files);
     await this.#settle();
     return this.#addAndOpen(withShelfKeys(doc, keys));

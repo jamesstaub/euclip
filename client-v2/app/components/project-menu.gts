@@ -252,8 +252,8 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
   exportFile = (): Promise<void> =>
     this.#run(async () => {
       const file = await this.project.exportFile();
-      const blob = new Blob([JSON.stringify(file)], {
-        type: 'application/json',
+      const blob = new Blob([file as BlobPart], {
+        type: 'application/zip',
       });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -277,7 +277,7 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
     if (!file) return Promise.resolve();
     return this.#run(async () => {
       try {
-        await this.project.importFile(await file.text());
+        await this.project.importFile(new Uint8Array(await file.arrayBuffer()));
       } catch (error) {
         this.message =
           error instanceof ImportError
