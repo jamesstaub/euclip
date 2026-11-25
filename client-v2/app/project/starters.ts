@@ -142,6 +142,12 @@ function synthLine(): ProjectDocument {
  * number the sound lists show). A slider of its own, `pick`, is the number of the one the steps play: a
  * value kept in the project like any control's. No sound is stored for the samplers: the script's own
  * choice is what plays (a sound picked in a waveform editor would take over for that sampler).
+ *
+ * "start all", "end all" and "loop all" are controls on the selector `sampler`, which matches every
+ * sampler: one control, one value, applied to each of them (in seconds, as the sampler's own start and
+ * end are). Because they own those parameters, each waveform editor's start, end and loop are these same
+ * controls: moving a handle in any editor moves them for all. "choke" is a switch of its own that the
+ * steps read: on, a step ends the sounding voices of the other samplers at its own time.
  */
 const ROTATION_SCRIPT = `// Chain: a sampler for every sound of the project (sounds() lists them, 0 first)
 sounds().forEach((name, i) => {
@@ -157,6 +163,14 @@ const pick = slider('pick', {
   default: 0,
 });
 
+// One control for every sampler: the selector 'sampler' matches them all
+slider('sampler', 'start', { label: 'start all' });
+slider('sampler', 'end', { label: 'end all' });
+toggle('sampler', 'loop', { label: 'loop all' });
+
+// Choke: when on, a step stops the other samplers' voices, at the step's time, before its own sound
+const choke = toggle('choke', { label: 'choke', default: false });
+
 // The one waveform editor shows the sampler the slider has chosen (on each step, the one it plays)
 const wave = waveform('sampler');
 const follow = (n) => wave.show('#hit' + Math.round(n));
@@ -170,7 +184,11 @@ __.transport.sequence(
   (ev) => {
     if (ev.value) {
       follow(pick.value);
-      __('#hit' + Math.round(pick.value)).trigger();
+      const n = Math.round(pick.value);
+      if (choke.value) {
+        sounds().forEach((_, i) => i !== n && __('#hit' + i).release({ at: ev.time }));
+      }
+      __('#hit' + n).trigger();
     }
   },
 );

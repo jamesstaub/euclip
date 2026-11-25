@@ -40,7 +40,7 @@ export const STARTER_TEXTS = {
   'sound-rotation': {
     name: 'Sound rotation',
     description:
-      'A sampler for every sound of the project, made in a loop from sounds(); a slider chooses which one the steps play.',
+      'A sampler for every sound of the project, made in a loop from sounds(); a slider chooses which one the steps play. Start all, end all and loop all each set one control for every sampler at once, and choke makes a step silence the other samplers, like a hi-hat group.',
   },
   'effects-chain': {
     name: 'Effects chain',
