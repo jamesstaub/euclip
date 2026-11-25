@@ -3,6 +3,8 @@ import { modifier } from 'ember-modifier';
 export interface SelectOption {
   value: string;
   label: string;
+  /** what a screen reader says for the option, when its text is not what should be said */
+  speech?: string;
 }
 
 export interface SelectOptionsSignature {
@@ -26,14 +28,17 @@ const built = new WeakMap<HTMLSelectElement, string>();
  * options is really different, and the value is set only when it is not already that.
  */
 export default modifier<SelectOptionsSignature>((select, [options, value]) => {
-  const key = JSON.stringify(options.map(({ value: v, label }) => [v, label]));
+  const key = JSON.stringify(
+    options.map(({ value: v, label, speech }) => [v, label, speech]),
+  );
   if (built.get(select) !== key) {
     built.set(select, key);
     select.replaceChildren(
-      ...options.map(({ value: v, label }) => {
+      ...options.map(({ value: v, label, speech }) => {
         const option = select.ownerDocument.createElement('option');
         option.value = v;
         option.textContent = label;
+        if (speech !== undefined) option.setAttribute('aria-label', speech);
         return option;
       }),
     );

@@ -32,7 +32,7 @@ import {
   type LibraryFile,
   type LibraryFolder,
 } from 'client-v2/library/client';
-import { MAX_FILE_TEXT } from 'client-v2/project/pool';
+import { MAX_FILE_TEXT, SOUND_INDEX_SPEECH } from 'client-v2/project/pool';
 import type { ShelfEntry } from 'client-v2/project/storage';
 import type { PoolEntry, SoundRef } from 'client-v2/services/audio';
 import type AudioService from 'client-v2/services/audio';
@@ -77,6 +77,8 @@ interface Row {
   detail?: string;
   /** the project sound this already is, when it is one */
   inProject?: string;
+  /** that sound's place in the pool, from 0: what `sounds()[n]` is in a script */
+  poolIndex?: number;
   /** where the project uses it, shortly: "T1, T3" */
   usedBy?: string;
   /** ...and in full: "Used by Track 1, Track 3" */
@@ -290,6 +292,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
       ...(entry
         ? {
             inProject: entry.name,
+            poolIndex: entry.index,
             usedBy: used(entry),
             usedFull: usedFull(entry),
           }
@@ -308,6 +311,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
         name: entry.name,
         sound: { kind: 'project', name: entry.name },
         inProject: entry.name,
+        poolIndex: entry.index,
         usedBy: used(entry),
         usedFull: usedFull(entry),
         entry,
@@ -330,6 +334,7 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
           ...(entry
             ? {
                 inProject: entry.name,
+                poolIndex: entry.index,
                 usedBy: used(entry),
                 usedFull: usedFull(entry),
               }
@@ -1521,7 +1526,15 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                     {{on "blur" (fn this.commitShelfRename row)}}
                   />
                 {{else}}
-                  <span class="sound-row__title truncate">{{row.name}}{{#if
+                  <span class="sound-row__title truncate">{{#if row.entry}}<span
+                        class="sound-row__index"
+                        aria-hidden="true"
+                        data-test-sound-index
+                      >{{row.poolIndex}}</span><span
+                        class="sr-only"
+                      >{{soundSpeech row.name row.poolIndex}}</span><span
+                        aria-hidden="true"
+                      >{{row.name}}</span>{{else}}{{row.name}}{{/if}}{{#if
                       (this.isChosen row)
                     }}<span class="sr-only">, selected</span>{{/if}}</span>
                 {{/if}}
@@ -1554,7 +1567,9 @@ export default class SoundBrowser extends Component<SoundBrowserSignature> {
                     {{row.detail}}
                     {{#if row.inProject}}
                       {{#if row.detail}}·{{/if}}
-                      in project as ‘{{row.inProject}}’{{#if row.usedBy}}
+                      in project as ‘{{row.inProject}}’
+                      <span data-test-sound-pool-number>· sound
+                        {{row.poolIndex}}</span>{{#if row.usedBy}}
                         · in
                         {{row.usedBy}}{{/if}}
                     {{/if}}
@@ -1714,6 +1729,11 @@ function usedFull(entry: PoolEntry): string {
   return entry.uses.length > 0
     ? `Used by ${entry.uses.map((use) => use.label).join(', ')}`
     : 'Not used by any track';
+}
+
+/** A project sound's name and its number, as a screen reader says them. */
+function soundSpeech(name: string, index: number | undefined): string {
+  return index === undefined ? name : SOUND_INDEX_SPEECH(name, index);
 }
 
 function from(entry: PoolEntry): string {

@@ -382,6 +382,16 @@
   font-family: var(--font-mono);
 }
 
+/* a project sound's place in the pool (what sounds()[n] is): one width, figures as wide as each other */
+.sound-row__index {
+  display: inline-block;
+  min-inline-size: 3ch;
+  margin-inline-end: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  opacity: 0.6;
+}
+
 .sound-row__detail {
   /* (there, a line high, whether or not there is anything to say: the name does not move when there is) */
   min-block-size: 1lh;

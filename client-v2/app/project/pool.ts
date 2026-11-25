@@ -155,3 +155,27 @@ export function usesOf(doc: ProjectDocument, name: string): SoundUse[] {
   }
   return uses;
 }
+
+// --- The number of a sound in the pool ---------------------------------------------------------------
+
+/** What a script's `sounds()[n]` calls a sound: its place in the pool, from 0. Said where sounds are listed. */
+export const SOUND_INDEX_SPEECH = (name: string, index: number): string =>
+  `${name}, sound ${index}`;
+
+/** The number as a pool list shows it, in a menu: plain text, padded to the width of the largest number. */
+const FIGURE_SPACE = '\u2007';
+const NUMBER_GAP = '\u00a0\u00a0';
+
+/**
+ * A sound's menu text with its pool number in front: `0  kick`. The number is padded with figure
+ * spaces (as wide as a digit) to the width of the last number the pool has, so the names line up in a
+ * menu of plain text; the two spaces after it are not collapsed.
+ */
+export function indexedLabel(
+  index: number,
+  label: string,
+  count: number,
+): string {
+  const width = String(Math.max(0, count - 1)).length;
+  return `${String(index).padStart(width, FIGURE_SPACE)}${NUMBER_GAP}${label}`;
+}

@@ -1210,6 +1210,34 @@ module('Integration | Component | waveform', function (hooks) {
       .includesText('every track that plays it shares them');
   });
 
+  test('the sound menu numbers each project sound by its place in the pool, as sounds()[n] has it', async function (assert) {
+    await open();
+    const options = [
+      ...find('[data-test-sound-select]')!.querySelectorAll('option'),
+    ].filter((option) => option.value in project.doc.samples);
+    const names = Object.keys(project.doc.samples);
+    assert.deepEqual(
+      options.map((option) => option.value),
+      names,
+      'in pool order',
+    );
+    options.forEach((option, index) => {
+      assert.true(
+        option.textContent.startsWith(`${index}\u00a0\u00a0${names[index]!}`),
+        `${names[index]}: "${option.textContent}"`,
+      );
+      assert.strictEqual(
+        option.getAttribute('aria-label'),
+        `${names[index]!}, sound ${index}`,
+      );
+    });
+    // Browse… is not a sound
+    const browse = [
+      ...find('[data-test-sound-select]')!.querySelectorAll('option'),
+    ].at(-1)!;
+    assert.false(/^\s*\d/.test(browse.textContent));
+  });
+
   test('the menus keep their options: drawing the editor again does not make them anew', async function (assert) {
     await open();
     const options = (selector: string): Element[] => [

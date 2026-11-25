@@ -2,10 +2,12 @@ import { module, test } from 'qunit';
 import { defaultProject } from 'client-v2/project/default-project';
 import { applyOperation } from 'client-v2/project/operations';
 import {
+  indexedLabel,
   nameOfSource,
   nameProblem,
   renameInScript,
   sampleNameFor,
+  SOUND_INDEX_SPEECH,
   sourceId,
   usesOf,
 } from 'client-v2/project/pool';
@@ -145,5 +147,12 @@ module('Unit | Project | pool', function () {
       doc.samples['loop']!.slices,
       'the other keeps its own',
     );
+  });
+
+  test('a sound’s pool number is plain text before its name, padded to one width, and said as "name, sound n"', function (assert) {
+    assert.strictEqual(indexedLabel(0, 'kick', 6), '0\u00a0\u00a0kick');
+    assert.strictEqual(indexedLabel(2, 'hat', 12), '\u20072\u00a0\u00a0hat');
+    assert.strictEqual(indexedLabel(11, 'hat', 12), '11\u00a0\u00a0hat');
+    assert.strictEqual(SOUND_INDEX_SPEECH('kick', 0), 'kick, sound 0');
   });
 });

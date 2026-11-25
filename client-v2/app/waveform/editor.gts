@@ -44,7 +44,11 @@ import cssVars from 'client-v2/modifiers/css-vars';
 import selectOptions, {
   type SelectOption,
 } from 'client-v2/modifiers/select-options';
-import { MAX_FILE_TEXT } from 'client-v2/project/pool';
+import {
+  indexedLabel,
+  MAX_FILE_TEXT,
+  SOUND_INDEX_SPEECH,
+} from 'client-v2/project/pool';
 import type AudioService from 'client-v2/services/audio';
 import type { PoolEntry } from 'client-v2/services/audio';
 import type ProjectService from 'client-v2/services/project';
@@ -1815,7 +1819,8 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
   get soundChoices(): readonly SelectOption[] {
     const sounds = this.pool.map((entry) => ({
       value: entry.name,
-      label: poolLabel(entry),
+      label: indexedLabel(entry.index, poolLabel(entry), this.pool.length),
+      speech: SOUND_INDEX_SPEECH(entry.name, entry.index),
     }));
     return [
       ...(this.sound ? [] : [{ value: '', label: 'no sound chosen' }]),

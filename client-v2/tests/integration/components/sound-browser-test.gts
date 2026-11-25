@@ -133,7 +133,7 @@ module('Integration | Component | sound-browser', function (hooks) {
     assert.dom('[data-test-pool-notice]').includesText("now plays 'snare_2'");
     assert
       .dom('[data-test-sound-row="snare.wav"] [data-test-sound-detail]')
-      .includesText('in project as ‘snare_2’ · in T1');
+      .includesText('in project as ‘snare_2’ · sound 6 · in T1');
     assert
       .dom('[data-test-sound-add="snare.wav"]')
       .doesNotExist('it is in already');
@@ -170,6 +170,44 @@ module('Integration | Component | sound-browser', function (hooks) {
     assert
       .dom('[data-test-sound-row="hat_2"] [data-test-sound-detail]')
       .includesText('library');
+  });
+
+  test('This project numbers its sounds by their place in the pool; a library row says the number of the sound it is in the project', async function (assert) {
+    await show();
+    await click('[data-test-sounds-tab="project"]');
+    const names = Object.keys(project.doc.samples);
+    const numbers = findAll('[data-test-sound-row]').map((row) => ({
+      name: row.getAttribute('data-test-sound-row'),
+      index: row.querySelector('[data-test-sound-index]')?.textContent?.trim(),
+    }));
+    assert.deepEqual(
+      numbers,
+      names.map((name, index) => ({ name, index: String(index) })),
+    );
+    assert
+      .dom('[data-test-sound-row="snare"] .sr-only')
+      .hasText('snare, sound 1');
+    assert.dom('[data-test-sound-row="snare"]').includesText('1');
+
+    // a sound added goes on the end, and gets the next number
+    await click('[data-test-sounds-tab="library"]');
+    await click('[data-test-sound-folder="samples"]');
+    await click('[data-test-sound-add="hat.wav"]');
+    await click('[data-test-sounds-tab="project"]');
+    const last = findAll('[data-test-sound-row]').at(-1)!;
+    assert.dom('[data-test-sound-index]', last).hasText(String(names.length));
+
+    // a library row that is in the project says which number; one that is not says none
+    await click('[data-test-sounds-tab="library"]');
+    assert
+      .dom('[data-test-sound-row="hat.wav"] [data-test-sound-pool-number]')
+      .includesText(`sound ${names.length}`);
+    assert
+      .dom('[data-test-sound-row="kick.wav"] [data-test-sound-pool-number]')
+      .doesNotExist(
+        'kick.wav is not a sound of the project (the built-in one is another source)',
+      );
+    assert.dom('[data-test-sound-row] [data-test-sound-index]').doesNotExist();
   });
 
   test('Hear plays one sound at a time and changes nothing; a sound that cannot be fetched says so, with Retry', async function (assert) {
