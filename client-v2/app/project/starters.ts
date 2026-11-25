@@ -137,6 +137,64 @@ function synthLine(): ProjectDocument {
   ]);
 }
 
+/**
+ * A sampler for every sound of the project, made in a loop from `sounds()` (ids hit0, hit1, ... by the
+ * number the sound lists show). A slider of its own, `pick`, is the number of the one the steps play: a
+ * value kept in the project like any control's. No sound is stored for the samplers: the script's own
+ * choice is what plays (a sound picked in a waveform editor would take over for that sampler).
+ */
+const ROTATION_SCRIPT = `// Chain: a sampler for every sound of the project (sounds() lists them, 0 first)
+sounds().forEach((name, i) => {
+  __().sampler({ id: 'hit' + i, buffer: name }).to('channel');
+});
+
+// Controls: which sampler the steps play
+const pick = slider('pick', {
+  label: 'sound',
+  min: 0,
+  max: Math.max(1, sounds().length - 1),
+  step: 1,
+  default: 0,
+});
+
+// The one waveform editor shows the sampler the slider has chosen (on each step, the one it plays)
+const wave = waveform('sampler');
+const follow = (n) => wave.show('#hit' + Math.round(n));
+follow(pick.value);
+pick.onChange(follow);
+
+// Sequences: each step plays the sampler the slider has chosen (its lane can choose one per step)
+__.transport.sequence(
+  'steps',
+  { steps: 16, step: '1/16' },
+  (ev) => {
+    if (ev.value) {
+      follow(pick.value);
+      __('#hit' + Math.round(pick.value)).trigger();
+    }
+  },
+);
+
+stepGrid('steps');
+`;
+
+function soundRotation(): ProjectDocument {
+  return project('sound-rotation', 116, [
+    withPattern(
+      {
+        id: 't-rotation',
+        name: 'rotation',
+        script: ROTATION_SCRIPT,
+        level: 1,
+        pan: 0,
+        values: emptyValues(),
+      },
+      'steps',
+      [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1],
+    ),
+  ]);
+}
+
 const ECHO_CHAIN = `  .lowpass({ id: 'filter', frequency: 8000, q: 1 })
   .tapedelay({ id: 'echo', time: 0.375, feedback: 0.45, mix: 0.3 })
   .reverb({ id: 'room', mix: 0.3 })
@@ -221,5 +279,6 @@ export const STARTERS: readonly Starter[] = [
   { id: 'drum-machine', build: drumMachine },
   { id: 'sliced-break', build: slicedBreak },
   { id: 'synth-line', build: synthLine },
+  { id: 'sound-rotation', build: soundRotation },
   { id: 'effects-chain', build: effectsChain },
 ];

@@ -37,6 +37,11 @@ export const STARTER_TEXTS = {
     description:
       'A bass line on a synth with a note on each step, a filter lane, and a kick.',
   },
+  'sound-rotation': {
+    name: 'Sound rotation',
+    description:
+      'A sampler for every sound of the project, made in a loop from sounds(); a slider chooses which one the steps play.',
+  },
   'effects-chain': {
     name: 'Effects chain',
     description:

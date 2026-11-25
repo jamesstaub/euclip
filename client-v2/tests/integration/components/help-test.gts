@@ -30,7 +30,7 @@ module('Integration | Welcome and tour', function (hooks) {
     assert.dom('[data-test-welcome]').exists();
     assert.dom('[role="dialog"]').hasAttribute('aria-modal', 'true');
     assert.dom('[data-test-welcome-tour]').isFocused();
-    assert.dom('[data-test-welcome-starter]').exists({ count: 4 });
+    assert.dom('[data-test-welcome-starter]').exists({ count: 5 });
     const stored = JSON.parse(
       window.localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}',
     ) as { welcomeSeen?: boolean };
@@ -202,7 +202,7 @@ module('Integration | Script reference', function (hooks) {
     assert
       .dom('[data-test-reference-entry]')
       .exists({ count: REFERENCE_FUNCTIONS.length });
-    assert.dom('[data-test-reference-section]').exists({ count: 4 });
+    assert.dom('[data-test-reference-section]').exists({ count: 5 });
     assert
       .dom(
         '[data-test-reference-section="controls"] [data-test-reference-entry]',
