@@ -31,7 +31,7 @@ export const TOUR_STEP_TEXTS = {
   },
   view: {
     title: 'Sequence, Signal and Song',
-    body: 'What the stage shows. Sequence shows each track’s steps. Signal shows the chain of nodes the sound passes through. Song shows the song’s sections and snapshots; a violet mark on its tab says song mode is on, where Play walks the sections. A snapshot recalled by hand puts you back in snapshot mode.',
+    body: 'What the stage shows. Sequence shows each track’s steps. Signal shows the chain of nodes the sound passes through. Song shows the song’s sections and snapshots. At the right is the song box: its toggle sets song mode, where Play walks the sections (a violet mark on the Song tab says it is on), and in snapshot mode its arrows step through the snapshots and its cameras save them. A snapshot recalled by hand puts you back in snapshot mode.',
   },
   script: {
     title: 'The script',

@@ -173,7 +173,7 @@ module('Integration | Component | signal chain', function (hooks) {
      * main output's too, is on screen between the project bar and the footer.
      */
     function roomy(): void {
-      (find('[data-test-rows-view]') as HTMLElement).style.display = 'none';
+      (find('.stage-tabs') as HTMLElement).style.display = 'none';
     }
 
     /** The pictures are watched for being on screen, which is told a moment after they are drawn. */

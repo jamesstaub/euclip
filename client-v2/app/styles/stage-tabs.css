@@ -1,15 +1,36 @@
 /*
  * The stage's tabs (components/stage-tabs.gts): Sequence, Signal, Song, at the top of the stage, over the
  * track rows or the song view. A strip in the stage's own colour; the chosen tab is filled yellow, as a
- * pressed toggle is elsewhere (the transport's song toggle), and the others are quiet until hovered.
+ * pressed toggle is elsewhere (the song box's), and the others are quiet until hovered. At the right end is the
+ * song box (song-box.css): tabs on the left, the box on the right, one row at every width. The bar is a
+ * container: when the full box does not fit beside the three tabs it is the toggle and one button, and when
+ * even that does not fit with the tabs' icons (320px) the tabs are their words only.
  */
 .stage-tabs {
+  /* the song box beside the tabs asks this bar how much room there is (components/song-box.gts) */
+  container: stage-bar / inline-size;
+
+  /* above the track list below it: the song box's menu opens down over it */
+  position: relative;
+  z-index: var(--layer-menu);
   display: flex;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-1) var(--space-2);
   border-block-end: var(--border-width-2) solid var(--near-black);
   background: var(--surface-panel);
+}
+
+.stage-tabs__list {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+/* the song box: at the right end */
+.stage-tabs__song {
+  margin-inline-start: auto;
 }
 
 .stage-tab {
@@ -66,14 +87,40 @@
   margin-inline: -0.25rem;
 }
 
-/* the phone: the three share the width, each a third of it */
+/* narrower than the three tabs, with their icons, and the collapsed box: the tabs are their words */
+@container stage-bar (width < 30rem) {
+  .stage-tab .icon {
+    display: none;
+  }
+
+  .stage-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: var(--space-2);
+  }
+
+  .stage-tabs__list {
+    flex: 1 1 auto;
+  }
+}
+
+/* the phone: the three share the width the box leaves, each by its words */
 [data-phone="true"] .stage-tabs {
-  gap: 0;
+  gap: var(--space-1);
   padding: 0;
 
+  & .stage-tabs__list {
+    flex: 1 1 auto;
+    gap: 0;
+  }
+
   & .stage-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     justify-content: center;
     padding-inline: var(--space-1);
+  }
+
+  & .stage-tabs__song {
+    margin-inline-end: var(--space-1);
   }
 }

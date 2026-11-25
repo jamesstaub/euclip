@@ -1,0 +1,158 @@
+/*
+ * The song box (components/song-box.gts), at the right end of the stage tabs' bar, left to right: the mode
+ * toggle, the spot, and two camera buttons (new snapshot, update). A compact box, the height of a tab, with a
+ * light 1px border and 1rem icons. One box of one width in song mode and in snapshot mode and in every state:
+ * the spot is a fixed width and what it holds fills it, and the camera buttons are dimmed, not removed, in
+ * song mode.
+ *
+ * Every control is --target-min square at least (2rem; 2.75rem on a coarse pointer), as the tabs are: what is
+ * smaller than that is the drawing (the icons, the type), not the place that can be pressed. The border is an
+ * outline drawn over the box's edge, so it takes none of that room.
+ *
+ * The toggle: on (filled with the song colour) is song mode; off is the plain look of the buttons beside it,
+ * with the same icon. With no section to play it is dimmed and inert.
+ *
+ * The spot: in song mode, the readout of where the song is (not interactive; violet on the bar's dark, 5:1);
+ * in snapshot mode, a stepper: previous, the current snapshot's letter (a small mark beside it when changed
+ * since), next. Under the bar's breakpoint (a container query on .stage-tabs, see stage-tabs.css) the stepper
+ * and the cameras are one button that opens a menu.
+ */
+.song-box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--target-min);
+  outline: var(--border-width-1) solid var(--gray);
+  outline-offset: calc(-1 * var(--border-width-1));
+  color: var(--text-on-dark);
+}
+
+.song-box__toggle,
+.song-box__step,
+.song-box__cam {
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  padding: 0;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+.song-box__toggle {
+  border-inline-end: var(--border-width-1) solid var(--mid-gray);
+
+  &[aria-pressed="true"] {
+    background: var(--song);
+    color: var(--text-on-song);
+  }
+
+  /* on, a hover darkens the violet: the grey of an unpressed hover would read as off */
+  @media (hover: hover) {
+    &[aria-pressed="true"]:not(:disabled):hover {
+      background: color-mix(in srgb, var(--song), var(--near-black) 18%);
+    }
+  }
+}
+
+.song-box__spot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  inline-size: calc(2 * var(--target-min) + 1.75rem);
+  block-size: var(--target-min);
+}
+
+.song-box__where {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  color: var(--song);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.song-box__stepper {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.song-box__step--prev .icon {
+  transform: scaleX(-1);
+}
+
+.song-box__current {
+  position: relative;
+  flex: 1;
+  text-align: center;
+}
+
+.song-box__letter {
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-bold);
+}
+
+/* there in every state (hidden when nothing changed), so the letter does not move */
+.song-box__changed {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0.0625rem;
+  font-size: 0.625rem;
+  line-height: 1;
+  visibility: hidden;
+}
+
+.song-box__current[data-changed="true"] .song-box__changed {
+  visibility: visible;
+}
+
+.song-box__cam {
+  border-inline-start: var(--border-width-1) solid var(--mid-gray);
+}
+
+/* the phone's one button: shown only under the breakpoint below */
+.song-box__snap-menu {
+  display: none;
+}
+
+/*
+ * Too narrow for the whole box beside the three tabs: the toggle and one button of the spot's size. The
+ * stepper and the camera buttons are gone; in snapshot mode the one button (the current letter) opens a menu of
+ * the snapshots, New snapshot and Update; in song mode it is the readout. The question is asked of the
+ * tabs' bar (container "stage-bar", declared in stage-tabs.css), whatever the window is.
+ */
+@container stage-bar (width < 40rem) {
+  .song-box__spot {
+    inline-size: 3rem;
+  }
+
+  .song-box__stepper,
+  .song-box__cam {
+    display: none;
+  }
+
+  .song-box__snap-menu {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+
+    & .popup-menu__button {
+      inline-size: 100%;
+      min-inline-size: 0;
+      min-block-size: var(--target-min);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: var(--font-size-6);
+      text-transform: none;
+    }
+  }
+}

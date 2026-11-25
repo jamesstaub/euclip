@@ -3,12 +3,13 @@ import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import Icon, { type IconName } from 'client-v2/components/icon';
+import SongBox from 'client-v2/components/song-box';
 import type ArrangementService from 'client-v2/services/arrangement';
 import type ViewService from 'client-v2/services/view';
 
 type StageView = ViewService['rowsView'];
 
-/** The stage's three views, each with its word and its icon (the song's is the transport's song toggle's). */
+/** The stage's three views, each with its word and its icon (the song's is the song toggle's). */
 const VIEWS: readonly {
   view: StageView;
   label: string;
@@ -35,7 +36,8 @@ export interface StageTabsSignature {
 /**
  * Tabs at the top of the stage: what it shows. Sequence is every track row's steps, Signal every row's
  * signal chain, Song the song view in place of the rows. One choice for the whole stage; nothing to undo.
- * Tabs in the ARIA sense: one tab stop, the arrow keys (and Home / End) move between them and choose.
+ * Tabs in the ARIA sense: one tab stop, the arrow keys (and Home / End) move between them and choose. The
+ * bar also holds the song box at its right end (components/song-box.gts), outside the tab list.
  */
 export default class StageTabs extends Component<StageTabsSignature> {
   @service declare view: ViewService;
@@ -82,42 +84,45 @@ export default class StageTabs extends Component<StageTabsSignature> {
   <template>
     {{! (a tab's icon is a span with aria-hidden: there is nothing semantic inside the tab) }}
     {{! template-lint-disable no-invalid-interactive require-presentational-children }}
-    <div
-      class="stage-tabs"
-      role="tablist"
-      aria-label="What the stage shows"
-      data-test-rows-view
-      {{on "keydown" this.onKey}}
-      ...attributes
-    >
-      {{#each this.views as |entry|}}
-        <button
-          type="button"
-          class="stage-tab"
-          role="tab"
-          aria-selected={{if (this.isChosen entry.view) "true" "false"}}
-          aria-controls={{STAGE_ID}}
-          aria-label={{this.nameOf entry}}
-          tabindex={{if (this.isChosen entry.view) "0" "-1"}}
-          data-test-rows-view-option={{entry.test}}
-          {{on "click" (fn this.choose entry.view)}}
-        >
-          <Icon
-            @name={{entry.icon}}
-            class={{if entry.wide "stage-tab__icon--wide"}}
-          />
-          <span>{{entry.label}}</span>
-          {{#if (this.isSongTab entry.view)}}
-            {{! always there (hidden when song mode is off), so the tab never changes width }}
-            <span
-              class="stage-tab__beacon"
-              aria-hidden="true"
-              data-on={{if (this.beaconOn entry.view) "true" "false"}}
-              data-test-song-beacon
-            ></span>
-          {{/if}}
-        </button>
-      {{/each}}
+    <div class="stage-tabs" ...attributes>
+      <div
+        class="stage-tabs__list"
+        role="tablist"
+        aria-label="What the stage shows"
+        data-test-rows-view
+        {{on "keydown" this.onKey}}
+      >
+        {{#each this.views as |entry|}}
+          <button
+            type="button"
+            class="stage-tab"
+            role="tab"
+            aria-selected={{if (this.isChosen entry.view) "true" "false"}}
+            aria-controls={{STAGE_ID}}
+            aria-label={{this.nameOf entry}}
+            tabindex={{if (this.isChosen entry.view) "0" "-1"}}
+            data-test-rows-view-option={{entry.test}}
+            {{on "click" (fn this.choose entry.view)}}
+          >
+            <Icon
+              @name={{entry.icon}}
+              class={{if entry.wide "stage-tab__icon--wide"}}
+            />
+            <span>{{entry.label}}</span>
+            {{#if (this.isSongTab entry.view)}}
+              {{! always there (hidden when song mode is off), so the tab never changes width }}
+              <span
+                class="stage-tab__beacon"
+                aria-hidden="true"
+                data-on={{if (this.beaconOn entry.view) "true" "false"}}
+                data-test-song-beacon
+              ></span>
+            {{/if}}
+          </button>
+        {{/each}}
+      </div>
+      {{! the song box: the mode toggle, where the song is, the snapshot buttons }}
+      <SongBox class="stage-tabs__song" />
     </div>
   </template>
 }

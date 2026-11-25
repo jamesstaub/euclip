@@ -7,7 +7,6 @@ import plus from 'client-v2/assets/icons/plus.svg?raw';
 import repeat from 'client-v2/assets/icons/repeat.svg?raw';
 import cameraPlus from 'client-v2/assets/icons/camera-plus.svg?raw';
 import cameraUpdate from 'client-v2/assets/icons/camera-update.svg?raw';
-import snapshotLoop from 'client-v2/assets/icons/snapshot-loop.svg?raw';
 import playSong from 'client-v2/assets/icons/play-song.svg?raw';
 import addBefore from 'client-v2/assets/icons/add-before.svg?raw';
 import addAfter from 'client-v2/assets/icons/add-after.svg?raw';
@@ -68,7 +67,6 @@ const ICONS = {
   plus: inline(plus),
   repeat: inline(repeat),
   playSong: inline(playSong),
-  snapshotLoop: inline(snapshotLoop),
   cameraPlus: inline(cameraPlus),
   cameraUpdate: inline(cameraUpdate),
   addBefore: inline(addBefore),

@@ -720,9 +720,25 @@ module(
   function (hooks) {
     setupApplicationTest(hooks);
 
-    test('one song toggle is in the transport in every view, with no word on it, and none in the Song view', async function (assert) {
+    test('one song toggle is in the stage tabs’ bar in every view (not in the transport), with no word on it, and none in the Song view', async function (assert) {
       await visit('/');
       assert.dom('[data-test-play-song]').exists({ count: 1 });
+      assert
+        .dom('.stage-tabs [data-test-play-song]')
+        .exists('in the tabs’ bar');
+      assert
+        .dom('.stage-tabs .stage-tabs__song')
+        .exists('at the right end, beside the tab list, not inside it');
+      assert.dom('[data-test-rows-view] [data-test-play-song]').doesNotExist();
+      assert
+        .dom('[data-test-transport] [data-test-play-song]')
+        .doesNotExist('not in the transport');
+      assert
+        .dom('[data-test-transport] [data-test-transport-song-box]')
+        .doesNotExist();
+      assert
+        .dom('[data-test-transport] [data-test-transport-snapshot-new]')
+        .doesNotExist();
       assert.dom('[data-test-play-song]').hasText('', 'no visible word');
       assert.dom('[data-test-play-mode]').doesNotExist('no second button');
       assert.dom(MODE).doesNotExist('no Loop | Song switch');
@@ -797,16 +813,16 @@ module(
       assert.strictEqual(
         find('[data-test-play-song]')!.innerHTML,
         off,
-        'the snapshot-mode icon',
+        'the same icon',
       );
       await click('[data-test-play-song]');
       assert
         .dom('[data-test-play-song]')
         .hasAttribute('aria-label', /^Song mode/);
-      assert.notStrictEqual(
+      assert.strictEqual(
         find('[data-test-play-song]')!.innerHTML,
         off,
-        'another icon',
+        'one icon in both states: only the fill changes',
       );
     });
 
@@ -1649,7 +1665,7 @@ module('Acceptance | Song: the transport’s snapshot mode', function (hooks) {
     assert.dom(NEW).isDisabled();
     assert.dom(UPDATE).isDisabled();
     assert.strictEqual(getComputedStyle(find(TOGGLE)!).backgroundColor, VIOLET);
-    const spot = size('.transport__spot');
+    const spot = size('.song-box__spot');
     const newAt = find(NEW)!.getBoundingClientRect().left;
     await click(TOGGLE);
     assert.dom(NEW).isNotDisabled();
@@ -1657,7 +1673,7 @@ module('Acceptance | Song: the transport’s snapshot mode', function (hooks) {
       getComputedStyle(find(TOGGLE)!).backgroundColor,
       VIOLET,
     );
-    assert.deepEqual(size('.transport__spot'), spot);
+    assert.deepEqual(size('.song-box__spot'), spot);
     assert.strictEqual(find(NEW)!.getBoundingClientRect().left, newAt);
   });
 
