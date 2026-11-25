@@ -26,6 +26,8 @@ export const MIDI_STRINGS = {
   cancelLearn: 'Cancel learn MIDI',
   learning: 'Waiting for MIDI…',
   mappedItem: (source: string): string => `MIDI: ${source} · Remove`,
+  /** the heading of a channel strip control's entries in its track row's menu */
+  stripGroup: (what: string): string => `Channel ${what.toLowerCase()} MIDI`,
   menuFor: (what: string): string => `${what} MIDI menu`,
   /** names of targets the panel lists */
   level: 'Level',

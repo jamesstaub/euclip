@@ -250,6 +250,55 @@ module('Integration | MIDI', function (hooks) {
     pad.send(...CC(1, 9, 100));
     assert.strictEqual(project.doc.midiMappings[1]?.target, 'transport:stop');
   });
+  test('Learn MIDI for the channel strip from the track row’s menu (a tap, no right click)', async function (assert) {
+    const { pad } = withPad(this.owner);
+    const project = this.owner.lookup('service:project');
+    await render(<template><AppShell /></template>);
+    const button =
+      '[data-test-track="1"] .track__actions [data-test-menu-button]';
+    const learnAt = (at: number) =>
+      findAll('[data-test-menu-item="Learn MIDI"]')[at]!;
+
+    await click(button);
+    const labels = findAll('[data-test-menu] [role="menu"] *, .menu *').map(
+      (node) => node.textContent?.trim(),
+    );
+    for (const group of ['Level', 'Pan', 'Mute', 'Solo']) {
+      assert.true(
+        labels.includes(`Channel ${group.toLowerCase()} MIDI`),
+        group,
+      );
+    }
+    assert.strictEqual(findAll('[data-test-menu-item="Learn MIDI"]').length, 4);
+
+    // the second is pan: wait for a message, and it is that track's pan
+    await click(learnAt(1));
+    assert.strictEqual(
+      this.owner.lookup('service:midi-map').learning,
+      'strip:t-kick:pan',
+    );
+    pad.send(...CC(1, 10, 64));
+    await settled();
+    assert.strictEqual(project.doc.midiMappings[0]?.target, 'strip:t-kick:pan');
+
+    // mapped: its source and Remove; every part can still be learned again
+    await click(button);
+    assert.dom('[data-test-menu-item="MIDI: CC 10 ch 1 · Remove"]').exists();
+    assert.strictEqual(findAll('[data-test-menu-item="Learn MIDI"]').length, 4);
+    await click('[data-test-menu-item="MIDI: CC 10 ch 1 · Remove"]');
+    assert.deepEqual(project.doc.midiMappings, []);
+
+    // learning can be cancelled from the same menu
+    await click(button);
+    await click(learnAt(3));
+    assert.strictEqual(
+      this.owner.lookup('service:midi-map').learning,
+      'strip:t-kick:solo',
+    );
+    await click(button);
+    await click('[data-test-menu-item="Cancel learn MIDI"]');
+    assert.strictEqual(this.owner.lookup('service:midi-map').learning, null);
+  });
 });
 
 module('Integration | MIDI snapshot cards', function (hooks) {

@@ -8,8 +8,11 @@ import SignalChainPane from 'client-v2/components/signal-chain-pane';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import type { StepGridView } from 'client-v2/audio/runner';
 import { stepGridWidget } from 'client-v2/controls/registry';
+import { STRIP_PARTS, stripTarget } from 'client-v2/midi/mapping';
+import { MIDI_STRINGS } from 'client-v2/midi/strings';
 import type { TrackDocument } from 'client-v2/project/schema';
 import type AudioService from 'client-v2/services/audio';
+import type MidiMapService from 'client-v2/services/midi-map';
 import type SnapshotsService from 'client-v2/services/snapshots';
 import type ViewService from 'client-v2/services/view';
 
@@ -63,6 +66,7 @@ export default class TrackRow extends Component<TrackRowSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
   @service declare snapshots: SnapshotsService;
+  @service('midi-map') declare midiMap: MidiMapService;
 
   @tracked menuOpen = false;
 
@@ -97,6 +101,22 @@ export default class TrackRow extends Component<TrackRowSignature> {
     return this.audio.trackName(this.args.track, this.args.order);
   }
 
+  /**
+   * Learn MIDI for the track's channel strip (level, pan, mute, solo), a group of its own: the strip's
+   * own menu opens by right click, which a finger cannot reliably make. The same entries as there.
+   */
+  get midiItems(): MenuItem[] {
+    const items = this.midiMap.sectionItems(
+      STRIP_PARTS.map((part) => ({
+        name: MIDI_STRINGS.stripGroup(MIDI_STRINGS[part]),
+        target: stripTarget(this.args.track.id, part),
+      })),
+    );
+    return items.map((item, at) =>
+      at === 0 ? { ...item, separated: true } : item,
+    );
+  }
+
   get menuItems(): MenuItem[] {
     return [
       {
@@ -113,6 +133,7 @@ export default class TrackRow extends Component<TrackRowSignature> {
         label: 'Duplicate',
         onSelect: () => this.args.onDuplicate(this.args.track),
       },
+      ...this.midiItems,
       {
         label: 'Remove',
         separated: true,
