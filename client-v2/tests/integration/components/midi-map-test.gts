@@ -90,7 +90,7 @@ module('Integration | MIDI map mode', function (hooks) {
       .allControls('t-kick')
       .find((control) => control.key === CUTOFF)?.value;
 
-  test('entering and leaving: the project menu item, the panel toggle, Esc and Done', async function (assert) {
+  test('entering and leaving: the project menu’s switch (the menu stays open), the panel toggle, Esc and Done', async function (assert) {
     const { asked } = withPad(this.owner);
     const map = this.owner.lookup('service:midi-map');
     await render(<template><AppShell /></template>);
@@ -98,42 +98,74 @@ module('Integration | MIDI map mode', function (hooks) {
     assert.dom('[data-test-midi-map]').doesNotExist();
     assert.dom('[data-test-midi-map-bar]').doesNotExist();
 
-    // from the menu, without opening the panel
+    // from the menu, without opening the panel: a switch in place
     await click('[data-test-project-menu-button]');
-    await click('[data-test-midi-map-menu]');
+    const item = '[data-test-midi-map-menu]';
+    assert.dom(item).hasAttribute('role', 'switch');
+    assert.dom(item).hasAria('checked', 'false');
+    await click(item);
     assert.true(map.mapMode);
     assert.strictEqual(asked(), 1, 'entering is a gesture: it asks');
-    assert
-      .dom('[data-test-project-panel]')
-      .doesNotExist('the menu got out of the way');
+    assert.dom('[data-test-project-panel]').exists('the menu stays open');
+    assert.dom(item).hasAria('checked', 'true');
+    assert.strictEqual(
+      document.activeElement,
+      find(item),
+      'and keeps the focus',
+    );
     assert.dom('[data-test-midi-map-bar]').hasText('MIDI map Done');
+    assert
+      .dom('[data-test-project-menu-button]')
+      .hasAttribute('data-midi-map', 'on');
     assert.dom(document.documentElement).hasAttribute('data-midi-map', 'on');
     assert.dom('.midi-map-live').includesText('MIDI map mode on');
 
+    // the same item turns it off, in place
+    await click(item);
+    assert.false(map.mapMode);
+    assert.dom('[data-test-project-panel]').exists();
+    assert.dom(item).hasAria('checked', 'false');
+    assert.strictEqual(document.activeElement, find(item));
+    assert.dom('[data-test-midi-map-bar]').doesNotExist();
+    assert
+      .dom('[data-test-project-menu-button]')
+      .doesNotHaveAttribute('data-midi-map');
+    await click(item);
+    assert.true(map.mapMode);
+
+    // Done leaves; the menu is as it was
     await click('[data-test-midi-map-done]');
     assert.false(map.mapMode);
-    assert.dom('[data-test-midi-map-bar]').doesNotExist();
+    assert.dom('[data-test-project-panel]').exists();
     assert.dom(document.documentElement).doesNotHaveAttribute('data-midi-map');
     assert.dom('.midi-map-live').hasText('MIDI map mode off');
 
-    // from the panel
-    await click('[data-test-project-menu-button]');
+    // from the panel: its switch does not close the menu either
     await click('[data-test-midi-menu]');
     assert.dom('[data-test-midi-map-toggle]').hasAria('checked', 'false');
     await click('[data-test-midi-map-toggle]');
     assert.true(map.mapMode);
+    assert.dom('[data-test-midi-panel]').exists('the panel stays open');
     assert.dom('[data-test-midi-map-bar]').exists();
+    await click('[data-test-midi-map-toggle]');
+    assert.false(map.mapMode);
+    assert.dom('[data-test-midi-panel]').exists();
+    await click('[data-test-midi-map-toggle]');
 
-    // Esc leaves
+    // Esc with the menu open closes the menu first, and leaves the mode with the next
+    await triggerKeyEvent(document.body, 'keydown', 'Escape');
+    assert.dom('[data-test-project-panel]').doesNotExist('the menu closed');
+    assert.true(map.mapMode, 'the mode is still on');
     await triggerKeyEvent(document.body, 'keydown', 'Escape');
     assert.false(map.mapMode);
 
-    // the menu item turns it off again, and the panel's switch shows the state
+    // (and with the focus inside the menu, the same)
     await click('[data-test-project-menu-button]');
-    await click('[data-test-midi-map-menu]');
-    await click('[data-test-project-menu-button]');
-    assert.dom('[data-test-midi-map-menu]').hasAria('pressed', 'true');
-    await click('[data-test-midi-map-menu]');
+    await click(item);
+    await triggerKeyEvent(item, 'keydown', 'Escape');
+    assert.dom('[data-test-project-panel]').doesNotExist();
+    assert.true(map.mapMode);
+    await triggerKeyEvent(document.body, 'keydown', 'Escape');
     assert.false(map.mapMode);
     assert.false(
       JSON.stringify(
@@ -141,6 +173,72 @@ module('Integration | MIDI map mode', function (hooks) {
       ).includes('mapMode'),
       'view state only: not stored',
     );
+  });
+
+  test('the bar hangs from the menu button, in the app bar; the open menu is whole and takes its clicks', async function (assert) {
+    withPad(this.owner);
+    const map = this.owner.lookup('service:midi-map');
+    await render(<template><AppShell /></template>);
+    const rectOf = (selector: string): DOMRect =>
+      find(selector)!.getBoundingClientRect();
+    const sizes = (): number[] => {
+      const bar = rectOf('[data-test-midi-map-bar]');
+      return [bar.width, bar.height];
+    };
+    await click('[data-test-project-menu-button]');
+    await click('[data-test-midi-map-menu]');
+    const button = rectOf('[data-test-project-menu-button]');
+    const bar = rectOf('[data-test-midi-map-bar]');
+    assert.true(bar.right <= button.left, 'beside the button, to its left');
+    assert.true(button.left - bar.right <= 12, 'attached to it');
+    assert.strictEqual(
+      Math.round(bar.height),
+      Math.round(button.height),
+      'as high as the button',
+    );
+    assert.dom('[data-test-midi-map-bar]').hasAttribute('data-midi-ui');
+    for (const selector of [
+      '[data-test-transport]',
+      '[data-test-transport-play]',
+      '[data-test-transport-song-box]',
+      '[data-test-rows-view]',
+      '.project-bar',
+    ]) {
+      const other = find(selector);
+      if (!other) continue;
+      const r = other.getBoundingClientRect();
+      const over =
+        bar.left < r.right &&
+        bar.right > r.left &&
+        bar.top < r.bottom &&
+        bar.bottom > r.top;
+      assert.false(over, `the bar is not over ${selector}`);
+    }
+    // the menu below the button: the bar does not overlap it
+    const panel = rectOf('[data-test-project-panel]');
+    assert.true(bar.bottom <= panel.top + 1, 'above the open menu');
+    // the overlay is under the menu: a click in the menu reaches it
+    const overlay = getComputedStyle(find('[data-test-midi-map]')!).zIndex;
+    const menuLayer = getComputedStyle(
+      find('[data-test-project-panel]')!,
+    ).zIndex;
+    assert.true(
+      Number(overlay) < Number(menuLayer),
+      'the marks are under the menu',
+    );
+    const middle = document.elementFromPoint(
+      panel.left + panel.width / 2,
+      panel.top + panel.height - 8,
+    );
+    assert.true(
+      find('[data-test-project-panel]')!.contains(middle),
+      'what is on top of the menu is the menu',
+    );
+    // it is one size, whether the menu is open or not
+    const open = sizes();
+    await click('[data-test-project-menu-button]');
+    assert.deepEqual(sizes(), open, 'the same size with the menu closed');
+    assert.true(map.mapMode);
   });
 
   test('without Web MIDI the mode cannot be entered', async function (assert) {
@@ -451,6 +549,51 @@ module('Integration | MIDI map mode', function (hooks) {
     );
   });
 
+  for (const width of [320, 360, 600, 768, 1280]) {
+    test(`at ${width}px: the bar is in the app bar, beside the menu button, over nothing`, async function (assert) {
+      withPad(this.owner);
+      this.owner.lookup('service:view').phone = width < 700;
+      const host = document.getElementById('ember-testing')!;
+      const wasWidth = host.style.width;
+      host.style.width = `${width}px`;
+      try {
+        await render(<template><AppShell /></template>);
+        await click('[data-test-project-menu-button]');
+        await click('[data-test-midi-map-menu]');
+        const bar = find('[data-test-midi-map-bar]')!.getBoundingClientRect();
+        const button = find(
+          '[data-test-project-menu-button]',
+        )!.getBoundingClientRect();
+        const nav = find('.app-nav')!.getBoundingClientRect();
+        assert.true(bar.right <= button.left, 'left of the button');
+        assert.true(bar.top >= nav.top, 'inside the app bar, top');
+        assert.true(bar.bottom <= nav.bottom + 1, 'inside the app bar, bottom');
+        const done = find('[data-test-midi-map-done]')!.getBoundingClientRect();
+        assert.true(done.left >= bar.left, 'Done is inside it, left');
+        assert.true(done.right <= bar.right + 0.5, 'Done is inside it, right');
+        assert.true(done.top >= bar.top, 'and whole, top');
+        assert.true(done.bottom <= bar.bottom + 0.5, 'and whole, bottom');
+        for (const selector of [
+          '[data-test-transport]',
+          '[data-test-transport-play]',
+          '[data-test-transport-song-box]',
+          '[data-test-rows-view]',
+        ]) {
+          const other = find(selector)?.getBoundingClientRect();
+          if (!other) continue;
+          const over =
+            bar.left < other.right &&
+            bar.right > other.left &&
+            bar.top < other.bottom &&
+            bar.bottom > other.top;
+          assert.false(over, `not over ${selector}`);
+        }
+      } finally {
+        host.style.width = wasWidth;
+      }
+    });
+  }
+
   test('on a phone, at 320px: the bar fits and does not cover Play', async function (assert) {
     withPad(this.owner);
     this.owner.lookup('service:view').phone = true;
@@ -476,7 +619,8 @@ module('Integration | MIDI map mode', function (hooks) {
       assert.false(overlap, 'the bar is not over Play');
       assert.dom('[data-test-midi-map-done]').exists();
       const done = find('[data-test-midi-map-done]') as HTMLElement;
-      assert.true(done.offsetHeight >= 28, 'Done is a target');
+      assert.true(done.offsetHeight >= 18, 'Done has a box of its own');
+      assert.true(done.offsetWidth >= 60, 'and as wide as the bar allows');
     } finally {
       host.style.width = wasWidth;
     }

@@ -34,8 +34,6 @@ export interface MidiPanelSignature {
   Element: HTMLDivElement;
   Args: {
     onBack: () => void;
-    /** the mode was turned on from here: the menu has done its part (it would cover what is to be mapped) */
-    onMap?: () => void;
   };
 }
 
@@ -99,7 +97,6 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
   setMapMode = (on: boolean): void => {
     if (on) {
       this.map.enterMapMode();
-      this.args.onMap?.();
     } else {
       this.map.exitMapMode();
     }

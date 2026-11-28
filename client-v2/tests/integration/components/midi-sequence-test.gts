@@ -322,7 +322,6 @@ module('Integration | MIDI map mode: sequence controls', function (hooks) {
     assert.deepEqual(copy.midiMappings, project.doc.midiMappings, 'plain data');
 
     await click('[data-test-midi-map-done]');
-    await click('[data-test-project-menu-button]');
     await click('[data-test-midi-menu]');
     const rowSelector = `[data-test-midi-mapping="${key('length')}"]`;
     assert.dom(rowSelector).includesText('steps Length');

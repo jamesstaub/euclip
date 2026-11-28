@@ -42,6 +42,11 @@ export const MIDI_PAUSE_MS = 400;
  */
 export const MIDI_TARGET_ATTR = 'data-midi-target';
 export const MIDI_UI_ATTR = 'data-midi-ui';
+/**
+ * An open popup that takes Escape to close itself (the project menu) carries this: the first Esc closes
+ * it, and the mode is left by the next.
+ */
+export const ESCAPE_FIRST_ATTR = 'data-escape-first';
 const TARGET_SELECTOR = `[${MIDI_TARGET_ATTR}]`;
 const UI_SELECTOR = `[${MIDI_UI_ATTR}]`;
 
@@ -378,6 +383,8 @@ export default class MidiMapService extends Service {
 
   #mapKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
+      // (a popup that is open closes first: its own handler hears this Esc)
+      if (document.querySelector(`[${ESCAPE_FIRST_ATTR}]`)) return;
       event.stopPropagation();
       this.exitMapMode();
       return;

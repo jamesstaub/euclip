@@ -10,6 +10,7 @@
 /* ---- nav bar ---- */
 
 .app-nav {
+  container: app-nav / inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;

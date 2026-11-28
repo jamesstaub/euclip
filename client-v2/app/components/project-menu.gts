@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
+import { modifier } from 'ember-modifier';
 import Icon from 'client-v2/components/icon';
 import MidiPanel from 'client-v2/components/midi-panel';
 import { MIDI_STRINGS } from 'client-v2/midi/strings';
@@ -190,11 +191,25 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
     void this.midi.request();
   };
 
-  /** MIDI map mode, from the menu itself: the menu closes, so what is to be mapped is in view. */
+  /** MIDI map mode, from the menu itself: a switch in place. The menu stays open and keeps the focus. */
   toggleMap = (): void => {
     this.midiMap.toggleMapMode();
-    this.close();
   };
+
+  /**
+   * While the menu is open Esc closes it wherever the focus is (inside, its own handler has done it and
+   * stopped the key). MIDI map mode, which leaves on Esc, waits for the menu to close first
+   * (`data-escape-first`).
+   */
+  closeOnEscape = modifier(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || !this.open) return;
+      this.open = false;
+      this.opener?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   showHelp = (): void => {
     this.panel = 'help';
@@ -314,9 +329,29 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
         aria-label="Project menu"
         aria-haspopup="true"
         aria-expanded={{if this.open "true" "false"}}
+        data-midi-map={{if this.midiMap.mapMode "on"}}
         data-test-project-menu-button
         {{on "click" this.toggle}}
       ><Icon @name="menu" /></button>
+      {{#if this.midiMap.mapMode}}
+        {{! MIDI map mode's state, hung from the menu button that switches it: a bar of one size that moves nothing }}
+        <div
+          class="midi-map-state"
+          role="group"
+          aria-label={{this.midiText.mapBarLabel}}
+          data-midi-ui
+          data-test-midi-map-bar
+        >
+          <span class="midi-map-state__marker" aria-hidden="true"></span>
+          <span class="midi-map-state__title">{{this.midiText.mapBar}}</span>
+          <button
+            type="button"
+            class="btn btn--s btn--quiet midi-map-state__done"
+            data-test-midi-map-done
+            {{on "click" this.midiMap.exitMapMode}}
+          >{{this.midiText.mapDone}}</button>
+        </div>
+      {{/if}}
       <input
         type="file"
         class="project-menu__file"
@@ -331,7 +366,9 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
           class="menu project-menu__panel"
           role="group"
           aria-label="Project"
+          data-escape-first
           data-test-project-panel={{this.panel}}
+          {{this.closeOnEscape}}
         >
           {{#if (is this.panel "menu")}}
             <label class="project-menu__name">
@@ -414,8 +451,10 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
             <button
               type="button"
               class="menu__item"
-              aria-pressed={{if this.midiMap.mapMode "true" "false"}}
+              role="switch"
+              aria-checked={{if this.midiMap.mapMode "true" "false"}}
               disabled={{if this.midi.usable false true}}
+              data-midi-map-item
               data-test-midi-map-menu
               {{on "click" this.toggleMap}}
             >{{this.midiText.mapMenuItem}}</button>
@@ -432,7 +471,7 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
               >{{this.saveText}}</span>
             </p>
           {{else if (is this.panel "midi")}}
-            <MidiPanel @onBack={{this.showMenu}} @onMap={{this.close}} />
+            <MidiPanel @onBack={{this.showMenu}} />
           {{else if (is this.panel "help")}}
             <button
               type="button"

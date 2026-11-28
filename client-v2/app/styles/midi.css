@@ -161,8 +161,8 @@
 
 /*
  * MIDI map mode. The tint, the outline and the badges are drawn by one overlay (midi-map-overlay.gts)
- * that stands over the page: fixed, no layout of its own, and no pointer events except the bar and the
- * badge's remove button. Nothing moves when the mode toggles.
+ * that stands over the page: fixed, no layout of its own, and no pointer events except the badge's remove
+ * button. Nothing moves when the mode toggles.
  */
 html[data-midi-map] [data-midi-target] {
   cursor: pointer;
@@ -177,7 +177,9 @@ html[data-midi-map] [data-midi-target] * {
 .midi-map {
   position: fixed;
   inset: 0;
-  z-index: var(--layer-tour);
+
+  /* under the menus, so an open menu is whole and takes its own clicks */
+  z-index: calc(var(--layer-menu) - 1);
   pointer-events: none;
 }
 
@@ -249,31 +251,124 @@ html[data-midi-map] [data-midi-target] * {
   }
 }
 
-.midi-map__bar {
+/*
+ * The state of the mode, hung from the project menu's button (where the mode is switched on): a bar of
+ * one size to the button's left, as high as the button, in the app bar. It is the app's dark panel with a
+ * thin outline and a small square in the mode's colour. It is not in the flow (nothing moves when it
+ * comes), clear of the transport and the tabs (it is in the app bar), and under the open menu's panel,
+ * which hangs below the button.
+ */
+.midi-map-state {
   position: absolute;
-  inset-block-end: calc(var(--safe-bottom) + var(--space-2));
-  inset-inline-start: calc(var(--safe-left) + var(--space-2));
+  inset-block: 0;
+  inset-inline-end: calc(100% + var(--space-2));
+  z-index: var(--layer-menu);
   display: flex;
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
-  inline-size: 9.5rem;
-  min-block-size: var(--target-min);
+  inline-size: 11rem;
   padding-inline: var(--space-2);
-  background: var(--midi-map);
-  color: var(--text-on-midi-map);
+  border: var(--border-width-2) solid var(--midi-map);
+  background: var(--surface-panel);
+  color: var(--text-on-dark);
   font-size: var(--font-size-6);
-  pointer-events: auto;
 }
 
-.midi-map__bar .btn {
-  min-block-size: var(--target-min);
+.midi-map-state__marker {
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  background: var(--midi-map);
 }
 
-.midi-map__title {
+.midi-map-state__title {
   flex: 1 1 0;
   min-inline-size: 0;
   white-space: nowrap;
+}
+
+.midi-map-state__done {
+  flex: none;
+  min-block-size: 1.75rem;
+}
+
+/*
+ * A narrow app bar has room for little beside its logo: the bar is two lines, the title over Done, a
+ * little narrower.
+ */
+@container app-nav (max-width: 26rem) {
+  .midi-map-state {
+    display: grid;
+    grid-template: "title" 1fr "done" 1.25rem / 1fr;
+    gap: 0;
+    inline-size: 6.5rem;
+    padding: 2px var(--space-2);
+  }
+
+  .midi-map-state__marker {
+    display: none;
+  }
+
+  .midi-map-state__title {
+    grid-area: title;
+    align-self: center;
+    font-size: var(--font-size-7);
+    line-height: 1;
+
+    &::before {
+      content: "";
+      display: inline-block;
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      margin-inline-end: var(--space-1);
+      background: var(--midi-map);
+    }
+  }
+
+  .midi-map-state__done {
+    grid-area: done;
+    align-self: stretch;
+    min-block-size: 0;
+    padding-block: 0;
+    line-height: 1;
+  }
+}
+
+/* the menu button carries the mode's square while it is on: in a corner of the button, drawn or not, no room taken */
+.project-menu__button {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--midi-map);
+    opacity: 0;
+  }
+
+  &[data-midi-map="on"]::after {
+    opacity: 1;
+  }
+}
+
+/* the project menu's own switch: the menu's checked square, in the mode's colour */
+.menu__item[data-midi-map-item] {
+  &::before {
+    content: "";
+    flex: none;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border: var(--border-width-1) solid var(--text-muted);
+  }
+
+  &[aria-checked="true"]::before {
+    border-color: var(--midi-map);
+    background: var(--midi-map);
+  }
 }
 
 /*

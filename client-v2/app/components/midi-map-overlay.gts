@@ -61,8 +61,7 @@ export interface MidiMapOverlaySignature {
 
 /**
  * MIDI map mode's drawing: a tint and an outline over every element that declares a `data-midi-target`,
- * a badge with its mapping (and, on the selected one, a button to remove it), and the small "MIDI map ·
- * Done" bar. All of it stands over the page (fixed, no pointer events but the bar's and the × button's),
+ * a badge with its mapping (and, on the selected one, a button to remove it). All of it stands over the page (fixed, no pointer events but the × button's; under the project menu, so an open menu is whole),
  * so nothing moves when the mode toggles. What a click or a key does in the mode is the service's
  * (services/midi-map.ts); this says what there is and where, and describes each element to a screen
  * reader. It also holds the polite live region that announces the mode turning on and off.
@@ -235,20 +234,6 @@ export default class MidiMapOverlay extends Component<MidiMapOverlaySignature> {
             {{/if}}
           </div>
         {{/each}}
-        <div
-          class="midi-map__bar"
-          role="group"
-          aria-label={{S.mapBarLabel}}
-          data-test-midi-map-bar
-        >
-          <span class="midi-map__title">{{S.mapBar}}</span>
-          <button
-            type="button"
-            class="btn btn--s"
-            data-test-midi-map-done
-            {{on "click" this.map.exitMapMode}}
-          >{{S.mapDone}}</button>
-        </div>
       </div>
     {{/if}}
   </template>
