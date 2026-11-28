@@ -1,11 +1,15 @@
 import { module, test } from 'qunit';
 import {
+  BEATS_PER_BAR,
+  CLOCK_CONTINUE,
+  CLOCK_POSITION,
   CLOCK_START,
   CLOCK_STOP,
   CLOCK_TICK,
   ClockEstimator,
   ClockSender,
   OFFSET_SLACK_MS,
+  PREAMBLE_GAP_MS,
   PULSES_PER_BEAT,
   SEND_AHEAD_MS,
   worthWriting,
@@ -82,8 +86,8 @@ module('Unit | MIDI | clock: send', function () {
     transport.emit('start', 10.1, 0);
     assert.deepEqual(
       output.sent[0],
-      { data: [CLOCK_START], timestamp: 5100 },
-      'Start at the start’s time',
+      { data: [CLOCK_START], timestamp: 5100 - PREAMBLE_GAP_MS },
+      'Start at the start’s time (a hair before, so it is first)',
     );
 
     // 120 bpm: a pulse every 500 / 24 ms, from 5100
@@ -127,6 +131,11 @@ module('Unit | MIDI | clock: send', function () {
     assert.true(Math.abs(at(1) - at(0) - 500 / 24) < 1e-6, 'before: 120 bpm');
     const after = times.filter((time) => time > 5100 + 1000 + 1);
     assert.true(after.length > 10);
+    assert.deepEqual(
+      output.sent.filter((s) => s.data[0] !== CLOCK_TICK).map((s) => s.data),
+      [[CLOCK_START]],
+      'a tempo change is pulses further apart: no Start, no Stop',
+    );
     for (let n = 1; n < after.length; n++) {
       assert.true(
         Math.abs(after[n]! - after[n - 1]! - 1000 / 24) < 1e-6,
@@ -152,8 +161,197 @@ module('Unit | MIDI | clock: send', function () {
     port = output;
     sender.tick();
     // 10.1 s on a clock that says 10 s is 2000 ms: 2100 ms
-    assert.true(Math.abs(ticks(output)[0]! - 2100) < 1e-6);
+    assert.true(
+      Math.abs(output.sent[0]!.timestamp! - (2100 - PREAMBLE_GAP_MS)) < 1e-6,
+      'Start',
+    );
     sender.detach();
+  });
+
+  class ClearingOutput extends FakeOutput {
+    log: string[] = [];
+    clear(): void {
+      this.log.push('clear');
+    }
+    override send(data: number[], timestamp?: number): void {
+      this.log.push(`send ${data.join(',')}`);
+      super.send(data, timestamp);
+    }
+  }
+
+  test('Start comes before the first pulse, which is the downbeat, even in a port that does not keep order', function (assert) {
+    const { transport, output, clock, sender } = setup();
+    transport.emit('start', 10.1, 0);
+    clock.ms = 5100;
+    sender.tick();
+    const [start, first] = output.sent;
+    assert.deepEqual(start?.data, [CLOCK_START]);
+    assert.deepEqual(first?.data, [CLOCK_TICK]);
+    assert.true(
+      start!.timestamp! < first!.timestamp!,
+      'earlier by its own stamp',
+    );
+    assert.true(
+      first!.timestamp! - start!.timestamp! <= PREAMBLE_GAP_MS + 1e-9,
+      'and by a hair',
+    );
+    assert.true(
+      Math.abs(first!.timestamp! - 5100) < 1e-6,
+      'the pulse is on the downbeat',
+    );
+    sender.detach();
+  });
+
+  test('Stop goes out at once, with the pulses handed over ahead cleared where the port can, and no pulse after it', function (assert) {
+    const transport = new FakeTransport();
+    const output = new ClearingOutput('o', 'Synth');
+    const clock = { ms: 5000 };
+    const sender = new ClockSender({
+      transport,
+      context: {
+        currentTime: 10,
+        getOutputTimestamp: () => ({ contextTime: 10, performanceTime: 5000 }),
+      },
+      output: () => output,
+      now: () => clock.ms,
+    });
+    sender.attach();
+    transport.emit('start', 10.1, 0);
+    clock.ms = 5200;
+    sender.tick();
+    const ahead = output.sent.filter((s) => s.data[0] === CLOCK_TICK).at(-1)!;
+    assert.true(
+      ahead.timestamp! > 5200,
+      'some pulses are waiting for their time',
+    );
+    transport.emit('stop');
+    assert.deepEqual(output.log.slice(-2), ['clear', `send ${CLOCK_STOP}`]);
+    assert.strictEqual(
+      output.sent.at(-1)!.timestamp,
+      undefined,
+      'now, not behind the queue',
+    );
+    const count = output.sent.length;
+    clock.ms = 6000;
+    sender.tick();
+    assert.strictEqual(output.sent.length, count, 'nothing after Stop');
+    sender.detach();
+    assert.strictEqual(output.sent.length, count, 'and no second Stop');
+  });
+
+  test('a stop before anything was sent (Send on, transport stopped) sends no Stop', function (assert) {
+    const { transport, output, sender } = setup();
+    transport.emit('start', 10.1, 0);
+    transport.emit('stop');
+    assert.deepEqual(
+      output.sent.map((s) => s.data),
+      [[CLOCK_START], [CLOCK_STOP]],
+      'the start was sent, so a Stop is owed',
+    );
+    const second = setup();
+    second.sender.detach();
+    assert.deepEqual(
+      second.output.sent,
+      [],
+      'a stopped transport, a detach: nothing',
+    );
+    sender.detach();
+  });
+
+  test('attached to a transport already playing: Song Position and Continue at the next bar, then pulses from it', function (assert) {
+    const transport = new FakeTransport();
+    transport.state = 'started';
+    const output = new FakeOutput('o', 'Synth');
+    const clock = { ms: 5000 };
+    // 6.5 beats in: 10.1 + 3.25 = 13.35 s
+    const context = {
+      currentTime: 13.35,
+      getOutputTimestamp: () => ({ contextTime: 13.35, performanceTime: 5000 }),
+    };
+    const sender = new ClockSender({
+      transport,
+      context,
+      output: () => output,
+      now: () => clock.ms,
+    });
+    sender.attach();
+    assert.deepEqual(
+      output.sent,
+      [],
+      'no pulses with no Start, nothing yet: the bar is 0.75 s away',
+    );
+    // beat 8 is at 14.1 s: 750 ms from now
+    clock.ms = 5000 + 750 - SEND_AHEAD_MS / 2;
+    sender.tick();
+    const messages = output.sent.map((s) => s.data);
+    // beat 8 = 32 sixteenths = 0x20, 0
+    assert.deepEqual(messages.slice(0, 3), [
+      [CLOCK_POSITION, 32, 0],
+      [CLOCK_CONTINUE],
+      [CLOCK_TICK],
+    ]);
+    const bar = 5750;
+    assert.true(
+      Math.abs(output.sent[1]!.timestamp! - (bar - PREAMBLE_GAP_MS)) < 1e-6,
+      'Continue a hair before the bar line',
+    );
+    assert.true(
+      Math.abs(output.sent[2]!.timestamp! - bar) < 1e-6,
+      'the first pulse is the bar line',
+    );
+    assert.strictEqual(
+      messages.filter((m) => m[0] === CLOCK_START).length,
+      0,
+      'never a Start',
+    );
+    assert.strictEqual(BEATS_PER_BAR, 4);
+    transport.emit('stop');
+    assert.deepEqual(output.sent.at(-1)!.data, [CLOCK_STOP]);
+    sender.detach();
+  });
+
+  test('on a bar line exactly it joins at once, and a position beyond 127 sixteenths uses both bytes', function (assert) {
+    const transport = new FakeTransport();
+    transport.state = 'started';
+    const output = new FakeOutput('o', 'Synth');
+    // beat 40: 160 sixteenths
+    const time = 10.1 + 20;
+    const sender = new ClockSender({
+      transport,
+      context: { currentTime: time },
+      output: () => output,
+      now: () => 0,
+    });
+    sender.attach();
+    assert.deepEqual(output.sent[0]!.data, [CLOCK_POSITION, 160 & 0x7f, 1]);
+    sender.detach();
+  });
+
+  test('detached while running (Send off, or another port chosen): the port it was sending to is stopped', function (assert) {
+    const transport = new FakeTransport();
+    const old = new FakeOutput('a', 'Old');
+    const next = new FakeOutput('b', 'New');
+    let port = old;
+    const clock = { ms: 5000 };
+    const deps = {
+      transport,
+      context: {
+        currentTime: 10,
+        getOutputTimestamp: () => ({ contextTime: 10, performanceTime: 5000 }),
+      },
+      now: () => clock.ms,
+    };
+    const sender = new ClockSender({ ...deps, output: () => port });
+    sender.attach();
+    transport.emit('start', 10.1, 0);
+    port = next; // the chosen port changes before the old sender is detached
+    sender.detach();
+    assert.deepEqual(
+      old.sent.at(-1)!.data,
+      [CLOCK_STOP],
+      'the old port got it',
+    );
+    assert.deepEqual(next.sent, [], 'the new one nothing from the old sender');
   });
 
   test('the pairing of the two clocks is not re-read for noise, only for drift', function (assert) {

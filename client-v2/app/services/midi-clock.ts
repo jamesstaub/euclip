@@ -92,7 +92,10 @@ export default class MidiClockService extends Service {
       output: () => {
         const port = this.output;
         return port
-          ? { send: (data, at) => void this.midi.send(port.id, data, at) }
+          ? {
+              send: (data, at) => void this.midi.send(port.id, data, at),
+              clear: () => this.midi.clear(port.id),
+            }
           : null;
       },
       now: this.now,

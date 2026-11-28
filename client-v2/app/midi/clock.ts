@@ -21,7 +21,7 @@ export type ClockMode = 'off' | 'send' | 'follow';
 // --- Sending ---------------------------------------------------------------------------------------
 
 /** How far ahead of now pulses are handed to the port, in ms. The port holds them until their time. */
-export const SEND_AHEAD_MS = 120;
+export const SEND_AHEAD_MS = 60;
 /** How often the sender looks for pulses that are due to be handed over, in ms. */
 export const SEND_EVERY_MS = 25;
 
@@ -45,16 +45,9 @@ export interface ClockContext {
 
 export interface ClockOutput {
   send(data: number[], timestamp?: number): void;
+  /** Drops what was handed over for later (Web MIDI `MIDIOutput.clear()`, where the browser has it). */
+  clear?(): void;
 }
-
-/**
- * The pairing of the audio clock with `performance.now()` is read afresh each time, and each reading
- * is a little different (the two clocks are read at different moments, and a suspended context has no
- * pairing at all, so `now()` stands in for it and has moved on by each tick). A pulse stamped from each
- * reading would wander by that much from its neighbours, so the pairing in use is only replaced when a
- * reading is further from it than this (ms): real drift of the two clocks, not noise.
- */
-export const OFFSET_SLACK_MS = 1;
 
 export interface SenderDeps {
   transport: ClockTransport;
@@ -65,43 +58,90 @@ export interface SenderDeps {
   now: () => number;
 }
 
+export const CLOCK_POSITION = 0xf2;
+/** Beats in a bar, for joining a transport that is already playing (the transport's `1 bar`). */
+export const BEATS_PER_BAR = 4;
+/** MIDI beats (the unit of Song Position Pointer) are sixteenth notes: a quarter note is four of them. */
+const MIDI_BEATS_PER_BEAT = 4;
 /**
- * Sends Start when the transport starts, Stop when it stops, and a pulse every 1/24 beat on the audio
- * clock's timeline. A pulse's time comes from the transport (`toAudioTime`), so it follows tempo changes
- * and is never timed by a timer: a timer only decides how soon to hand the next few pulses to the port,
- * which stamps each with the `performance.now()` time it is to go out at (Web MIDI `send(data, time)`).
- * The audio time is turned into that time through `getOutputTimestamp()`: the pair of times of what is
- * being heard now, so the output latency is in it.
+ * The messages of one start go out a hair apart, in order, so a port that does not keep messages of
+ * one timestamp in the order they came in (Web MIDI does not promise it) still gets Start before the
+ * first pulse. In ms: 50 microseconds, far below what any gear resolves.
+ */
+export const PREAMBLE_GAP_MS = 0.05;
+/**
+ * The pairing of the audio clock with `performance.now()` is read afresh each time, and each reading
+ * is a little different (the two clocks are read at different moments). A pulse stamped from each
+ * reading would wander by that much from its neighbours, so the pairing in use is only replaced when a
+ * reading is further from it than this (ms): real drift of the two clocks, not noise.
+ */
+export const OFFSET_SLACK_MS = 1;
+
+/**
+ * What a slaved device is told, and when:
+ *
+ * - the transport starts: Start (0xFA), stamped at the start's time (a hair before it, in order), then
+ *   pulses from the first, which is the downbeat;
+ * - the transport stops, however it was stopped (it is this the sender hears, not a button): Stop
+ *   (0xFC) at once, after `clear()` has dropped the pulses handed over ahead of time where the browser
+ *   has it (where it does not, at most SEND_AHEAD_MS of pulses still follow: a device that is stopped
+ *   ignores them);
+ * - the sender is attached to a transport that is already playing: Song Position Pointer (0xF2) and
+ *   Continue (0xFB) at the next bar line, then pulses from it, so the device joins in step;
+ * - the sender is detached (Send turned off, another port chosen) while it is running: Stop to the port
+ *   it had been sending to, so no device is left running;
+ * - a tempo change is nothing but pulses further apart or closer: no Start, no Stop.
+ *
+ * A pulse's time comes from the transport (`toAudioTime`), so it follows tempo changes and is never
+ * timed by a timer: a timer only decides how soon to hand the next few pulses to the port, which stamps
+ * each with the `performance.now()` time it is to go out at (Web MIDI `send(data, time)`). The audio
+ * time is turned into that time through `getOutputTimestamp()`: the pair of times of what is being
+ * heard now, so the output latency is in it.
  */
 export class ClockSender {
   #next = 0;
   #running = false;
+  /** whether the device has been told anything (so a Stop is owed it) */
+  #told = false;
+  /** what goes out before the first pulse, and at which beat */
+  #preamble: { beat: number; data: number[][]; early: boolean } | null = null;
+  #last: ClockOutput | null = null;
   #offset: number | undefined;
   #offs: (() => void)[] = [];
   #timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private deps: SenderDeps) {}
 
-  /** Starts listening to the transport (and, if it is already playing, sends pulses from the next one). */
+  /** Starts listening to the transport (and, if it is already playing, joins it at the next bar). */
   attach(): void {
     if (this.#offs.length > 0) return;
     const { transport } = this.deps;
     this.#offs.push(
       transport.on('start', (event) => {
-        this.#begin(event.beat, true, event.time);
+        this.#begin(event.beat, [[CLOCK_START]], event.beat, true);
       }),
       transport.on('stop', () => this.#end()),
     );
     if (transport.state === 'started') {
       const beats = transport.toBeats(this.deps.context.currentTime);
-      this.#begin(beats, false, this.deps.context.currentTime);
+      const bar = Math.ceil(beats / BEATS_PER_BAR - 1e-6) * BEATS_PER_BAR;
+      const position = Math.round(bar * MIDI_BEATS_PER_BEAT);
+      this.#begin(
+        bar,
+        [
+          [CLOCK_POSITION, position & 0x7f, (position >> 7) & 0x7f],
+          [CLOCK_CONTINUE],
+        ],
+        bar,
+        false,
+      );
     }
   }
 
   detach(): void {
     for (const off of this.#offs) off();
     this.#offs = [];
-    this.#end(false);
+    this.#end();
   }
 
   /** Hands over every pulse due within the look-ahead. The timer calls it; tests call it with their clock. */
@@ -109,15 +149,33 @@ export class ClockSender {
     if (!this.#running) return;
     const output = this.deps.output();
     if (!output) return;
+    this.#last = output;
     const horizon = this.deps.now() + SEND_AHEAD_MS;
+    const preamble = this.#preamble;
+    if (preamble) {
+      const at = this.#stampBeat(preamble.beat);
+      if (at > horizon && !preamble.early) return;
+      this.#preamble = null;
+      this.#sendPreamble(output, preamble.data, at);
+    }
     for (let guard = 0; guard < 64; guard++) {
-      const at = this.#stamp(
-        this.deps.transport.toAudioTime(this.#next / PULSES_PER_BEAT),
-      );
+      const at = this.#stampBeat(this.#next / PULSES_PER_BEAT);
       if (at > horizon) return;
       output.send([CLOCK_TICK], at);
+      this.#told = true;
       this.#next++;
     }
+  }
+
+  #sendPreamble(output: ClockOutput, data: number[][], at: number): void {
+    data.forEach((message, n) =>
+      output.send(message, at - (data.length - n) * PREAMBLE_GAP_MS),
+    );
+    this.#told = true;
+  }
+
+  #stampBeat(beat: number): number {
+    return this.#stamp(this.deps.transport.toAudioTime(beat));
   }
 
   /** An audio-context time as a `performance.now()` time. */
@@ -139,20 +197,31 @@ export class ClockSender {
     return audioTime * 1000 + this.#offset;
   }
 
-  #begin(beat: number, announce: boolean, time: number): void {
+  /** `early`: handed to the port at once whatever its time (a start is a moment away), not held for the look-ahead. */
+  #begin(beat: number, data: number[][], at: number, early: boolean): void {
     this.#next = Math.ceil(beat * PULSES_PER_BEAT - 1e-6);
     this.#running = true;
-    if (announce) {
-      this.deps.output()?.send([CLOCK_START], this.#stamp(time));
-    }
+    this.#told = false;
+    this.#offset = undefined;
+    this.#preamble = { beat: at, data, early };
     clearInterval(this.#timer);
     this.#timer = setInterval(() => this.tick(), SEND_EVERY_MS);
     this.tick();
   }
 
-  #end(announce = true): void {
-    if (this.#running && announce) this.deps.output()?.send([CLOCK_STOP]);
+  #end(): void {
+    if (this.#running && this.#told) {
+      const output = this.#last ?? this.deps.output();
+      try {
+        output?.clear?.();
+      } catch {
+        // (a port that cannot clear: the few pulses ahead go out, after the Stop)
+      }
+      output?.send([CLOCK_STOP]);
+    }
     this.#running = false;
+    this.#told = false;
+    this.#preamble = null;
     clearInterval(this.#timer);
     this.#timer = undefined;
   }

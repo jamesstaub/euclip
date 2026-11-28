@@ -26,6 +26,8 @@ export interface MidiOutputLike {
   manufacturer?: string | null;
   state?: string;
   send(data: number[], timestamp?: number): void;
+  /** drops what was sent for later (not every browser has it) */
+  clear?(): void;
 }
 
 /** What it needs of `MIDIAccess`. */
@@ -216,6 +218,15 @@ export default class MidiService extends Service {
       return false;
     }
     return true;
+  }
+
+  /** Drops the bytes handed to an output for a later time, where the browser can. */
+  clear(outputId: string): void {
+    try {
+      this.#outputs.get(outputId)?.clear?.();
+    } catch {
+      // (nothing to drop)
+    }
   }
 
   /** Hears that an input sent something (whatever its settings say), for a mark to blink. */

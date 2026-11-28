@@ -1,5 +1,12 @@
 import { module, test } from 'qunit';
-import { fillIn, find, render, settled, waitUntil } from '@ember/test-helpers';
+import {
+  fillIn,
+  find,
+  render,
+  settled,
+  triggerKeyEvent,
+  waitUntil,
+} from '@ember/test-helpers';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
 import AppShell from 'client-v2/components/app-shell';
 import { MemoryFiles, MemoryStorage } from 'client-v2/project/storage';
@@ -249,5 +256,59 @@ module('Integration | MIDI clock', function (hooks) {
     }
     audio.stop();
     assert.deepEqual(synth.sent.at(-1)?.data, [CLOCK_STOP]);
+  });
+
+  const bytes = (synth: FakeOutput): number[] =>
+    synth.sent.map((s) => s.data[0]!).filter((b) => b !== CLOCK_TICK);
+
+  test('Send: every way the transport starts and stops is told to the device; Send on while playing joins at a bar; off or another port stops the old one', async function (assert) {
+    const { synth } = withDevices(this.owner);
+    const audio = this.owner.lookup('service:audio');
+    await render(<template><AppShell /></template>);
+    await openPanel();
+    await fillIn(MODE, 'send');
+
+    // the Space key
+    await triggerKeyEvent(document.body, 'keydown', ' ');
+    await waitUntil(() => audio.playing);
+    await settled();
+    await triggerKeyEvent(document.body, 'keydown', ' ');
+    await waitUntil(() => !audio.playing);
+    assert.deepEqual(
+      bytes(synth),
+      [CLOCK_START, CLOCK_STOP],
+      'Space and Space',
+    );
+
+    // the song's end: stopAt
+    synth.sent.length = 0;
+    audio.play();
+    await waitUntil(() => audio.playing);
+    audio.stopAt(0);
+    await waitUntil(() => !audio.playing);
+    assert.deepEqual(bytes(synth), [CLOCK_START, CLOCK_STOP], 'stopAt');
+
+    // Send turned on while playing: Song Position and Continue at a bar, no Start
+    await fillIn(MODE, 'off');
+    audio.play();
+    await waitUntil(() => audio.playing);
+    synth.sent.length = 0;
+    await fillIn(MODE, 'send');
+    await waitUntil(
+      () => synth.sent.some((s) => s.data[0] === CLOCK_CONTINUE),
+      {
+        timeout: 6000,
+      },
+    );
+    const told = bytes(synth);
+    assert.strictEqual(told[0], 0xf2, 'Song Position first');
+    assert.strictEqual(told[1], CLOCK_CONTINUE);
+    assert.false(told.includes(CLOCK_START), 'no Start');
+
+    // Send turned off while playing: the device is stopped
+    await fillIn(MODE, 'off');
+    assert.strictEqual(synth.sent.at(-1)?.data[0], CLOCK_STOP, 'off: Stop');
+    audio.stop();
+    await settled();
   });
 });
