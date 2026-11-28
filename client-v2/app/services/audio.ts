@@ -866,6 +866,13 @@ export default class AudioService extends Service {
     return this.runner?.stepGrids(scopeId) ?? [];
   }
 
+  /** Whether a scope's script declares a step grid of this sequence name (true before the script has built). */
+  declaresGrid(scopeId: string, name: string): boolean {
+    void this.revision;
+    if (!this.runner?.isBuilt(scopeId)) return true;
+    return this.runner.stepGrids(scopeId).some((grid) => grid.name === name);
+  }
+
   // --- What the UI does ------------------------------------------------------------------------------
 
   /**

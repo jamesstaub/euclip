@@ -2,6 +2,11 @@ import Service, { service } from '@ember/service';
 import { tracked } from '@glimmer/tracking';
 import { endNote, startNote } from 'client-v2/audio/notes';
 import type { MenuItem } from 'client-v2/components/ui/popup-menu';
+import {
+  SEQUENCE_OPTIONS,
+  moveSequenceOption,
+  useGridTool,
+} from 'client-v2/controls/grid-ops';
 import { LEVEL, PAN } from 'client-v2/controls/strip';
 import type { MidiMessage } from 'client-v2/midi/messages';
 import {
@@ -222,6 +227,28 @@ export default class MidiMapService extends Service {
           what: target.action === 'play' ? S.play : S.stop,
           present: true,
         };
+      case 'sequence': {
+        const owner =
+          target.scope === PROJECT_SCOPE
+            ? 'Main'
+            : (() => {
+                const found = trackOf(target.scope);
+                return found
+                  ? this.audio.trackName(found.track, found.order)
+                  : target.scope;
+              })();
+        const grid = this.audio
+          .stepGrids(target.scope)
+          .find((candidate) => candidate.name === target.sequence);
+        const present =
+          (target.scope === PROJECT_SCOPE ||
+            trackOf(target.scope) !== undefined) &&
+          this.audio.declaresGrid(target.scope, target.sequence);
+        return {
+          what: `${owner} · ${S.sequence(grid?.label ?? target.sequence, SEQUENCE_OPTIONS[target.option].label)}`,
+          present,
+        };
+      }
       case 'snapshot': {
         const snap = doc.snapshots.find((item) => item.id === target.id);
         return {
@@ -529,7 +556,41 @@ export default class MidiMapService extends Service {
         if (!this.#thrown(key, message)) return;
         this.snapshots.recall(target.id);
         return;
+      case 'sequence':
+        return this.#sequence(key, target, message, raw);
     }
+  }
+
+  /** A sequence card's control: the card's own operation, in one undo step per run of messages. */
+  #sequence(
+    key: string,
+    target: Extract<MidiTarget, { kind: 'sequence' }>,
+    message: MidiMessage,
+    raw: number,
+  ): void {
+    const grid = this.audio
+      .stepGrids(target.scope)
+      .find((candidate) => candidate.name === target.sequence);
+    if (!grid) return;
+    if (SEQUENCE_OPTIONS[target.option].kind === 'trigger') {
+      if (!this.#thrown(key, message)) return;
+      useGridTool(
+        this.audio,
+        target.scope,
+        grid,
+        target.option as 'left' | 'right' | 'reverse' | 'invert',
+        `midi ${key} ${++this.#run}`,
+      );
+      return;
+    }
+    moveSequenceOption(
+      this.audio,
+      target.scope,
+      grid,
+      target.option,
+      Math.min(Math.max(raw, 0), MIDI_MAX) / MIDI_MAX,
+      this.#group(key),
+    );
   }
 
   #control(

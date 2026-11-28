@@ -3,6 +3,7 @@ import {
   controlTarget,
   describeSource,
   parseTarget,
+  sequenceTarget,
   scaleToControl,
   snapshotTarget,
   sourceOf,
@@ -46,6 +47,35 @@ module('Unit | MIDI | mapping', function () {
       id: 'snap_2',
     });
     for (const bad of ['', 'nope:x', 'strip:t-a:volume', 'transport:rec']) {
+      assert.strictEqual(parseTarget(bad), null, bad);
+    }
+  });
+
+  test('sequence keys: scope, sequence name, option; the name may hold a colon, the option must be a known one', function (assert) {
+    assert.strictEqual(
+      sequenceTarget('t-kick', 'fills', 'swing'),
+      'sequence:t-kick:fills:swing',
+    );
+    assert.deepEqual(parseTarget('sequence:t-kick:fills:swing'), {
+      kind: 'sequence',
+      scope: 't-kick',
+      sequence: 'fills',
+      option: 'swing',
+    });
+    assert.deepEqual(parseTarget('sequence:project:a:b:hits'), {
+      kind: 'sequence',
+      scope: 'project',
+      sequence: 'a:b',
+      option: 'hits',
+    });
+    for (const bad of [
+      'sequence:',
+      'sequence:t-kick',
+      'sequence:t-kick:fills',
+      'sequence:t-kick:fills:nonsense',
+      'sequence::fills:length',
+      'sequence:t-kick::length',
+    ]) {
       assert.strictEqual(parseTarget(bad), null, bad);
     }
   });

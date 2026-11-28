@@ -60,6 +60,7 @@ export const MIDI_STRINGS = {
   play: 'Play',
   stop: 'Stop',
   snapshot: (name: string): string => `Snapshot ${name}`,
+  sequence: (sequence: string, what: string): string => `${sequence} ${what}`,
   strip: (track: string, what: string): string => `${track} ${what}`,
   /** a source as the panel says it */
   cc: (n: number, ch: number): string => `CC ${n} ch ${ch}`,

@@ -10,8 +10,18 @@
  *   strip:<track id>:<level|pan|mute|solo>
  *   transport:<play|stop>
  *   snapshot:<snapshot id>
+ *   sequence:<scope>:<sequence name>:<option>
+ *                                     a control of a sequence card (not one of its steps): the scope as for
+ *                                     `control`, the sequence's name in the script, then one of `length`,
+ *                                     `swing`, `step`, `combine`, a generator's dial (`hits`, `rotate`, `on`,
+ *                                     `off`, `every0`, `from0`, `every1`, `from1`, `beat0` to `beat3`) or a
+ *                                     tool (`left`, `right`, `reverse`, `invert`): see controls/grid-ops.ts
  */
 import type { ControlView } from 'client-v2/audio/runner';
+import {
+  isSequenceOption,
+  type SequenceOption,
+} from 'client-v2/controls/grid-ops';
 import { mapping } from 'client-v2/controls/modes';
 import { MIDI_STRINGS as S } from 'client-v2/midi/strings';
 import type { MidiMessage } from 'client-v2/midi/messages';
@@ -42,7 +52,13 @@ export type MidiTarget =
   | { kind: 'control'; scope: string; key: string }
   | { kind: 'strip'; track: string; part: StripPart }
   | { kind: 'transport'; action: 'play' | 'stop' }
-  | { kind: 'snapshot'; id: string };
+  | { kind: 'snapshot'; id: string }
+  | {
+      kind: 'sequence';
+      scope: string;
+      sequence: string;
+      option: SequenceOption;
+    };
 
 export function targetKey(target: MidiTarget): string {
   switch (target.kind) {
@@ -54,6 +70,8 @@ export function targetKey(target: MidiTarget): string {
       return `transport:${target.action}`;
     case 'snapshot':
       return `snapshot:${target.id}`;
+    case 'sequence':
+      return `sequence:${target.scope}:${target.sequence}:${target.option}`;
   }
 }
 
@@ -65,6 +83,11 @@ export const transportTarget = (action: 'play' | 'stop'): string =>
   targetKey({ kind: 'transport', action });
 export const snapshotTarget = (id: string): string =>
   targetKey({ kind: 'snapshot', id });
+export const sequenceTarget = (
+  scope: string,
+  sequence: string,
+  option: SequenceOption,
+): string => targetKey({ kind: 'sequence', scope, sequence, option });
 
 /** The target a key names; null for a key that is none of the above. */
 export function parseTarget(key: string): MidiTarget | null {
@@ -92,6 +115,20 @@ export function parseTarget(key: string): MidiTarget | null {
         : null;
     case 'snapshot':
       return rest === '' ? null : { kind: 'snapshot', id: rest };
+    case 'sequence': {
+      // (a scope has no colon; an option has none; what is between is the sequence's name)
+      const first = rest.indexOf(':');
+      const last = rest.lastIndexOf(':');
+      if (first <= 0 || last <= first + 1) return null;
+      const option = rest.slice(last + 1);
+      if (!isSequenceOption(option)) return null;
+      return {
+        kind: 'sequence',
+        scope: rest.slice(0, first),
+        sequence: rest.slice(first + 1, last),
+        option,
+      };
+    }
     default:
       return null;
   }

@@ -13,13 +13,8 @@ import { ControlGesture } from 'client-v2/controls/gesture';
 import { mappingOf } from 'client-v2/controls/view';
 import cssVars from 'client-v2/modifiers/css-vars';
 import {
-  applyGenerator,
-  applyTool,
   BEAT_OFF,
-  beatsOfNumber,
   beatsDigits,
-  numberOfBeats,
-  type Beats,
   binaryMax,
   BINARY_MIN,
   COMBINES,
@@ -31,6 +26,15 @@ import {
   type GeneratorState,
   type Tool,
 } from 'client-v2/controls/generators';
+import {
+  withDial,
+  withNumber,
+  useGridTool,
+  writeGenerator,
+  type DialId,
+  type SequenceOption,
+} from 'client-v2/controls/grid-ops';
+import { sequenceTarget } from 'client-v2/midi/mapping';
 import { mapping, type Mapping } from 'client-v2/controls/modes';
 import selectOptions, {
   type SelectOption,
@@ -498,7 +502,7 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
     const state = this.generator;
     const length = this.args.control.steps.length;
     const whole = (
-      id: string,
+      id: DialId,
       label: string,
       value: number,
       min: number,
@@ -524,7 +528,13 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
       case 'binary':
         // (four digits a slider, a beat of sixteenths each: 16 values to slide through, not 65535)
         return state.beats.map((value, beat) => ({
-          ...whole(`beat${beat}`, `Beat ${beat + 1}`, value, BEAT_OFF, 15),
+          ...whole(
+            `beat${beat}` as DialId,
+            `Beat ${beat + 1}`,
+            value,
+            BEAT_OFF,
+            15,
+          ),
           // (the whole number and its digits are shown once, in the band's head)
           bare: true,
           off: value === BEAT_OFF,
@@ -558,66 +568,19 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
 
   #withDial(id: string, value: number): GeneratorState {
     const state: GeneratorState = { ...this.generator, kind: this.kind };
-    const sieve: GeneratorState['sieve'] = [
-      [...state.sieve[0]],
-      [...state.sieve[1]],
-    ];
-    switch (id) {
-      case 'hits':
-        return { ...state, hits: value };
-      case 'rotate':
-        return { ...state, rotate: value };
-      case 'number':
-        return { ...state, number: value, beats: beatsOfNumber(value) };
-      case 'beat0':
-      case 'beat1':
-      case 'beat2':
-      case 'beat3': {
-        const beats = [...state.beats] as Beats;
-        beats[Number(id.slice(4))] = value;
-        return { ...state, beats, number: numberOfBeats(beats) };
-      }
-      case 'on':
-        return { ...state, on: value };
-      case 'off':
-        return { ...state, off: value };
-      case 'every0':
-      case 'every1': {
-        const row = id === 'every0' ? 0 : 1;
-        sieve[row] = [value, Math.min(sieve[row][1], Math.max(0, value - 1))];
-        return { ...state, sieve };
-      }
-      case 'from0':
-      case 'from1': {
-        const row = id === 'from0' ? 0 : 1;
-        sieve[row] = [sieve[row][0], value];
-        return { ...state, sieve };
-      }
-      default:
-        return state;
-    }
+    return id === 'number'
+      ? withNumber(state, value)
+      : withDial(state, id as DialId, value);
   }
 
   /** Writes what the dials now make into the grid: live, and one step to undo for the gesture. */
   #write(state: GeneratorState, gesture?: string): void {
-    const group = gesture ?? `generate-${++generatorGestures}`;
-    const steps = this.args.control.steps;
-    const made = applyGenerator(state, steps, 1);
-    if (made.steps.length !== steps.length) {
-      // (Binary: the grid is as long as the number's digits; the same step to undo)
-      this.audio.setGridShape(
-        this.args.scopeId,
-        this.args.control.key,
-        { length: made.steps.length },
-        group,
-      );
-    }
-    this.audio.setPattern(
+    writeGenerator(
+      this.audio,
       this.args.scopeId,
-      this.args.control.key,
-      made.steps,
-      made.generator,
-      group,
+      this.args.control,
+      state,
+      gesture ?? `generate-${++generatorGestures}`,
     );
   }
 
@@ -683,14 +646,18 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
 
   /** A tool on the pattern as it stands: one step to undo. */
   useTool = (tool: Tool): void => {
-    this.audio.setPattern(
+    useGridTool(
+      this.audio,
       this.args.scopeId,
-      this.args.control.key,
-      applyTool(tool, this.args.control.steps, 1),
-      undefined,
+      this.args.control,
+      tool,
       `tool-${++generatorGestures}`,
     );
   };
+
+  /** The key MIDI map mode finds a control of this sequence by. */
+  target = (option: SequenceOption): string =>
+    sequenceTarget(this.args.scopeId, this.args.control.name, option);
 
   <template>
     {{#if @generators}}
@@ -821,6 +788,7 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
             <button
               type="button"
               class="btn btn--s btn--quiet"
+              data-midi-target={{this.target tool.id}}
               aria-label={{tool.says}}
               title={{tool.says}}
               data-test-gen-tool={{tool.id}}
@@ -845,7 +813,10 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
               {{selectOptions this.generateOptions this.kind}}
             ></select>
           </span>
-          <span class="sequence-card__shape sequence-card__onto">
+          <span
+            class="sequence-card__shape sequence-card__onto"
+            data-midi-target={{this.target "combine"}}
+          >
             <span class="sequence-card__label" aria-hidden="true">Onto</span>
             <select
               class="select"
@@ -911,6 +882,7 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
             <span
               class="step-gen__dial {{if dial.off 'step-gen__dial--off'}}"
               data-test-gen-dial={{dial.id}}
+              data-midi-target={{this.target dial.id}}
               {{on "pointerdown" this.newDialGesture capture=true}}
               {{on "keydown" this.newDialGesture capture=true}}
             >
@@ -940,7 +912,7 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
 
 /** A dial of a generator: a whole number in a range, dragged, stepped or typed. */
 interface Dial {
-  id: string;
+  id: DialId;
   label: string;
   value: number;
   text: string;

@@ -9,58 +9,26 @@ import Hint from 'client-v2/components/ui/hint';
 import Knob from 'client-v2/components/ui/knob';
 import NumberEntry from 'client-v2/components/ui/number-entry';
 import {
-  applyGenerator,
-  isEdited,
-  readGenerator,
-} from 'client-v2/controls/generators';
-import { mapping } from 'client-v2/controls/modes';
-import { GRID_LENGTH_MAX, GRID_SWING_MAX } from 'client-v2/controls/script-api';
+  LENGTH,
+  STEP_LENGTHS,
+  SWING,
+  percentOf,
+  setGridLength,
+} from 'client-v2/controls/grid-ops';
 import selectOptions, {
   type SelectOption,
 } from 'client-v2/modifiers/select-options';
+import { sequenceTarget } from 'client-v2/midi/mapping';
+import type { SequenceOption } from 'client-v2/controls/grid-ops';
 import type AudioService from 'client-v2/services/audio';
 import type ViewService from 'client-v2/services/view';
 
 const Grid = stepGridWidget().component;
 
-/** How many steps a grid's Length dial gives: 1 to 64. */
-const LENGTH = mapping('stepped', { min: 1, max: GRID_LENGTH_MAX, step: 1 });
-
 /** The Swing dial's label, and what it is called to a screen reader. */
 export const SWING_LABEL = 'Swing';
 
-/** The Swing dial runs in whole percent, 0 (straight) to 75. */
-const SWING_PERCENT_MAX = Math.round(GRID_SWING_MAX * 100);
-const SWING = (() => {
-  const made = mapping('stepped', { min: 0, max: SWING_PERCENT_MAX, step: 1 });
-  // (a typed "20" or "20%")
-  return {
-    ...made,
-    parse: (text: string) => made.parse(text.replace('%', '')),
-  };
-})();
-
-/**
- * The step lengths the Step menu offers, in the library's own writing of a duration: a fraction of a
- * whole note, `t` for a triplet, `d` for dotted.
- */
-const STEP_LENGTHS: readonly SelectOption[] = [
-  { value: '1/2', label: '1/2' },
-  { value: '1/4', label: '1/4' },
-  { value: '1/4t', label: '1/4 triplet' },
-  { value: '1/8d', label: '1/8 dotted' },
-  { value: '1/8', label: '1/8' },
-  { value: '1/8t', label: '1/8 triplet' },
-  { value: '1/16d', label: '1/16 dotted' },
-  { value: '1/16', label: '1/16' },
-  { value: '1/16t', label: '1/16 triplet' },
-  { value: '1/32', label: '1/32' },
-];
-
 let shapeGestures = 0;
-
-/** A grid's swing as the whole percent the dial shows. */
-const percentOf = (swing: number): number => Math.round(swing * 100);
 
 export interface SequencePaneSignature {
   Element: HTMLElement;
@@ -79,6 +47,9 @@ export interface SequencePaneSignature {
 export default class SequencePane extends Component<SequencePaneSignature> {
   @service declare audio: AudioService;
   @service declare view: ViewService;
+
+  midiTarget = (grid: StepGridView, option: SequenceOption): string =>
+    sequenceTarget(this.args.scopeId, grid.name, option);
 
   get stepGrids(): StepGridView[] {
     return this.audio.stepGrids(this.args.scopeId);
@@ -138,26 +109,13 @@ export default class SequencePane extends Component<SequencePaneSignature> {
     const length = Math.round(value);
     if (length === grid.steps.length) return;
     if (this.#lengthGesture === '') this.newLengthGesture();
-    const group = this.#lengthGesture;
-    const scopeId = this.args.scopeId;
-    this.audio.setGridShape(scopeId, grid.key, { length }, group);
-    const fitted = Array.from({ length }, (_, index) => grid.steps[index] ?? 0);
-    const dials = readGenerator(grid.generator, grid.steps);
-    // (Binary's length is its number's: a length set by hand only cuts or pads what it made)
-    if (dials && dials.kind !== 'binary' && !isEdited(dials, grid.steps)) {
-      // (the same dials, held to the new length: 5 of 16 is 5 of 12)
-      const refit = readGenerator({ ...dials, made: undefined }, fitted);
-      if (refit) {
-        const made = applyGenerator(refit, fitted, 1);
-        this.audio.setPattern(
-          scopeId,
-          grid.key,
-          made.steps,
-          made.generator,
-          group,
-        );
-      }
-    }
+    setGridLength(
+      this.audio,
+      this.args.scopeId,
+      grid,
+      length,
+      this.#lengthGesture,
+    );
   };
 
   typeLength = (grid: StepGridView, typed: string): boolean => {
@@ -264,6 +222,7 @@ export default class SequencePane extends Component<SequencePaneSignature> {
               <span
                 class="sequence-card__shape sequence-card__length"
                 data-test-grid-length
+                data-midi-target={{this.midiTarget grid "length"}}
                 {{on "pointerdown" this.newLengthGesture capture=true}}
                 {{on "keydown" this.newLengthGesture capture=true}}
               >
@@ -285,6 +244,7 @@ export default class SequencePane extends Component<SequencePaneSignature> {
               <span
                 class="sequence-card__shape sequence-card__swing"
                 data-test-grid-swing
+                data-midi-target={{this.midiTarget grid "swing"}}
                 {{on "pointerdown" this.newSwingGesture capture=true}}
                 {{on "keydown" this.newSwingGesture capture=true}}
               >
@@ -303,7 +263,10 @@ export default class SequencePane extends Component<SequencePaneSignature> {
                   @onCommit={{fn this.typeSwing grid}}
                 />
               </span>
-              <label class="sequence-card__shape sequence-card__step">
+              <label
+                class="sequence-card__shape sequence-card__step"
+                data-midi-target={{this.midiTarget grid "step"}}
+              >
                 <span class="sequence-card__label">Step</span>
                 <select
                   class="select"
