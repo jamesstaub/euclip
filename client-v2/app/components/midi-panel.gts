@@ -143,7 +143,6 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
         >{{S.unavailable}}</p>
       {{else}}
         <div class="midi-panel__map menu__separated">
-          <span class="midi-panel__name">{{S.map}}</span>
           <Toggle
             class="midi-panel__toggle"
             @checked={{this.map.mapMode}}
@@ -151,6 +150,7 @@ export default class MidiPanel extends Component<MidiPanelSignature> {
             @onChange={{this.setMapMode}}
             data-test-midi-map-toggle
           />
+          <span class="midi-panel__name">{{S.map}}</span>
         </div>
         <h3 class="menu__heading menu__separated">{{S.inputs}}</h3>
         {{#if this.requesting}}

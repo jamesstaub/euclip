@@ -221,6 +221,11 @@
   }
 }
 
+/* on a dark panel the track's own dark edge is the panel's colour: its outline is drawn lighter, 3:1 and more */
+.menu .toggle__track {
+  border-color: var(--silver);
+}
+
 /* the parameter is the other way round from the switch */
 .toggle[data-effective] .toggle__track {
   outline: var(--border-width-3) solid var(--step-current);

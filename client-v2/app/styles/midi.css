@@ -22,24 +22,25 @@
   list-style: none;
   max-block-size: 40vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+
+  /* (the list clips what is outside it: the ring is drawn inside the control) */
+  & :focus-visible {
+    outline-offset: -3px;
+  }
 }
 
+/* every row is one line of cells of fixed sizes: a port coming or going moves nothing but its own row */
 .midi-panel__input,
-.midi-panel__mapping {
+.midi-panel__mapping,
+.midi-panel__map,
+.midi-panel__clock {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
   min-block-size: var(--target-min);
-  padding-inline: var(--space-2);
-  min-inline-size: 0;
-}
-
-.midi-panel__map {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--target-min);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-3);
   min-inline-size: 0;
 }
 
@@ -54,48 +55,80 @@
   font-size: var(--font-size-6);
 }
 
-.midi-panel__channel {
-  flex: none;
-  inline-size: 4rem;
+/*
+ * Selects on the panel's dark surface: a dark fill, light text and a neutral outline (the yellow of the
+ * app's `.select` is the selected thing's colour, for the yellow footer). The native chevron is kept,
+ * drawn light by `color-scheme`.
+ */
+.midi-panel .select {
   min-block-size: var(--target-min);
+  padding-inline: var(--space-2);
+  border: var(--border-width-2) solid var(--silver);
+  background: var(--near-black);
+  color: var(--text-on-dark);
+  color-scheme: dark;
+  font-size: var(--font-size-6);
+  text-overflow: ellipsis;
+
+  &:hover:not(:disabled) {
+    border-color: var(--light-gray);
+  }
+
+  /* not available: quiet, not an error (the text is still read at 3:1 and more) */
+  &:disabled {
+    border-color: var(--mid-gray);
+    background: transparent;
+    color: var(--silver);
+    cursor: default;
+  }
 }
 
-/* the activity mark: a square that is dim and blinks bright; the same size always */
+.midi-panel__channel {
+  flex: none;
+  inline-size: 4.5rem;
+}
+
+/*
+ * The activity light of an input: an outline when quiet, filled for a moment when it sends (drawn by
+ * modifiers/midi-activity.ts). The same size always; nothing around it moves.
+ */
 .midi-panel__activity {
   flex: none;
+  box-sizing: border-box;
   inline-size: 0.75rem;
   block-size: 0.75rem;
-  background: var(--light-blue);
-  opacity: 0.25;
+  border: var(--border-width-2) solid var(--silver);
+  background: transparent;
 }
 
 .midi-panel__mappings-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   padding-inline-end: var(--space-2);
 }
 
 /* the clock: the mode and the port, each in a cell of its own, so a mode change moves nothing */
-.midi-panel__clock {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--target-min);
-  padding-inline: var(--space-2);
-  min-inline-size: 0;
-}
-
 .midi-panel__clock-mode {
   flex: none;
-  inline-size: 5.5rem;
-  min-block-size: var(--target-min);
+  inline-size: 6rem;
 }
 
 .midi-panel__clock-port {
   flex: 1 1 0;
   min-inline-size: 0;
-  min-block-size: var(--target-min);
+}
+
+/* a quiet button: its text is the muted grey, and it is a button by its box when hovered or focused */
+.midi-panel .btn--ghost {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+
+  &:disabled {
+    opacity: 1;
+    color: var(--silver);
+  }
 }
 
 .midi-panel__remove-all {

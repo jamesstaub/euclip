@@ -1,6 +1,9 @@
 import { modifier } from 'ember-modifier';
 import type MidiService from 'client-v2/services/midi';
 
+/** the light's fill: the app's cyan (--light-blue) */
+const LIT = 'var(--light-blue)';
+
 /**
  * A mark that blinks when its input sends a message. Done by hand: a message only sets a flag, and one
  * animation frame (however many messages there were) draws the blink. Nothing tracked changes, so
@@ -13,9 +16,15 @@ export default modifier<{
   let frame = 0;
   const blink = (): void => {
     frame = 0;
-    element.animate?.([{ opacity: 1 }, { opacity: 0.25 }], {
-      duration: 140,
-    });
+    // (a light that is filled and goes out: no movement. Reduced motion: lit, then out, with no fade)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element.animate?.(
+      [
+        { backgroundColor: LIT, borderColor: LIT },
+        { backgroundColor: 'transparent' },
+      ],
+      { duration: 140, easing: still ? 'steps(1, jump-end)' : 'ease-out' },
+    );
     element.dataset['blinks'] = String(
       Number(element.dataset['blinks'] ?? 0) + 1,
     );
