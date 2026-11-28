@@ -47,6 +47,15 @@ export interface ClockOutput {
   send(data: number[], timestamp?: number): void;
 }
 
+/**
+ * The pairing of the audio clock with `performance.now()` is read afresh each time, and each reading
+ * is a little different (the two clocks are read at different moments, and a suspended context has no
+ * pairing at all, so `now()` stands in for it and has moved on by each tick). A pulse stamped from each
+ * reading would wander by that much from its neighbours, so the pairing in use is only replaced when a
+ * reading is further from it than this (ms): real drift of the two clocks, not noise.
+ */
+export const OFFSET_SLACK_MS = 1;
+
 export interface SenderDeps {
   transport: ClockTransport;
   context: ClockContext;
@@ -67,6 +76,7 @@ export interface SenderDeps {
 export class ClockSender {
   #next = 0;
   #running = false;
+  #offset: number | undefined;
   #offs: (() => void)[] = [];
   #timer: ReturnType<typeof setInterval> | undefined;
 
@@ -114,14 +124,19 @@ export class ClockSender {
   #stamp(audioTime: number): number {
     const { context, now } = this.deps;
     const stamp = context.getOutputTimestamp?.();
-    if (
+    const reading =
       stamp?.contextTime !== undefined &&
       stamp.performanceTime !== undefined &&
       stamp.performanceTime > 0
+        ? stamp.performanceTime - stamp.contextTime * 1000
+        : now() - context.currentTime * 1000;
+    if (
+      this.#offset === undefined ||
+      Math.abs(reading - this.#offset) > OFFSET_SLACK_MS
     ) {
-      return stamp.performanceTime + (audioTime - stamp.contextTime) * 1000;
+      this.#offset = reading;
     }
-    return now() + (audioTime - context.currentTime) * 1000;
+    return audioTime * 1000 + this.#offset;
   }
 
   #begin(beat: number, announce: boolean, time: number): void {

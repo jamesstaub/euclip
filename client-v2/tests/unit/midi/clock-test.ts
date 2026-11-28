@@ -5,6 +5,7 @@ import {
   CLOCK_TICK,
   ClockEstimator,
   ClockSender,
+  OFFSET_SLACK_MS,
   PULSES_PER_BEAT,
   SEND_AHEAD_MS,
   worthWriting,
@@ -152,6 +153,53 @@ module('Unit | MIDI | clock: send', function () {
     sender.tick();
     // 10.1 s on a clock that says 10 s is 2000 ms: 2100 ms
     assert.true(Math.abs(ticks(output)[0]! - 2100) < 1e-6);
+    sender.detach();
+  });
+
+  test('the pairing of the two clocks is not re-read for noise, only for drift', function (assert) {
+    const transport = new FakeTransport();
+    const output = new FakeOutput('o', 'Synth');
+    const clock = { ms: 5000 };
+    const jitter = { ms: 0 };
+    const sender = new ClockSender({
+      transport,
+      context: {
+        currentTime: 10,
+        getOutputTimestamp: () => ({
+          contextTime: 10,
+          performanceTime: 5000 + jitter.ms,
+        }),
+      },
+      output: () => output,
+      now: () => clock.ms,
+    });
+    sender.attach();
+    transport.emit('start', 10.1, 0);
+    // each tick reads the pairing a little differently (within the slack)
+    for (const [n, noise] of [
+      0.4, -0.3, 0.45, -0.4, 0.2, 0.1, -0.2, 0.3, -0.45, 0.4, 0.3, -0.1,
+    ].entries()) {
+      jitter.ms = noise;
+      clock.ms = 5000 + n * 30;
+      sender.tick();
+    }
+    const times = ticks(output);
+    assert.true(times.length > 8);
+    for (let n = 1; n < times.length; n++) {
+      assert.true(
+        Math.abs(times[n]! - times[n - 1]! - 500 / 24) < 1e-9,
+        `pulse ${n}`,
+      );
+    }
+    // the clocks really drift apart: the pairing moves
+    jitter.ms = OFFSET_SLACK_MS * 3;
+    clock.ms = 5400;
+    sender.tick();
+    const last = ticks(output).at(-1)!;
+    const idx = ticks(output).length - 1;
+    assert.true(
+      Math.abs(last - (5100 + idx * (500 / 24) + OFFSET_SLACK_MS * 3)) < 1e-6,
+    );
     sender.detach();
   });
 

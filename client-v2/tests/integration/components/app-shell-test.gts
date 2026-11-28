@@ -1705,6 +1705,8 @@ slider(__.bus('drums'), 'gain');
           'Sequence sync: fills',
         ],
       );
+      // (under load the sound may still be decoding: the item's multiplier is made from its length)
+      await waitUntil(() => audio.engine!.buffers.get('kick')?.duration);
       const length = audio.engine!.buffers.get('kick')!.duration!;
       await click('[data-test-menu-item="Sequence sync: fills"]');
       // eight sixteenths at 120 are 1 s; the speed was 1, and the nearest allowed multiplier of
