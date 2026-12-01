@@ -226,6 +226,38 @@
   pointer-events: none;
 }
 
+/* Hits only | All steps: where a recording goes, two halves of one small control over the strip */
+.synth__rec-onto {
+  display: flex;
+  justify-self: start;
+  inline-size: max-content;
+}
+
+.synth__rec-choice {
+  min-block-size: 1.75rem;
+  padding: 0 var(--space-2);
+  border: var(--border-dark);
+  background: var(--dark-yellow);
+  color: var(--near-black);
+  font-size: var(--font-size-7);
+  font-weight: var(--font-weight-bold);
+
+  & + & {
+    border-inline-start: 0;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--near-black);
+    color: var(--light-blue);
+  }
+}
+
+@media (pointer: coarse) {
+  .synth__rec-choice {
+    min-block-size: var(--target-min);
+  }
+}
+
 /*
  * The steps a recording writes into, under the keyboard: sixteen to a row, in the step grid's own colours
  * (a hit blue, a rest light, every other beat's rests a shade darker), so they read as the sequence's
@@ -566,8 +598,12 @@
     grid-area: 3 / 1 / auto / -1;
   }
 
+  .synth__rec-onto {
+    grid-area: 4 / 1;
+  }
+
   .synth__rec-steps {
-    grid-area: 4 / 1 / auto / -1;
+    grid-area: 5 / 1 / auto / -1;
   }
 
   .piano {
@@ -575,7 +611,7 @@
   }
 
   .synth__status {
-    grid-area: 5 / 1 / auto / -1;
+    grid-area: 6 / 1 / auto / -1;
     min-block-size: 0;
 
     &:empty {

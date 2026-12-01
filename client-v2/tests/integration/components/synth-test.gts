@@ -302,6 +302,31 @@ synth('#osc');
       .hasAria('pressed', 'false', 'showing the steps ended the recording');
   });
 
+  test('Record onto: hits only by default, or all steps in turn', async function (assert) {
+    await open();
+    const hits = steps()
+      .map((value, index) => (value > 0 ? index : -1))
+      .filter((index) => index >= 0);
+    await click('[data-test-record-steps]');
+    assert.dom('[data-test-record-onto-hits]').hasAria('pressed', 'true');
+    assert.dom('[data-test-record-onto-all]').hasAria('pressed', 'false');
+
+    await click('[data-test-record-onto-all]');
+    assert.dom('[data-test-record-onto-all]').hasAria('pressed', 'true');
+    await press('E2');
+    const next = hits[0]! + 1;
+    assert
+      .dom(`[data-test-record-step="${next}"]`)
+      .hasAttribute('data-target', 'true', 'the very next step, hit or not');
+    assert.dom('[data-test-pitch-status]').includesText('next step');
+
+    await click('[data-test-record-onto-hits]');
+    await press('G2');
+    assert
+      .dom(`[data-test-record-step="${hits.find((hit) => hit > next)}"]`)
+      .hasAttribute('data-target', 'true', 'back to the next hit');
+  });
+
   test('Record to steps: a key writes its note to the next hit and moves on; the pitch stays; Backspace clears; one undo each', async function (assert) {
     await open();
     const pitch = pitchOf();

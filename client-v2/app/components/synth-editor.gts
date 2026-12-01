@@ -156,6 +156,8 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
   @tracked recording = false;
   /** stopped, the step the next key writes to; it moves on to the next hit after each note */
   @tracked cursor = 0;
+  /** a recording writes to every step in turn, not only the sequence's hits (off: hits only) */
+  @tracked recordAll = false;
 
   #held = false;
   /** the step the note being held was written to: a glide across keys rewrites it, and it moves on from it */
@@ -322,9 +324,15 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
   get recordSteps(): number[] {
     const steps = this.recordGrid?.steps ?? [];
     const all = Array.from({ length: this.recordLength }, (_, index) => index);
+    if (this.recordAll) return all;
     const hits = all.filter((index) => (steps[index] ?? 0) > 0);
     return hits.length > 0 ? hits : all;
   }
+
+  /** Hits only (the default) or all steps: where a recording goes, and where it moves on to. */
+  setRecordAll = (all: boolean): void => {
+    this.recordAll = all;
+  };
 
   /** Playing: the hit heard last (at or before the playhead), so a note punches in where it is heard. */
   get punchStep(): number | null {
@@ -372,12 +380,14 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
 
   get recordText(): string {
     if (this.punchStep !== null) {
-      return 'Recording: a key writes its note to the step playing.';
+      return this.recordAll
+        ? 'Recording: a key writes its note to the step playing.'
+        : 'Recording: a key writes its note to the hit playing.';
     }
     const target = this.recordTarget;
     return target === null
       ? ''
-      : `Recording: a key writes its note to step ${target + 1}, then moves on. Backspace clears a step.`;
+      : `Recording: a key writes its note to step ${target + 1}, then moves on to the next ${this.recordAll ? 'step' : 'hit'}. Backspace clears a step.`;
   }
 
   /** Recording, with the keys showing: the strip of steps is under them. */
@@ -837,6 +847,28 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                   <SourceLane @scopeId={{@scopeId}} @nodeId={{@synth.nodeId}} />
                 </div>
                 {{#if this.showStrip}}
+                  {{! where a recording goes: the sequence's hits (the default), or every step in turn }}
+                  <div
+                    class="synth__rec-onto"
+                    role="group"
+                    aria-label="Record onto"
+                    data-test-record-onto
+                  >
+                    <button
+                      type="button"
+                      class="synth__rec-choice"
+                      aria-pressed={{if this.recordAll "false" "true"}}
+                      data-test-record-onto-hits
+                      {{on "click" (fn this.setRecordAll false)}}
+                    >Hits only</button>
+                    <button
+                      type="button"
+                      class="synth__rec-choice"
+                      aria-pressed={{if this.recordAll "true" "false"}}
+                      data-test-record-onto-all
+                      {{on "click" (fn this.setRecordAll true)}}
+                    >All steps</button>
+                  </div>
                   {{#if this.canRecord}}
                     {{! the sequence's steps: a hit is filled, a step with a note of its own names it, the next is outlined }}
                     <div
