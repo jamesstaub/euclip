@@ -35,6 +35,11 @@ export interface ControlRowSignature {
      * makes its lane the one shown there.
      */
     sourceLane?: boolean;
+    /**
+     * Drawn as a dial cell (label over a knob, its number under it) in a grid of them, as the synth editor
+     * lays out its controls: a slider is drawn as a knob there. Other kinds stay rows across the grid.
+     */
+    dial?: boolean;
   };
 }
 
@@ -102,8 +107,16 @@ export default class ControlRow extends Component<ControlRowSignature> {
     if (line !== undefined) this.view.showInScript(this.args.scopeId, line);
   };
 
+  /** It is a dial cell: a number control (a slider or a knob) in a grid of dials. */
+  get isDial(): boolean {
+    return (
+      this.args.dial === true &&
+      controlWidget(this.args.control.kind)?.number === true
+    );
+  }
+
   get entry(): ControlEntry | undefined {
-    return controlWidget(this.args.control.kind);
+    return controlWidget(this.isDial ? 'knob' : this.args.control.kind);
   }
 
   get text(): string {
@@ -265,7 +278,8 @@ export default class ControlRow extends Component<ControlRowSignature> {
 
   <template>
     <li
-      class="control-row control-row--{{@control.kind}}"
+      class="control-row control-row--{{@control.kind}}
+        {{if this.isDial 'control-row--dial'}}"
       data-stored={{if @control.stored "true"}}
       data-moved={{if this.effectiveText "true"}}
       data-linked={{if this.linked "true"}}

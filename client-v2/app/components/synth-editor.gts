@@ -14,8 +14,13 @@ import SourceLane, {
   sourceLanes,
 } from 'client-v2/components/source-lane';
 import Hint from 'client-v2/components/ui/hint';
-import type { ControlView, SynthView } from 'client-v2/audio/runner';
-import { endNote, startNote } from 'client-v2/audio/notes';
+import type {
+  ControlView,
+  LaneView,
+  StepGridView,
+  SynthView,
+} from 'client-v2/audio/runner';
+import { endNote, pitchOfNote, startNote } from 'client-v2/audio/notes';
 import { hzToNote, noteName } from 'client-v2/controls/modes';
 import selectOptions from 'client-v2/modifiers/select-options';
 import type AudioService from 'client-v2/services/audio';
@@ -65,6 +70,18 @@ interface Key {
   name: string;
   /** a C: its key says its octave */
   label: string | null;
+}
+
+/** One step of the sequence the pitch's lane follows, as the record strip draws it. */
+interface RecordCell {
+  index: number;
+  /** a hit in the sequence: where a note is heard */
+  on: boolean;
+  /** the note the step holds of its own, or null (it plays the keyboard's) */
+  note: string | null;
+  /** the next key goes here */
+  target: boolean;
+  label: string;
 }
 
 interface Octave {
@@ -133,8 +150,14 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
   @tracked down: number | null = null;
   /** a synth macro keeps no pitch: the note it was last played at */
   @tracked private lastPlayed: number | null = null;
+  /** Record to steps: each key writes its note to a step of the pitch's lane, not to the single value */
+  @tracked recording = false;
+  /** stopped, the step the next key writes to; it moves on to the next hit after each note */
+  @tracked cursor = 0;
 
   #held = false;
+  /** the step the note being held was written to: a glide across keys rewrites it, and it moves on from it */
+  #written: number | null = null;
   #group = 0;
   #gesture: string | undefined;
   #pointer: number | null = null;
@@ -250,7 +273,156 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
   get perStepText(): string | null {
     const lane = this.args.synth.pitch?.lane;
     if (!lane || lane.missing || lane.locked === 0) return null;
-    return `${lane.locked} of ${lane.steps} steps of ${lane.sequence} hold a pitch of their own: the keys set the others.`;
+    return `${lane.locked} of ${lane.steps} steps hold a pitch of their own: the keys set the others.`;
+  }
+
+  // --- record to steps -----------------------------------------------------------------------------------------
+
+  /** The lane of the pitch control, with its values: where recorded notes go. */
+  get pitchLane(): LaneView | undefined {
+    const pitch = this.args.synth.pitch;
+    const lane = pitch?.lane;
+    if (!pitch || !lane || lane.missing) return undefined;
+    return this.audio
+      .lanes(this.args.scopeId, lane.sequence)
+      .find((candidate) => candidate.key === pitch.key);
+  }
+
+  /** The sequence the pitch's lane follows: its hits are the steps a note is recorded onto. */
+  get recordGrid(): StepGridView | undefined {
+    const sequence = this.args.synth.pitch?.lane?.sequence;
+    return sequence === undefined
+      ? undefined
+      : this.audio
+          .stepGrids(this.args.scopeId)
+          .find((grid) => grid.name === sequence);
+  }
+
+  /** The keyboard can record into steps: its pitch is a control with a lane, in a sequence the script has. */
+  get canRecord(): boolean {
+    return (
+      !this.args.synth.playsNote &&
+      this.pitchLane !== undefined &&
+      this.recordGrid !== undefined
+    );
+  }
+
+  get recordLength(): number {
+    return Math.min(
+      this.pitchLane?.values.length ?? 0,
+      this.recordGrid?.steps.length ?? 0,
+    );
+  }
+
+  /** The steps a note is recorded onto: the sequence's hits, or every step when it has none. */
+  get recordSteps(): number[] {
+    const steps = this.recordGrid?.steps ?? [];
+    const all = Array.from({ length: this.recordLength }, (_, index) => index);
+    const hits = all.filter((index) => (steps[index] ?? 0) > 0);
+    return hits.length > 0 ? hits : all;
+  }
+
+  /** Playing: the hit heard last (at or before the playhead), so a note punches in where it is heard. */
+  get punchStep(): number | null {
+    const playhead = this.recordGrid?.playhead;
+    if (!this.audio.playing || playhead === null || playhead === undefined) {
+      return null;
+    }
+    const steps = this.recordSteps;
+    const before = steps.filter((index) => index <= playhead);
+    return before.at(-1) ?? steps.at(-1) ?? null;
+  }
+
+  /** Where the next key writes: the step heard now while playing, else the cursor. */
+  get recordTarget(): number | null {
+    if (!this.recording || !this.canRecord) return null;
+    const punch = this.punchStep;
+    if (punch !== null) return punch;
+    // (any step: a press on a rest in the strip aims there; after a note it moves on to the next hit)
+    return this.cursor < this.recordLength
+      ? this.cursor
+      : (this.recordSteps[0] ?? null);
+  }
+
+  get recordCells(): RecordCell[] {
+    const lane = this.pitchLane;
+    const steps = this.recordGrid?.steps ?? [];
+    const target = this.recordTarget;
+    return Array.from({ length: this.recordLength }, (_, index) => {
+      const on = (steps[index] ?? 0) > 0;
+      const value = lane?.values[index];
+      const note =
+        lane?.locked[index] && typeof value === 'number' && value > 0
+          ? noteName(Math.round(hzToNote(value)))
+          : null;
+      return {
+        index,
+        on,
+        note,
+        target: index === target,
+        label: `Step ${index + 1}${on ? '' : ', a rest'}${note ? `, ${note}` : ''}${index === target ? ', next' : ''}`,
+      };
+    });
+  }
+
+  get recordText(): string {
+    if (this.punchStep !== null) {
+      return 'Recording: a key writes its note to the step playing.';
+    }
+    const target = this.recordTarget;
+    return target === null
+      ? ''
+      : `Recording: a key writes its note to step ${target + 1}, then moves on. Backspace clears a step.`;
+  }
+
+  /** The line under the keyboard: what recording does, else what the steps' own pitches mean. */
+  get statusText(): string | null {
+    return this.recording && this.canRecord
+      ? this.recordText
+      : this.perStepText;
+  }
+
+  toggleRecording = (): void => {
+    this.recording = !this.recording;
+    if (this.recording) {
+      // (from the first hit, unless the cursor is already on one)
+      const steps = this.recordSteps;
+      if (!steps.includes(this.cursor)) this.cursor = steps[0] ?? 0;
+    }
+  };
+
+  /** A press on a step of the strip: the next key writes there. */
+  aimStep = (index: number): void => {
+    this.cursor = index;
+  };
+
+  /** The hit after a step, round to the first. */
+  #nextStep(after: number): number {
+    const steps = this.recordSteps;
+    return steps.find((index) => index > after) ?? steps[0] ?? 0;
+  }
+
+  /** Writes a note (or, null, none) to a step of the pitch's lane, as part of the gesture. */
+  #write(index: number, midi: number | null): void {
+    const pitch = this.args.synth.pitch;
+    if (!pitch) return;
+    this.audio.setLaneValue(
+      this.args.scopeId,
+      pitch.key,
+      index,
+      midi === null ? null : pitchOfNote(this.args.synth, midi),
+      this.#gesture,
+    );
+  }
+
+  /** Backspace while recording: the step goes back to the keyboard's pitch, and the cursor moves on. */
+  #clearStep(): void {
+    const target = this.recordTarget;
+    if (target === null) return;
+    this.#gesture = `note-${++this.#group}`;
+    this.#write(target, null);
+    if (this.punchStep === null) this.cursor = this.#nextStep(target);
+    this.#gesture = undefined;
   }
 
   // --- the keys ------------------------------------------------------------------------------------------------
@@ -306,6 +478,15 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     this.down = midi;
     this.lastPlayed = midi;
     this.#held = true;
+    // recording: the note goes to a step (the one already written to, while a drag glides on)
+    const recording = this.recording && this.canRecord;
+    if (recording) {
+      const index = this.#written ?? this.recordTarget;
+      if (index !== null) {
+        this.#written = index;
+        this.#write(index, midi);
+      }
+    }
     startNote(
       this.audio,
       this.args.scopeId,
@@ -313,6 +494,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
       midi,
       this.#gesture,
       () => this.#held,
+      !recording,
     );
   }
 
@@ -320,6 +502,12 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     this.#held = false;
     this.down = null;
     this.#gesture = undefined;
+    // stopped, the next note goes to the next hit (playing, wherever the playhead is then)
+    const written = this.#written;
+    this.#written = null;
+    if (written !== null && this.punchStep === null) {
+      this.cursor = this.#nextStep(written);
+    }
     endNote(this.audio, this.args.scopeId, this.args.synth);
   }
 
@@ -361,6 +549,15 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
 
   /** Arrows move the pitch a semitone (a step to undo each); Enter and Space play the note held down. */
   onKeyDown = (event: KeyboardEvent): void => {
+    if (
+      (event.key === 'Backspace' || event.key === 'Delete') &&
+      this.recording &&
+      this.canRecord
+    ) {
+      event.preventDefault();
+      this.#clearStep();
+      return;
+    }
     if (event.key === 'PageUp' || event.key === 'PageDown') {
       event.preventDefault();
       this.shift(event.key === 'PageUp' ? 1 : -1);
@@ -374,12 +571,14 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
           : 0;
     if (step !== 0) {
       event.preventDefault();
+      // (recording leaves the pitch where it is: the arrows go on from the note last played)
+      const from =
+        this.recording && this.canRecord
+          ? (this.lastPlayed ?? this.nearest)
+          : this.nearest;
       const next = Math.min(
         HIGHEST,
-        Math.max(
-          LOWEST,
-          (this.nearest ?? 60) + step * (event.shiftKey ? 12 : 1),
-        ),
+        Math.max(LOWEST, (from ?? 60) + step * (event.shiftKey ? 12 : 1)),
       );
       this.#gesture = `note-${++this.#group}`;
       this.#play(next);
@@ -474,6 +673,12 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                 buttons) shows the pitch on every step in the keyboard’s place:
                 drag the bars to make a melody. A step with a pitch of its own
                 plays it; the others play the keyboard’s.</p>
+              <p data-test-record-hint>The record button (●) writes notes into
+                the steps instead: each key you press goes to the step outlined
+                in red, then on to the next hit of the sequence (press a step in
+                the strip to aim elsewhere; Backspace clears one). While the
+                sequence plays, a key goes to the step being heard. The
+                keyboard’s own pitch is left as it is.</p>
               <p>The controls are the ones the script declares for this source:
                 <code>slider('#osc', 'detune')</code>, or
                 <code>controls()</code>
@@ -529,6 +734,17 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                     data-test-octave-up
                     {{on "click" (fn this.shift 1)}}
                   >+</button>
+                  {{#if this.canRecord}}
+                    <button
+                      type="button"
+                      class="btn btn--s btn--on-yellow synth__record"
+                      aria-label="Record notes to steps"
+                      title="Record notes to steps"
+                      aria-pressed={{if this.recording "true" "false"}}
+                      data-test-record-steps
+                      {{on "click" this.toggleRecording}}
+                    ><Icon @name="record" /></button>
+                  {{/if}}
                   <output
                     class="synth__readout"
                     aria-live="off"
@@ -594,11 +810,34 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                   {{! the one multislider open over the source: in the keyboard's place }}
                   <SourceLane @scopeId={{@scopeId}} @nodeId={{@synth.nodeId}} />
                 </div>
+                {{#if this.recording}}
+                  {{#if this.canRecord}}
+                    {{! the sequence's steps: a hit is filled, a step with a note of its own names it, the next is outlined }}
+                    <div
+                      class="synth__rec-steps"
+                      role="group"
+                      aria-label="Steps to record into"
+                      data-test-record-strip
+                    >
+                      {{#each this.recordCells key="index" as |cell|}}
+                        <button
+                          type="button"
+                          class="synth__rec-step"
+                          aria-label={{cell.label}}
+                          data-on={{if cell.on "true"}}
+                          data-target={{if cell.target "true"}}
+                          data-test-record-step={{cell.index}}
+                          {{on "click" (fn this.aimStep cell.index)}}
+                        >{{cell.note}}</button>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                {{/if}}
                 <p
                   class="synth__status"
                   role="status"
                   data-test-pitch-status
-                >{{this.perStepText}}</p>
+                >{{this.statusText}}</p>
               </div>
             {{else}}
               <p class="synth__status" role="status" data-test-no-pitch>This
@@ -633,7 +872,11 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
               ></canvas>
             </div>
           {{/if}}
-          <SourceControls @scopeId={{@scopeId}} @nodeId={{@synth.nodeId}} />
+          <SourceControls
+            @scopeId={{@scopeId}}
+            @nodeId={{@synth.nodeId}}
+            @dials={{true}}
+          />
           {{#unless this.hasKeyboard}}
             {{! (no keyboard to lay it over: under the controls, shown by a lane button of its own) }}
             {{#if this.laneControl}}

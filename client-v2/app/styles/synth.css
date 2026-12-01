@@ -91,7 +91,6 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-7);
   text-align: center;
-  min-inline-size: 6.5rem;
 }
 
 /* the note and how far off it is: a fixed width, so a longer reading moves nothing */
@@ -105,6 +104,69 @@
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Record to steps: pressed, it is the red of the transport's recording */
+.synth__record.btn {
+  padding: 0;
+
+  & .icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--near-black);
+    background: var(--step-current);
+    color: var(--white);
+  }
+}
+
+/*
+ * The steps a recording writes into, under the keyboard: sixteen to a row, as the step grid has them. A
+ * hit is light (a rest is dark: a note can still be written there, it is not heard), a step with a note of
+ * its own names it, and the step the next key writes to is outlined in the recording red.
+ */
+.synth__rec-steps {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.synth__rec-step {
+  min-inline-size: 0;
+  block-size: 1.75rem;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width-1) solid var(--near-black);
+  background: var(--dark-gray);
+  color: var(--light-gray);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  white-space: nowrap;
+
+  &[data-on="true"] {
+    background: var(--near-white);
+    color: var(--near-black);
+  }
+
+  &[data-target="true"] {
+    outline: var(--border-width-3) solid var(--step-current);
+    outline-offset: -1px;
+    position: relative;
+    z-index: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .synth__rec-step {
+    block-size: 2.25rem;
+  }
+}
+
+/* a lane over the keyboard is taller than the keyboard: room to set its bars finely */
+.synth__keyboard:has(> .source-lane) {
+  min-block-size: 12rem;
 }
 
 /* one line, always there: empty or not, the keyboard stays where it is */
@@ -209,6 +271,84 @@
   order: 4;
 }
 
+/*
+ * The synth's controls as dials (control-row.gts with @dial): cells side by side, each its name and menu
+ * over a knob, its number under it, so that several share a row and the editor is short. A control that
+ * is not a number (a toggle, a select) is an ordinary row across the grid.
+ */
+.source-controls--dials {
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: var(--space-1);
+
+  & > .control-row:not(.control-row--dial) {
+    grid-column: 1 / -1;
+  }
+}
+
+.control-row--dial {
+  display: grid;
+  grid-template:
+    "label menu" auto
+    "widget widget" auto
+    "value value" auto
+    "note note" auto
+    / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0;
+  min-block-size: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-2);
+
+  /* (RESONANCE, the longest of a synth's names, fits the narrowest cell at this size) */
+  & .control-row__label {
+    grid-area: label;
+    inline-size: auto;
+    min-inline-size: 0;
+    font-size: 0.625rem;
+  }
+
+  & .control-row__menu {
+    grid-area: menu;
+    margin: 0;
+  }
+
+  & .control-row__widget {
+    grid-area: widget;
+    justify-self: center;
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+  }
+
+  & .control-row__value {
+    grid-area: value;
+    justify-self: center;
+    inline-size: 100%;
+    margin: 0;
+    padding-inline-end: var(--space-2);
+
+    & .number-entry {
+      justify-content: center;
+      min-block-size: 2rem;
+    }
+  }
+
+  /* what the script has done to it, or why its steps wait: under the number, in the flow */
+  & .control-row__effective {
+    position: static;
+    grid-area: note;
+    padding-inline-end: var(--space-2);
+    text-align: center;
+  }
+
+  /* the glide box covers the cell, its parts wrapped to fit */
+  & .control-row__glide {
+    inset-inline-start: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1);
+    border-inline-start: 0;
+  }
+}
+
 /* ---- a noise source ---- */
 
 .synth__noise {
@@ -244,20 +384,44 @@
   container: synth / inline-size;
 }
 
-/* narrow: one column in the order scope, keys, controls (the wrappers do not exist) */
+/*
+ * Narrow: one column, the wrappers out of the way (they do not exist); the scope is small, beside the
+ * name, so the keyboard and the dials are what take the height. Then the keys, then the controls.
+ */
 .synth__main,
 .synth__side {
   display: contents;
 }
 
-.synth__scope,
-.synth__noise {
-  order: 1;
-}
-
 .synth__keys,
 .synth__main > .synth__status {
   order: 3;
+}
+
+@container synth (width < 37rem) {
+  .synth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(3rem, 7rem);
+    gap: var(--space-2);
+  }
+
+  .synth > *,
+  .synth__main > *,
+  .synth__side > * {
+    grid-column: 1 / -1;
+  }
+
+  .synth > .synth__head {
+    grid-area: 1 / 1;
+  }
+
+  .synth__side > .synth__scope,
+  .synth__side > .synth__noise {
+    grid-area: 1 / 2;
+    align-self: stretch;
+    block-size: auto;
+    min-block-size: 2.25rem;
+  }
 }
 
 /*
@@ -300,12 +464,16 @@
     grid-area: 3 / 1 / auto / -1;
   }
 
+  .synth__rec-steps {
+    grid-area: 4 / 1 / auto / -1;
+  }
+
   .piano {
     block-size: 5.5rem;
   }
 
   .synth__status {
-    grid-area: 4 / 1 / auto / -1;
+    grid-area: 5 / 1 / auto / -1;
     min-block-size: 0;
 
     &:empty {
@@ -314,18 +482,11 @@
   }
 
   .synth .source-controls {
-    grid-area: 5 / 1 / auto / -1;
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-    gap: var(--space-1);
+    grid-area: 6 / 1 / auto / -1;
   }
 
-  .synth .control-row {
+  .synth .control-row:not(.control-row--dial) {
     min-block-size: 2rem;
-  }
-
-  /* room for the longest of a synth's names in capitals: RESONANCE is 4.54rem in Poppins 600 at 12px */
-  .synth .control-row__label {
-    inline-size: 5rem;
   }
 }
 
@@ -374,6 +535,7 @@
 
   .synth__keybar,
   .synth__keyboard,
+  .synth__rec-steps,
   .synth__status,
   .synth .source-controls {
     grid-area: auto;

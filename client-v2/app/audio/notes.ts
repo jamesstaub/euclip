@@ -18,7 +18,8 @@ export function pitchOfNote(synth: SynthView, midi: number): number {
 /**
  * Sets the pitch to a note (when the source has a pitch control: one step to undo for the `gesture`) and
  * plays it. `stillHeld` is asked once the audio has started: when the key has come up meanwhile the note
- * is released at once.
+ * is released at once. With `store` false the note is only played: the pitch control is left where it is
+ * (the keyboard recording into steps writes the note to a step instead).
  */
 export function startNote(
   audio: AudioService,
@@ -27,9 +28,10 @@ export function startNote(
   midi: number,
   gesture: string | undefined,
   stillHeld: () => boolean,
+  store = true,
 ): void {
   const hz = pitchOfNote(synth, midi);
-  if (synth.pitch && !synth.playsNote) {
+  if (store && synth.pitch && !synth.playsNote) {
     audio.setControl(scopeId, synth.pitch.key, hz, gesture);
   }
   void audio

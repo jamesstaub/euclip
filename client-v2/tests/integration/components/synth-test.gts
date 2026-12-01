@@ -193,6 +193,106 @@ synth('#osc');
       .exists({ count: 3 }, 'the template’s three other notes');
   });
 
+  test('the synth’s controls are dials side by side: a knob and its number in each cell', async function (assert) {
+    await open();
+    const cells = '[data-test-source-controls="synth"] .control-row--dial';
+    assert.dom(cells).exists({ count: 5 }, 'every number control');
+    assert.dom(`${cells} [data-test-knob]`).exists({ count: 5 });
+    assert.dom(`${cells} .slider`).doesNotExist('no sliders');
+    const tops = findAll(cells).map((cell) =>
+      Math.round(cell.getBoundingClientRect().top),
+    );
+    assert.true(new Set(tops).size < tops.length, 'some share a row');
+  });
+
+  test('Record to steps: a key writes its note to the next hit and moves on; the pitch stays; Backspace clears; one undo each', async function (assert) {
+    await open();
+    const pitch = pitchOf();
+    const lane = () =>
+      audio
+        .lanes(id, 'steps')
+        .find((candidate) => candidate.key === SYNTH_PITCH)!;
+    const hits = steps()
+      .map((value, index) => (value > 0 ? index : -1))
+      .filter((index) => index >= 0);
+    assert.true(hits.length > 2, 'the template has hits');
+    assert.dom('[data-test-record-strip]').doesNotExist('off at first');
+
+    await click('[data-test-record-steps]');
+    assert.dom('[data-test-record-steps]').hasAria('pressed', 'true');
+    assert.dom('[data-test-record-step]').exists({ count: 16 });
+    assert
+      .dom(`[data-test-record-step="${hits[0]}"]`)
+      .hasAttribute('data-target', 'true', 'from the first hit');
+
+    await press('E2');
+    assert.true(
+      Math.abs(lane().values[hits[0]!]! - noteToHz(40)) < 0.01,
+      'the note is the step’s, in Hz',
+    );
+    assert.true(lane().locked[hits[0]!]);
+    assert.strictEqual(pitchOf(), pitch, 'the keyboard’s own pitch stays');
+    assert
+      .dom(`[data-test-record-step="${hits[0]}"]`)
+      .hasText('E2', 'the strip names it');
+    assert
+      .dom(`[data-test-record-step="${hits[1]}"]`)
+      .hasAttribute('data-target', 'true', 'and moves on to the next hit');
+
+    await press('G2');
+    assert.true(Math.abs(lane().values[hits[1]!]! - noteToHz(43)) < 0.01);
+    assert
+      .dom(`[data-test-record-step="${hits[2]}"]`)
+      .hasAttribute('data-target', 'true');
+
+    // a press on a rest aims there: a note can go there too, and moves on to the hit after it
+    const rest = steps().findIndex(
+      (value, index) => value === 0 && index > hits[0]!,
+    );
+    const after = hits.find((hit) => hit > rest);
+    await click(`[data-test-record-step="${rest}"]`);
+    assert
+      .dom(`[data-test-record-step="${rest}"]`)
+      .hasAttribute('data-target', 'true');
+    await press('C3');
+    assert.true(lane().locked[rest]);
+    assert
+      .dom(`[data-test-record-step="${after}"]`)
+      .hasAttribute('data-target', 'true', 'moved on to the next hit');
+
+    await click(`[data-test-record-step="${rest}"]`);
+    await focus(piano);
+    await triggerKeyEvent(piano, 'keydown', 'Backspace');
+    assert.false(lane().locked[rest], 'Backspace leaves it to the keyboard');
+    assert
+      .dom(`[data-test-record-step="${after}"]`)
+      .hasAttribute('data-target', 'true', 'and moves on');
+
+    project.undo(); // the Backspace
+    await settled();
+    assert.true(lane().locked[rest], 'Backspace is one undo step');
+    project.undo(); // C3
+    project.undo(); // G2
+    await settled();
+    assert.false(lane().locked[rest], 'each note is one undo step');
+    assert.notOk(
+      Math.abs(lane().values[hits[1]!]! - noteToHz(43)) < 0.01,
+      'G2 is gone',
+    );
+    assert.true(
+      Math.abs(lane().values[hits[0]!]! - noteToHz(40)) < 0.01,
+      'E2 stays',
+    );
+
+    await click('[data-test-record-steps]');
+    assert.dom('[data-test-record-strip]').doesNotExist();
+    await press('A2');
+    assert.true(
+      Math.abs((pitchOf() as number) - noteToHz(45)) < 0.01,
+      'off, a key sets the keyboard’s pitch again',
+    );
+  });
+
   test('an oscillator’s keyboard sets the stored pitch: a press and a drag are one undo step each', async function (assert) {
     await open();
     await useOscillator();

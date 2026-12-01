@@ -15,6 +15,8 @@ export interface SourceControlsSignature {
     skipWaveform?: boolean;
     /** a control not to list (the keyboard's pitch, when the editor draws it itself) */
     skip?: string;
+    /** its number controls are dials, side by side (the synth editor's layout) */
+    dials?: boolean;
   };
 }
 
@@ -42,7 +44,8 @@ export default class SourceControls extends Component<SourceControlsSignature> {
   <template>
     {{#if this.controls.length}}
       <ul
-        class="control-list source-controls"
+        class="control-list source-controls
+          {{if @dials 'source-controls--dials'}}"
         aria-label="Controls"
         data-test-source-controls={{@nodeId}}
         ...attributes
@@ -52,6 +55,7 @@ export default class SourceControls extends Component<SourceControlsSignature> {
             @scopeId={{@scopeId}}
             @control={{control}}
             @sourceLane={{true}}
+            @dial={{@dials}}
           />
         {{/each}}
       </ul>
