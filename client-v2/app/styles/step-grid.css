@@ -273,6 +273,59 @@
   text-transform: none;
 }
 
+/*
+ * A lane of a sequence longer than sixteen steps shows sixteen bars at a time (a page), never rows of them:
+ * its pages are small numbered buttons at the end of its head. The page shown is filled; the page the
+ * playhead is on has a red mark under its number; a page where a step holds a value of its own, a blue one.
+ */
+.lane__pages {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.lane__page {
+  position: relative;
+  align-self: center;
+  min-inline-size: 1.75rem;
+  block-size: 1.375rem;
+  padding: 0 var(--space-1);
+  border: var(--border-width-1) solid var(--mid-gray);
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-size-7);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+
+  &[aria-pressed="true"] {
+    border-color: var(--light-blue);
+    background: var(--light-blue);
+    color: var(--near-black);
+  }
+
+  &[data-set="true"]::after,
+  &[data-playing="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 25%;
+    inset-block-end: 1px;
+    block-size: 2px;
+    background: var(--light-blue);
+  }
+
+  &[data-playing="true"]::after {
+    background: var(--step-current);
+  }
+}
+
+@media (pointer: coarse) {
+  .lane__page {
+    min-inline-size: var(--target-min);
+    block-size: var(--target-min);
+  }
+}
+
 .lane__bar {
   grid-column: var(--col, auto);
   position: relative;
@@ -307,6 +360,11 @@
   &:focus-visible {
     outline-offset: -3px;
   }
+}
+
+/* one page is one row of bars: the room the other rows took is the bars' height */
+.step-grid--paged .lane__bar {
+  block-size: 5.5rem;
 }
 
 .step-grid .lane-entry {

@@ -6,6 +6,7 @@ import Slider from 'client-v2/components/ui/slider';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
+import { waitForPromise } from '@ember/test-waiters';
 import LaneMenu from 'client-v2/components/lane-menu';
 import Hint from 'client-v2/components/ui/hint';
 import type { LaneView, StepGridView } from 'client-v2/audio/runner';
@@ -50,9 +51,12 @@ function is(a: number, b: number | null | undefined): boolean {
   return a === b;
 }
 
+/** Steps to a row, and a lane's bars to a page. */
+const PAGE = 16;
+
 /** The column a step (or a lane's bar) stands in: sixteen to a row, whatever else the grid holds. */
 function colOf(index: number): number {
-  return (index % 16) + 1;
+  return (index % PAGE) + 1;
 }
 
 /**
@@ -69,7 +73,7 @@ function beatOf(step: string | null): number {
 }
 
 /** Every other beat's steps are shaded a little, so the steps can be counted at a glance. */
-function isAltBeat(index: number, step: string | null): boolean {
+export function isAltBeat(index: number, step: string | null): boolean {
   return Math.floor(index / beatOf(step)) % 2 === 1;
 }
 
@@ -196,6 +200,60 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
       : '';
   };
 
+  // --- a lane's pages: a sequence longer than sixteen steps shows its bars sixteen at a time -----------
+
+  /** the page of bars shown (the first sixteen steps are page 0) */
+  @tracked lanePage = 0;
+
+  get laneLength(): number {
+    return Math.max(0, ...this.lanes.map((lane) => lane.values.length));
+  }
+
+  get pageCount(): number {
+    return Math.ceil(this.laneLength / PAGE);
+  }
+
+  get paged(): boolean {
+    return this.pageCount > 1;
+  }
+
+  /** The page shown: the one chosen, kept inside the sequence when it gets shorter. */
+  get page(): number {
+    return Math.min(this.lanePage, Math.max(0, this.pageCount - 1));
+  }
+
+  onPage = (index: number): boolean => Math.floor(index / PAGE) === this.page;
+
+  /** The page buttons: which steps each holds, whether it is playing, whether a lane holds values there. */
+  get pages(): {
+    page: number;
+    label: string;
+    says: string;
+    shown: boolean;
+    playing: boolean;
+    set: boolean;
+  }[] {
+    const playhead = this.args.control.playhead;
+    return Array.from({ length: this.pageCount }, (_, page) => {
+      const from = page * PAGE;
+      const to = Math.min(this.laneLength, from + PAGE);
+      return {
+        page,
+        label: String(page + 1),
+        says: `Steps ${from + 1} to ${to}`,
+        shown: page === this.page,
+        playing: playhead !== null && playhead >= from && playhead < to,
+        set: this.lanes.some((lane) =>
+          lane.locked.slice(from, to).some(Boolean),
+        ),
+      };
+    });
+  }
+
+  showPage = (page: number): void => {
+    this.lanePage = page;
+  };
+
   /** the bar the pointer is on or dragging, to say its value in the lane's head */
   @tracked laneAt: { key: string; index: number } | null = null;
   /** the bar whose value is being typed */
@@ -315,6 +373,18 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
     if (held) this.laneEditing = { key: held.key, index: held.index };
   }
 
+  /** Where each of a lane's bars on screen is, by its step (a page's bars only: the others are not drawn). */
+  #rectsOf(grid: HTMLElement, key: string): DOMRect[] {
+    const rects: DOMRect[] = [];
+    for (const element of grid.querySelectorAll<HTMLElement>(
+      `[data-lane-step][data-lane="${CSS.escape(key)}"]`,
+    )) {
+      rects[Number(element.dataset['laneStep'])] =
+        element.getBoundingClientRect();
+    }
+    return rects;
+  }
+
   laneDown = (event: PointerEvent): void => {
     const bar = (event.target as Element).closest<HTMLElement>(
       '[data-lane-step]',
@@ -334,11 +404,7 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
       index,
       start: index,
       group: `lane-${++generatorGestures}`,
-      rects: [
-        ...grid.querySelectorAll<HTMLElement>(
-          `[data-lane-step][data-lane="${CSS.escape(key)}"]`,
-        ),
-      ].map((element) => element.getBoundingClientRect()),
+      rects: this.#rectsOf(grid, key),
     };
     this.laneGesture.down(event);
   };
@@ -366,6 +432,15 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
    * A toggle's cell: Enter or Space presses it. Delete or Backspace: the step follows the control again.
    */
   laneKey = (lane: LaneView, index: number, event: KeyboardEvent): void => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.#focusBar(
+        event.currentTarget as HTMLElement,
+        lane,
+        index + (event.key === 'ArrowRight' ? 1 : -1),
+      );
+      return;
+    }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       this.audio.setLaneValue(this.args.scopeId, lane.key, index, null);
@@ -434,6 +509,23 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
   laneDone = (): void => {
     this.laneEditing = null;
   };
+
+  /** The bar of another step gets the focus: on its page, which is shown first when it is another. */
+  #focusBar(from: HTMLElement, lane: LaneView, index: number): void {
+    if (index < 0 || index >= lane.values.length) return;
+    const grid = from.closest<HTMLElement>('.step-grid');
+    this.lanePage = Math.floor(index / PAGE);
+    // (a new page is drawn first: by the next frame it is)
+    void waitForPromise(
+      new Promise((done) => requestAnimationFrame(done)),
+    ).then(() => {
+      grid
+        ?.querySelector<HTMLElement>(
+          `[data-lane-step="${index}"][data-lane="${CSS.escape(lane.key)}"]`,
+        )
+        ?.focus();
+    });
+  }
 
   /** Puts the number box on its bar: centred on it, moved only as far as keeps it on the screen. */
   placeOnBar = modifier(
@@ -670,7 +762,9 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
     {{! template-lint-disable no-pointer-down-event-binding }}
     {{! (a lane's bar is dragged from where the pointer goes down, as a slider is) }}
     <div
-      class="step-grid {{if this.lanes.length 'step-grid--lanes'}}"
+      class="step-grid
+        {{if this.lanes.length 'step-grid--lanes'}}
+        {{if this.paged 'step-grid--paged'}}"
       role="group"
       aria-label="{{@control.label}} steps"
       data-sequence={{@control.name}}
@@ -705,42 +799,67 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
           <span class="lane__says" data-test-lane-says>{{this.laneSays
               lane
             }}</span>
+          {{#if this.paged}}
+            {{! longer than sixteen steps: a page of bars at a time, never wrapped rows }}
+            <span
+              class="lane__pages"
+              role="group"
+              aria-label="{{lane.label}} pages"
+              data-test-lane-pages
+            >
+              {{#each this.pages key="page" as |page|}}
+                <button
+                  type="button"
+                  class="lane__page"
+                  aria-label={{page.says}}
+                  title={{page.says}}
+                  aria-pressed={{if page.shown "true" "false"}}
+                  data-playing={{if page.playing "true"}}
+                  data-set={{if page.set "true"}}
+                  data-test-lane-page={{page.page}}
+                  {{on "click" (fn this.showPage page.page)}}
+                >{{page.label}}</button>
+              {{/each}}
+            </span>
+          {{/if}}
         </div>
         {{#each lane.values key="@index" as |value index|}}
-          {{#if (isToggle lane)}}
-            {{! template-lint-disable no-invalid-interactive }}
-            <span
-              class="lane__bar lane__bar--toggle
-                {{if (this.isLocked lane index) 'lane__bar--locked'}}
-                {{if (is index @control.playhead) 'lane__bar--current'}}"
-              role="switch"
-              tabindex="0"
-              aria-label="{{lane.label}}, step {{plusOne index}}"
-              aria-checked={{if (this.isOn value) "true" "false"}}
-              data-on={{if (this.isOn value) "true"}}
-              data-locked={{if (this.isLocked lane index) "true"}}
-              data-lane={{lane.key}}
-              data-lane-step={{index}}
-              {{cssVars col=(colOf index)}}
-              {{on "keydown" (fn this.laneKey lane index)}}
-            ></span>
-          {{else}}
-            {{! template-lint-disable no-invalid-interactive }}
-            <span
-              class="lane__bar
-                {{if (this.isLocked lane index) 'lane__bar--locked'}}
-                {{if (is index @control.playhead) 'lane__bar--current'}}"
-              role="slider"
-              tabindex="0"
-              aria-label="{{lane.label}}, step {{plusOne index}}"
-              aria-orientation="vertical"
-              aria-valuenow={{value}}
-              data-locked={{if (this.isLocked lane index) "true"}}
-              data-lane={{lane.key}}
-              data-lane-step={{index}}
-              {{cssVars pos=(this.barPosition lane value) col=(colOf index)}}
-              {{on "keydown" (fn this.laneKey lane index)}}
-            ></span>
+          {{#if (this.onPage index)}}
+            {{#if (isToggle lane)}}
+              {{! template-lint-disable no-invalid-interactive }}
+              <span
+                class="lane__bar lane__bar--toggle
+                  {{if (this.isLocked lane index) 'lane__bar--locked'}}
+                  {{if (is index @control.playhead) 'lane__bar--current'}}"
+                role="switch"
+                tabindex="0"
+                aria-label="{{lane.label}}, step {{plusOne index}}"
+                aria-checked={{if (this.isOn value) "true" "false"}}
+                data-on={{if (this.isOn value) "true"}}
+                data-locked={{if (this.isLocked lane index) "true"}}
+                data-lane={{lane.key}}
+                data-lane-step={{index}}
+                {{cssVars col=(colOf index)}}
+                {{on "keydown" (fn this.laneKey lane index)}}
+              ></span>
+            {{else}}
+              {{! template-lint-disable no-invalid-interactive }}
+              <span
+                class="lane__bar
+                  {{if (this.isLocked lane index) 'lane__bar--locked'}}
+                  {{if (is index @control.playhead) 'lane__bar--current'}}"
+                role="slider"
+                tabindex="0"
+                aria-label="{{lane.label}}, step {{plusOne index}}"
+                aria-orientation="vertical"
+                aria-valuenow={{value}}
+                data-locked={{if (this.isLocked lane index) "true"}}
+                data-lane={{lane.key}}
+                data-lane-step={{index}}
+                {{cssVars pos=(this.barPosition lane value) col=(colOf index)}}
+                {{on "keydown" (fn this.laneKey lane index)}}
+              ></span>
+            {{/if}}
           {{/if}}
         {{/each}}
         {{! its tools: to the right of its bars (of their last row), at the grid's end }}

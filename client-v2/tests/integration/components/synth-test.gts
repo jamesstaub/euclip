@@ -203,6 +203,79 @@ synth('#osc');
       Math.round(cell.getBoundingClientRect().top),
     );
     assert.true(new Set(tops).size < tops.length, 'some share a row');
+    assert
+      .dom(`[data-test-sound-processors] [data-test-synth-controls] ${cells}`)
+      .exists({ count: 5 }, 'over the processors, not under the keyboard');
+    assert.dom(`[data-test-synth] ${cells}`).doesNotExist();
+
+    // a dial's menu is on the screen whole: not cut off by its cell or its column
+    await click(`${cells} .popup-menu__button`);
+    const menu = find(`${cells} .menu`) as HTMLElement;
+    const box = menu.getBoundingClientRect();
+    const column = (
+      find('[data-test-sound-processors]') as HTMLElement
+    ).getBoundingClientRect();
+    assert.strictEqual(getComputedStyle(menu).position, 'fixed');
+    assert.true(box.left >= 0, 'inside the window, at the left');
+    assert.true(box.right <= window.innerWidth, 'and the right');
+    assert.true(
+      box.width > (find(cells) as HTMLElement).getBoundingClientRect().width,
+      'wider than its cell',
+    );
+    assert.ok(column, 'its column is there');
+  });
+
+  test('the record strip is drawn in the step grid’s colours', async function (assert) {
+    await open();
+    await click('[data-test-record-steps]');
+    const hit = steps().findIndex((value) => value > 0);
+    const rest = steps().findIndex((value) => value === 0);
+    const colour = (index: number): string =>
+      getComputedStyle(find(`[data-test-record-step="${index}"]`)!)
+        .backgroundColor;
+    view.footerPane = 'sequence';
+    await settled();
+    const grid = (index: number): string =>
+      getComputedStyle(find(`[data-test-step="${index}"]`)!).backgroundColor;
+    const onColour = grid(hit);
+    const restColour = grid(rest);
+    view.footerPane = 'sound';
+    await settled();
+    await click('[data-test-record-steps]');
+    assert.strictEqual(colour(hit), onColour, 'a hit');
+    assert.strictEqual(colour(rest), restColour, 'a rest');
+  });
+
+  test('a lane longer than sixteen steps is shown a page of sixteen bars at a time', async function (assert) {
+    await open();
+    audio.setGridShape(id, stepGridKey('steps'), { length: 32 });
+    await settled();
+    await click('[data-test-lane-switch-lanes]');
+    const bars = '[data-test-source-lane] [data-lane-step]';
+    assert.dom(bars).exists({ count: 16 }, 'one page');
+    assert.dom('[data-test-lane-page]').exists({ count: 2 });
+    assert.dom('[data-test-lane-page="0"]').hasAria('pressed', 'true');
+    assert.dom('[data-test-lane-page="0"]').hasAttribute('data-set', 'true');
+    assert.strictEqual(find(bars)!.getAttribute('data-lane-step'), '0');
+
+    await click('[data-test-lane-page="1"]');
+    assert.dom(bars).exists({ count: 16 });
+    assert.strictEqual(find(bars)!.getAttribute('data-lane-step'), '16');
+
+    // the arrows go from bar to bar, and over the edge of a page
+    await focus('[data-lane-step="16"]');
+    await triggerKeyEvent('[data-lane-step="16"]', 'keydown', 'ArrowLeft');
+    assert.dom('[data-test-lane-page="0"]').hasAria('pressed', 'true');
+    assert.strictEqual(
+      document.activeElement?.getAttribute('data-lane-step'),
+      '15',
+      'the bar before, on its page',
+    );
+
+    audio.setGridShape(id, stepGridKey('steps'), { length: 16 });
+    await settled();
+    assert.dom('[data-test-lane-page]').doesNotExist('sixteen: no pages');
+    assert.dom(bars).exists({ count: 16 });
   });
 
   test('Record to steps: a key writes its note to the next hit and moves on; the pitch stays; Backspace clears; one undo each', async function (assert) {

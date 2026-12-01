@@ -54,48 +54,70 @@ const focusFirst = modifier<{ Element: HTMLElement }>((element) => {
 });
 
 /**
- * A menu that opens above its button stands on the screen itself (not in the box that scrolls its
- * button, which would cut it off): over the button where there is room, lower where there is not, and
- * always inside the window. Worked out from where things are drawn and corrected by where the menu then
- * is, so it does not matter what it is positioned against.
+ * The open menu stands on the screen itself (fixed), not in the box that holds its button: a column
+ * that scrolls, or a narrow cell (a dial's), would cut it off. Below its button, its right edge on the
+ * button's (`up`: over the button, its left edge on the button's), always inside the window; where there
+ * is not room below it goes above, and where there is room on neither it scrolls. It stays above
+ * `avoid`, a box drawn over the lower part of its surroundings. Worked out from where things are drawn
+ * and corrected by where the menu then is, so it does not matter what it is positioned against; placed
+ * again when anything scrolls or the window changes size.
  */
-const placeUp = modifier<{
+const placeMenu = modifier<{
   Element: HTMLElement;
   Args: { Positional: [up: boolean | undefined, avoid: string | undefined] };
 }>((menu, [up, avoid]) => {
   const button = menu.parentElement?.querySelector<HTMLElement>(
     '.popup-menu__button',
   );
-  if (!up || !button) return;
-  menu.style.position = 'fixed';
-  menu.style.inset = 'auto';
-  menu.style.left = '0px';
-  menu.style.top = '0px';
-  const on = button.getBoundingClientRect();
-  const zero = menu.getBoundingClientRect();
+  if (!button) return;
   const margin = 4;
   const clamp = (value: number, low: number, high: number): number =>
     Math.min(Math.max(value, low), Math.max(low, high));
-  const left = clamp(on.left, margin, window.innerWidth - margin - zero.width);
-  // Over the button where there is room; lower where there is not, and inside the window (and above
-  // `avoid`, a box that is drawn over this one's lower edge), scrolling if that is still too little.
-  const over = avoid
-    ? document.querySelector(avoid)?.getBoundingClientRect()
-    : null;
-  const floor = Math.min(
-    window.innerHeight,
-    over && over.top > on.top ? over.top : window.innerHeight,
-  );
-  const room = floor - 2 * margin;
-  let height = zero.height;
-  if (height > room) {
-    height = room;
-    menu.style.maxBlockSize = `${room}px`;
-    menu.style.overflowY = 'auto';
-  }
-  const top = clamp(on.top - height, margin, floor - margin - height);
-  menu.style.left = `${left - zero.left}px`;
-  menu.style.top = `${top - zero.top}px`;
+  const place = (): void => {
+    menu.style.position = 'fixed';
+    menu.style.inset = 'auto';
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    menu.style.maxBlockSize = '';
+    menu.style.overflowY = '';
+    const on = button.getBoundingClientRect();
+    const zero = menu.getBoundingClientRect();
+    const left = clamp(
+      up ? on.left : on.right - zero.width,
+      margin,
+      window.innerWidth - margin - zero.width,
+    );
+    const over = avoid
+      ? document.querySelector(avoid)?.getBoundingClientRect()
+      : null;
+    const floor = Math.min(
+      window.innerHeight,
+      over && over.top > on.top ? over.top : window.innerHeight,
+    );
+    const below = floor - margin - on.bottom;
+    const above = on.top - margin;
+    // down unless asked for up, or there is not room below and more above
+    const goUp = up || (zero.height > below && above > below);
+    const room = goUp ? Math.max(above, floor - 2 * margin) : below;
+    let height = zero.height;
+    if (height > room) {
+      height = Math.max(room, 0);
+      menu.style.maxBlockSize = `${height}px`;
+      menu.style.overflowY = 'auto';
+    }
+    const top = goUp
+      ? clamp(on.top - height, margin, floor - margin - height)
+      : on.bottom;
+    menu.style.left = `${left - zero.left}px`;
+    menu.style.top = `${top - zero.top}px`;
+  };
+  place();
+  window.addEventListener('scroll', place, true);
+  window.addEventListener('resize', place);
+  return () => {
+    window.removeEventListener('scroll', place, true);
+    window.removeEventListener('resize', place);
+  };
 });
 
 export interface PopupMenuSignature {
@@ -195,7 +217,7 @@ export default class PopupMenu extends Component<PopupMenuSignature> {
           role="menu"
           aria-label={{@label}}
           data-test-menu
-          {{placeUp @up @avoid}}
+          {{placeMenu @up @avoid}}
           {{focusFirst}}
         >
           {{! keyed: the owner's list is made again whenever the running project changes (every step while it plays), and items replaced under the pointer cannot be clicked }}

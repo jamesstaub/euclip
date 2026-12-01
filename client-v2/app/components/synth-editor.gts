@@ -6,7 +6,6 @@ import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { modifier } from 'ember-modifier';
 import Icon from 'client-v2/components/icon';
-import SourceControls from 'client-v2/components/source-controls';
 import LaneButton from 'client-v2/components/lane-button';
 import LaneSwitch from 'client-v2/components/lane-switch';
 import SourceLane, {
@@ -14,6 +13,7 @@ import SourceLane, {
   sourceLanes,
 } from 'client-v2/components/source-lane';
 import Hint from 'client-v2/components/ui/hint';
+import { isAltBeat } from 'client-v2/components/widgets/step-grid-widget';
 import type {
   ControlView,
   LaneView,
@@ -77,6 +77,8 @@ interface RecordCell {
   index: number;
   /** a hit in the sequence: where a note is heard */
   on: boolean;
+  /** in every other beat: shaded, as the step grid shades it */
+  alt: boolean;
   /** the note the step holds of its own, or null (it plays the keyboard's) */
   note: string | null;
   /** the next key goes here */
@@ -358,6 +360,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
       return {
         index,
         on,
+        alt: isAltBeat(index, this.recordGrid?.step ?? null),
         note,
         target: index === target,
         label: `Step ${index + 1}${on ? '' : ', a rest'}${note ? `, ${note}` : ''}${index === target ? ', next' : ''}`,
@@ -825,6 +828,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                           class="synth__rec-step"
                           aria-label={{cell.label}}
                           data-on={{if cell.on "true"}}
+                          data-alt={{if cell.alt "true"}}
                           data-target={{if cell.target "true"}}
                           data-test-record-step={{cell.index}}
                           {{on "click" (fn this.aimStep cell.index)}}
@@ -872,11 +876,6 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
               ></canvas>
             </div>
           {{/if}}
-          <SourceControls
-            @scopeId={{@scopeId}}
-            @nodeId={{@synth.nodeId}}
-            @dials={{true}}
-          />
           {{#unless this.hasKeyboard}}
             {{! (no keyboard to lay it over: under the controls, shown by a lane button of its own) }}
             {{#if this.laneControl}}

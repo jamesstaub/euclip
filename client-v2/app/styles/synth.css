@@ -123,9 +123,10 @@
 }
 
 /*
- * The steps a recording writes into, under the keyboard: sixteen to a row, as the step grid has them. A
- * hit is light (a rest is dark: a note can still be written there, it is not heard), a step with a note of
- * its own names it, and the step the next key writes to is outlined in the recording red.
+ * The steps a recording writes into, under the keyboard: sixteen to a row, in the step grid's own colours
+ * (a hit blue, a rest light, every other beat's rests a shade darker), so they read as the sequence's
+ * steps. A step with a note of its own names it, and the step the next key writes to is outlined in the
+ * recording red.
  */
 .synth__rec-steps {
   display: grid;
@@ -138,16 +139,20 @@
   block-size: 1.75rem;
   padding: 0;
   overflow: hidden;
-  border: var(--border-width-1) solid var(--near-black);
-  background: var(--dark-gray);
-  color: var(--light-gray);
+  border: var(--border-width-1) solid var(--step-line);
+  background: var(--step-off);
+  color: var(--text-on-accent);
   font-family: var(--font-mono);
   font-size: 0.625rem;
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 
+  &[data-alt="true"] {
+    background: var(--step-off-alt);
+  }
+
   &[data-on="true"] {
-    background: var(--near-white);
-    color: var(--near-black);
+    background: var(--step-on);
   }
 
   &[data-target="true"] {
@@ -264,11 +269,6 @@
 .piano__key--black[data-down="true"] {
   outline: var(--border-width-2) solid var(--near-black);
   outline-offset: calc(-1 * var(--border-width-2));
-}
-
-.synth .source-controls {
-  flex: none;
-  order: 4;
 }
 
 /*
@@ -481,10 +481,6 @@
     }
   }
 
-  .synth .source-controls {
-    grid-area: 6 / 1 / auto / -1;
-  }
-
   .synth .control-row:not(.control-row--dial) {
     min-block-size: 2rem;
   }
@@ -536,8 +532,7 @@
   .synth__keybar,
   .synth__keyboard,
   .synth__rec-steps,
-  .synth__status,
-  .synth .source-controls {
+  .synth__status {
     grid-area: auto;
   }
 
