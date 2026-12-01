@@ -694,19 +694,22 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                 crossing. The keyboard sets the pitch (the same value a
                 note-mode slider holds) and plays the note while you hold it:
                 drag across keys to glide, or use the arrow keys, and Enter or
-                Space to play. The octave changes only with the − and + buttons,
-                or PageDown and PageUp on the keyboard.</p>
-              <p data-test-steps-hint>The steps button (beside the octave
-                buttons) shows the pitch on every step in the keyboard’s place:
-                drag the bars to make a melody. A step with a pitch of its own
-                plays it; the others play the keyboard’s.</p>
-              <p data-test-record-hint>The record button (●) writes notes into
-                the steps instead: each key you press goes to the step outlined
-                in red, then on to the next hit of the sequence (press a step in
-                the strip to aim elsewhere; Backspace clears one). While the
-                sequence plays, a key goes to the step being heard. The
-                keyboard’s own pitch is left as it is.</p>
-              <p>The controls are the ones the script declares for this source:
+                Space to play. The octave changes only with ‹ and ›, or PageDown
+                and PageUp on the keyboard. The note sounding is written on the
+                trace.</p>
+              <p data-test-steps-hint>Steps (beside Keys) shows the pitch on
+                every step in the keyboard’s place: drag the bars to make a
+                melody. A step with a pitch of its own plays it; the others play
+                the keyboard’s.</p>
+              <p data-test-record-hint>Rec writes notes into the steps instead:
+                each key you press goes to the step outlined in red, then on to
+                the next hit of the sequence, or the next step with All steps
+                (press a step in the strip to aim elsewhere; Backspace clears
+                one). While the sequence plays, a key goes to the step being
+                heard. The keyboard’s own pitch is left as it is, and Rec is
+                only there with the keys showing.</p>
+              <p>Its controls are dials over the processors: the ones the script
+                declares for this source,
                 <code>slider('#osc', 'detune')</code>, or
                 <code>controls()</code>
                 for all of them.</p>

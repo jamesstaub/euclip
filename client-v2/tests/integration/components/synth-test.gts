@@ -127,7 +127,7 @@ synth('#osc');
       .exists({ count: 5 });
     assert.dom('[data-test-synth-hint]').exists('its hints are behind a ?');
     await click('[data-test-synth-hint] [data-test-hint-button]');
-    assert.dom('[data-test-steps-hint]').includesText('steps button');
+    assert.dom('[data-test-steps-hint]').includesText('Steps (beside Keys)');
     await click('[data-test-synth-hint] [data-test-hint-button]');
     assert.strictEqual(range(), 'C2–B3', 'starts where the pitch is');
     assert
