@@ -248,7 +248,9 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     this.view.setSourceLane(this.args.scopeId, null);
   };
 
+  /** The steps in the keyboard's place: recording ends (the lane itself is the way to set them there). */
   showLanes = (): void => {
+    this.recording = false;
     const control = this.laneControl;
     if (!this.laneOpen && control) {
       this.view.setSourceLane(this.args.scopeId, control.key);
@@ -337,7 +339,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
 
   /** Where the next key writes: the step heard now while playing, else the cursor. */
   get recordTarget(): number | null {
-    if (!this.recording || !this.canRecord) return null;
+    if (!this.isRecording) return null;
     const punch = this.punchStep;
     if (punch !== null) return punch;
     // (any step: a press on a rest in the strip aims there; after a note it moves on to the next hit)
@@ -378,11 +380,19 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
       : `Recording: a key writes its note to step ${target + 1}, then moves on. Backspace clears a step.`;
   }
 
+  /** Recording, with the keys showing: the strip of steps is under them. */
+  get showStrip(): boolean {
+    return this.isRecording;
+  }
+
+  /** Recording is on, and can be: the keys are showing (never with the steps in their place). */
+  get isRecording(): boolean {
+    return this.recording && this.canRecord && !this.laneOpen;
+  }
+
   /** The line under the keyboard: what recording does, else what the steps' own pitches mean. */
   get statusText(): string | null {
-    return this.recording && this.canRecord
-      ? this.recordText
-      : this.perStepText;
+    return this.showStrip ? this.recordText : this.perStepText;
   }
 
   toggleRecording = (): void => {
@@ -438,8 +448,14 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     return this.octaves * 12;
   }
 
+  /** The keys showing, as the octave control writes it: C2–B3. */
   get range(): string {
-    return `${noteName(this.base)} to ${noteName(this.base + this.span - 1)}`;
+    return `${noteName(this.base)}–${noteName(this.base + this.span - 1)}`;
+  }
+
+  /** The same, as it is said: C2 to B3. */
+  get rangeSaid(): string {
+    return `Octave: ${noteName(this.base)} to ${noteName(this.base + this.span - 1)}`;
   }
 
   get octavesShown(): Octave[] {
@@ -482,7 +498,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     this.lastPlayed = midi;
     this.#held = true;
     // recording: the note goes to a step (the one already written to, while a drag glides on)
-    const recording = this.recording && this.canRecord;
+    const recording = this.isRecording;
     if (recording) {
       const index = this.#written ?? this.recordTarget;
       if (index !== null) {
@@ -554,8 +570,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
   onKeyDown = (event: KeyboardEvent): void => {
     if (
       (event.key === 'Backspace' || event.key === 'Delete') &&
-      this.recording &&
-      this.canRecord
+      this.isRecording
     ) {
       event.preventDefault();
       this.#clearStep();
@@ -575,10 +590,9 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
     if (step !== 0) {
       event.preventDefault();
       // (recording leaves the pitch where it is: the arrows go on from the note last played)
-      const from =
-        this.recording && this.canRecord
-          ? (this.lastPlayed ?? this.nearest)
-          : this.nearest;
+      const from = this.isRecording
+        ? (this.lastPlayed ?? this.nearest)
+        : this.nearest;
       const next = Math.min(
         HIGHEST,
         Math.max(LOWEST, (from ?? 60) + step * (event.shiftKey ? 12 : 1)),
@@ -704,12 +718,15 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
           <div class="synth__main">
             {{#if this.hasKeyboard}}
               <div class="synth__keys" data-test-synth-keyboard>
+                {{! the keyboard's tools, in groups: what is shown, which octave, recording }}
                 <div class="synth__keybar">
                   {{#if this.laneControl}}
                     <LaneSwitch
                       class="synth__lane-switch"
-                      @picture="Keyboard"
+                      @picture="Keys"
                       @icon="keys"
+                      @lanesWord="Steps"
+                      @words={{true}}
                       @control={{this.laneControl}}
                       @open={{this.laneOpen}}
                       @active={{this.lanesSet}}
@@ -717,42 +734,48 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                       @onLanes={{this.showLanes}}
                     />
                   {{/if}}
-                  <button
-                    type="button"
-                    class="btn btn--s btn--on-yellow"
-                    aria-label="Octave down"
-                    disabled={{if this.canDown false true}}
-                    data-test-octave-down
-                    {{on "click" (fn this.shift -1)}}
-                  >−</button>
-                  <span
-                    class="synth__range"
-                    data-test-key-range
-                  >{{this.range}}</span>
-                  <button
-                    type="button"
-                    class="btn btn--s btn--on-yellow"
-                    aria-label="Octave up"
-                    disabled={{if this.canUp false true}}
-                    data-test-octave-up
-                    {{on "click" (fn this.shift 1)}}
-                  >+</button>
-                  {{#if this.canRecord}}
-                    <button
-                      type="button"
-                      class="btn btn--s btn--on-yellow synth__record"
-                      aria-label="Record notes to steps"
-                      title="Record notes to steps"
-                      aria-pressed={{if this.recording "true" "false"}}
-                      data-test-record-steps
-                      {{on "click" this.toggleRecording}}
-                    ><Icon @name="record" /></button>
-                  {{/if}}
-                  <output
-                    class="synth__readout"
-                    aria-live="off"
-                    data-test-pitch-readout
-                  >{{this.readout}}</output>
+                  {{! (only the keys use these: with the steps in their place, they are not shown) }}
+                  {{#unless this.laneOpen}}
+                    <div
+                      class="synth__octave"
+                      role="group"
+                      aria-label={{this.rangeSaid}}
+                      data-test-octave
+                    >
+                      <button
+                        type="button"
+                        class="synth__octave-step"
+                        aria-label="Octave down"
+                        title="Octave down (PageDown)"
+                        disabled={{if this.canDown false true}}
+                        data-test-octave-down
+                        {{on "click" (fn this.shift -1)}}
+                      >‹</button>
+                      <span
+                        class="synth__range"
+                        data-test-key-range
+                      >{{this.range}}</span>
+                      <button
+                        type="button"
+                        class="synth__octave-step"
+                        aria-label="Octave up"
+                        title="Octave up (PageUp)"
+                        disabled={{if this.canUp false true}}
+                        data-test-octave-up
+                        {{on "click" (fn this.shift 1)}}
+                      >›</button>
+                    </div>
+                    {{#if this.canRecord}}
+                      <button
+                        type="button"
+                        class="btn btn--s btn--on-yellow synth__record"
+                        title="Record notes to steps"
+                        aria-pressed={{if this.recording "true" "false"}}
+                        data-test-record-steps
+                        {{on "click" this.toggleRecording}}
+                      ><Icon @name="record" /><span>Rec</span></button>
+                    {{/if}}
+                  {{/unless}}
                 </div>
                 <div class="synth__keyboard">
                   {{! template-lint-disable no-pointer-down-event-binding no-invalid-interactive }}
@@ -813,7 +836,7 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                   {{! the one multislider open over the source: in the keyboard's place }}
                   <SourceLane @scopeId={{@scopeId}} @nodeId={{@synth.nodeId}} />
                 </div>
-                {{#if this.recording}}
+                {{#if this.showStrip}}
                   {{#if this.canRecord}}
                     {{! the sequence's steps: a hit is filled, a step with a note of its own names it, the next is outlined }}
                     <div
@@ -874,6 +897,15 @@ export default class SynthEditor extends Component<SynthEditorSignature> {
                 aria-label="{{@synth.label}} waveform, live"
                 {{showScope this.scope @scopeId @synth.nodeId}}
               ></canvas>
+              {{! what is sounding: the pitch, on the picture of it }}
+              {{#if this.hasKeyboard}}
+                <output
+                  class="synth__readout"
+                  aria-live="off"
+                  title={{this.readout}}
+                  data-test-pitch-readout
+                >{{this.readout}}</output>
+              {{/if}}
             </div>
           {{/if}}
           {{#unless this.hasKeyboard}}

@@ -129,7 +129,7 @@ synth('#osc');
     await click('[data-test-synth-hint] [data-test-hint-button]');
     assert.dom('[data-test-steps-hint]').includesText('steps button');
     await click('[data-test-synth-hint] [data-test-hint-button]');
-    assert.strictEqual(range(), 'C2 to B3', 'starts where the pitch is');
+    assert.strictEqual(range(), 'C2–B3', 'starts where the pitch is');
     assert
       .dom(`${piano} [data-current="true"]`)
       .hasAttribute('data-note', 'C2', 'the keyboard’s pitch');
@@ -158,13 +158,9 @@ synth('#osc');
     assert.strictEqual(range(), before, 'repeated presses at the top');
 
     await click('[data-test-octave-up]');
-    assert.strictEqual(range(), 'C3 to B4', 'the button moves it');
+    assert.strictEqual(range(), 'C3–B4', 'the button moves it');
     await press('E3');
-    assert.strictEqual(
-      range(),
-      'C3 to B4',
-      'and pressing a key still does not',
-    );
+    assert.strictEqual(range(), 'C3–B4', 'and pressing a key still does not');
     await focus(piano);
     await triggerKeyEvent(piano, 'keydown', 'PageDown');
     assert.strictEqual(range(), before, 'PageDown is the same as the − button');
@@ -276,6 +272,34 @@ synth('#osc');
     await settled();
     assert.dom('[data-test-lane-page]').doesNotExist('sixteen: no pages');
     assert.dom(bars).exists({ count: 16 });
+  });
+
+  test('the keyboard’s bar: Keys | Steps in words, the octave as one ‹ › control, Rec; the pitch is on the scope', async function (assert) {
+    await open();
+    assert.dom('[data-test-lane-switch-picture]').hasText('Keys');
+    assert.dom('[data-test-lane-switch-lanes]').hasText('Steps');
+    assert.dom('[data-test-octave] [data-test-octave-down]').hasText('‹');
+    assert.dom('[data-test-octave] [data-test-key-range]').exists();
+    assert.dom('[data-test-octave] [data-test-octave-up]').hasText('›');
+    assert.dom('[data-test-record-steps]').hasText('Rec');
+    assert
+      .dom('[data-test-synth-scope] [data-test-pitch-readout]')
+      .includesText('C2', 'the pitch sounding, on the scope');
+
+    // the steps in the keys' place: only the keys use the octave and Rec, so they go
+    await click('[data-test-record-steps]');
+    assert.dom('[data-test-record-strip]').exists();
+    await click('[data-test-lane-switch-lanes]');
+    assert.dom('[data-test-octave]').doesNotExist();
+    assert.dom('[data-test-record-steps]').doesNotExist();
+    assert
+      .dom('[data-test-record-strip]')
+      .doesNotExist('no recording with the steps showing');
+    await click('[data-test-lane-switch-picture]');
+    assert.dom('[data-test-octave]').exists();
+    assert
+      .dom('[data-test-record-steps]')
+      .hasAria('pressed', 'false', 'showing the steps ended the recording');
   });
 
   test('Record to steps: a key writes its note to the next hit and moves on; the pitch stays; Backspace clears; one undo each', async function (assert) {
@@ -402,7 +426,7 @@ synth('#osc');
       .dom(`${piano} [data-current="true"]`)
       .hasAttribute('data-note', 'A3');
     assert.dom('[data-test-pitch-readout]').includesText('A3 +39 ct');
-    assert.strictEqual(range(), 'C2 to B3', 'the view did not follow it');
+    assert.strictEqual(range(), 'C2–B3', 'the view did not follow it');
   });
 
   test('an oscillator’s keyboard is reached by keys: arrows move a semitone (a step each), Enter plays', async function (assert) {

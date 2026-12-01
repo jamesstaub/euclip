@@ -18,6 +18,10 @@ export interface LaneSwitchSignature {
     active: boolean;
     onPicture: () => void;
     onLanes: () => void;
+    /** each button says its word beside its icon (the picture's, and `lanesWord`): one segmented control */
+    words?: boolean;
+    /** the steps button's word, with `words` (default: Steps) */
+    lanesWord?: string;
   };
 }
 
@@ -35,7 +39,7 @@ export default class LaneSwitch extends Component<LaneSwitchSignature> {
 
   <template>
     <div
-      class="lane-switch"
+      class="lane-switch {{if @words 'lane-switch--words'}}"
       role="group"
       aria-label="Show"
       data-test-lane-switch
@@ -49,7 +53,10 @@ export default class LaneSwitch extends Component<LaneSwitchSignature> {
         title={{@picture}}
         data-test-lane-switch-picture
         {{on "click" @onPicture}}
-      ><Icon @name={{@icon}} /></button>
+      ><Icon @name={{@icon}} />{{#if @words}}<span
+            class="lane-switch__word"
+            aria-hidden="true"
+          >{{@picture}}</span>{{/if}}</button>
       <button
         type="button"
         class="lane-switch__button lane-button"
@@ -59,7 +66,10 @@ export default class LaneSwitch extends Component<LaneSwitchSignature> {
         data-active={{if @active "true"}}
         data-test-lane-switch-lanes
         {{on "click" @onLanes}}
-      ><Icon @name="multislider" /></button>
+      ><Icon @name="multislider" />{{#if @words}}<span
+            class="lane-switch__word"
+            aria-hidden="true"
+          >{{if @lanesWord @lanesWord "Steps"}}</span>{{/if}}</button>
     </div>
   </template>
 }
