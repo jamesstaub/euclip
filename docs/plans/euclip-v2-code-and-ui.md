@@ -333,3 +333,13 @@ Phase 1 of the relaunch plan; the data model is section 6a there. Arrangement is
 One concern to a place. The first row is who it is: the synth's name, its type small and faint, then ? and Show in script. The second row is the keyboard's tools, one height, in groups with room between them: **Keys | Steps** (the lane switch with words, `LaneSwitch @words`, two halves of one control; that the steps hold values is a small blue mark on the Steps half, never a fill that reads as a second "pressed"), the **octave** as one joined control `‹ C2–B3 ›` (said "Octave: C2 to B3"), and **● Rec** at the row's far end, labelled, away from the octave. The octave and Rec are only for the keys: with the steps in their place they are not shown, and showing the steps ends a recording (the lane is the way to set steps there; the strip would only repeat it). The pitch sounding ("G2 · 98.00 Hz") is on the scope, in its top corner, in the trace's colour. The two-column layout over 57rem is gone (the dials are over the processors now): wider than 37rem the scope is at the top right, beside the name and the tools. Down to about 380px the tools are one row; narrower, Rec goes to a line of its own at the right.
 
 - **Record onto** (2026-12-01): while recording, a small **Hits only | All steps** control over the strip (Hits only by default; component state, not remembered). All steps: the cursor moves on to the very next step, hit or rest, and playing, a key punches in at the step playing.
+
+## A control's two kinds of "changed" (2026-12-01)
+
+A control can differ from what the script says in two separate ways, shown and undone separately:
+
+- **Its own value is stored** (the project's, over the script's default): the row or dial is light yellow, and **Reset** (its menu says "Reset · script's value") forgets it.
+- **Steps hold values of their own** (its lane): on those steps the control is not what plays; it is the value of the steps that follow it. A source's control (a synth's dial, a sampler's source row), whose lane is over the editor and not under the row, shows a small blue **steps badge** ("5/16 steps", the multislider in little) under its number; pressing it shows the lane over the editor. A processor's row says the same with its blue lane button. Every control with a lane has **Show steps** / **Hide steps** and **Clear steps** ("5 of 16", disabled when none are set; one undo step) in its menu, after Reset. A lane's own menu keeps its Clear all steps and Hide lane instead.
+
+A menu item's hint is said after its label as a separate phrase ("Reset, script's value"): the hint's text starts with a space.
+

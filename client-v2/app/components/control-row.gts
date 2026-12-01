@@ -178,10 +178,12 @@ export default class ControlRow extends Component<ControlRowSignature> {
       ...glides,
       {
         label: 'Reset',
+        hint: 'script’s value',
         separated: modes.length > 0 || glides.length > 0,
         disabled: !control.stored,
         onSelect: () => this.audio.resetControl(scopeId, control.key),
       },
+      ...this.stepItems,
       {
         label: 'Show in script',
         disabled: control.line === undefined,
@@ -190,6 +192,64 @@ export default class ControlRow extends Component<ControlRowSignature> {
       ...this.midiMap.menuItems(this.midiTarget),
     ];
   }
+
+  /**
+   * Its steps, in its menu: show (or hide) its lane, and clear every step that holds a value of its own,
+   * so that every step follows the control again. Not Reset: that is the control's own value, against the
+   * script's; this is the steps, against the control.
+   */
+  get stepItems(): MenuItem[] {
+    const lane = this.lane;
+    if (!lane || !this.laneGrid) return [];
+    const { scopeId, control } = this.args;
+    return [
+      {
+        id: 'show-steps',
+        label: this.laneShown ? 'Hide steps' : 'Show steps',
+        separated: true,
+        onSelect: this.toggleSteps,
+      },
+      {
+        id: 'clear-steps',
+        label: 'Clear steps',
+        hint: lane.locked > 0 ? `${lane.locked} of ${lane.steps}` : 'none set',
+        disabled: lane.locked === 0,
+        onSelect: () => this.audio.resetLane(scopeId, control.key),
+      },
+    ];
+  }
+
+  /** Steps hold values of their own: on them the control is not what plays. */
+  get stepsSet(): number {
+    return this.lane?.locked ?? 0;
+  }
+
+  get stepsText(): string {
+    const lane = this.lane;
+    return lane ? `${lane.locked}/${lane.steps} steps` : '';
+  }
+
+  get stepsLabel(): string {
+    const lane = this.lane;
+    return lane
+      ? `${this.args.control.label}: ${lane.locked} of ${lane.steps} steps hold values of their own. Show them`
+      : '';
+  }
+
+  /** Its lane, open or closed: over the source's editor for a source's control, else under the row. */
+  toggleSteps = (): void => {
+    const { scopeId, control } = this.args;
+    if (this.args.sourceLane) {
+      this.view.setSourceLane(scopeId, this.laneShown ? null : control.key);
+    } else {
+      this.toggleLane();
+    }
+  };
+
+  /** The badge: its lane, shown (it does not close it). */
+  showSteps = (): void => {
+    if (!this.laneShown) this.toggleSteps();
+  };
 
   /** The key its MIDI mapping is kept under (midi/mapping.ts). */
   get midiTarget(): string {
@@ -287,6 +347,7 @@ export default class ControlRow extends Component<ControlRowSignature> {
       data-midi-learning={{if (this.midiMap.isLearning this.midiTarget) "true"}}
       data-midi-target={{this.midiTarget}}
       data-mode={{@control.mode}}
+      data-steps={{if this.stepsSet "true"}}
       title={{@control.waiting}}
       data-test-control={{@control.key}}
       ...attributes
@@ -324,6 +385,23 @@ export default class ControlRow extends Component<ControlRowSignature> {
         {{/if}}
       {{else}}
         <span class="control-row__unknown">No widget called “{{@control.kind}}”.</span>
+      {{/if}}
+
+      {{#if this.stepsSet}}
+        {{#if @sourceLane}}
+          {{! steps hold values of their own: on them, this is not what plays (its lane is over the source's editor) }}
+          <button
+            type="button"
+            class="control-row__steps-badge"
+            aria-label={{this.stepsLabel}}
+            title="On these steps the steps’ own values play, not this one"
+            data-test-steps-badge
+            {{on "click" this.showSteps}}
+          ><span
+              class="control-row__steps-icon"
+              aria-hidden="true"
+            ></span>{{this.stepsText}}</button>
+        {{/if}}
       {{/if}}
 
       {{#if this.laneMissing}}

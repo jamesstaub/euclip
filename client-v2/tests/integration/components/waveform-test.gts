@@ -524,8 +524,9 @@ module('Integration | Component | waveform', function (hooks) {
     const stored = (): unknown =>
       project.doc.tracks.at(-1)!.values.controls['#sampler › speed']?.options;
     await click('[data-test-speed-menu] [data-test-menu-button]');
+    // (as it is said: the label, then its hint, whitespace as one space)
     const items = findAll('[data-test-menu-item]').map((item) =>
-      item.textContent.trim(),
+      item.textContent.replace(/\s+/g, ' ').trim(),
     );
     assert.deepEqual(items, [
       'Ratio',
@@ -533,7 +534,7 @@ module('Integration | Component | waveform', function (hooks) {
       'Cents',
       'Sequence sync',
       'Show steps',
-      'GlideSet per trigger; cannot glide',
+      'Glide Set per trigger; cannot glide',
       'Reset',
       'Show in script',
     ]);

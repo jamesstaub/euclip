@@ -302,6 +302,47 @@ synth('#osc');
       .hasAria('pressed', 'false', 'showing the steps ended the recording');
   });
 
+  test('a dial whose steps hold values says so, and its menu shows or clears them (apart from Reset)', async function (assert) {
+    await open();
+    const cutoff = findAll(
+      '[data-test-synth-controls] [data-test-control]',
+    ).find((row) => /cutoff/i.test(row.textContent ?? ''))!;
+    const key = cutoff.getAttribute('data-test-control')!;
+    const row = `[data-test-synth-controls] [data-test-control="${key}"]`;
+    assert.dom(`${row} [data-test-steps-badge]`).doesNotExist('none set');
+
+    audio.setLaneValue(id, key, 0, 400);
+    audio.setLaneValue(id, key, 4, 900);
+    await settled();
+    assert.dom(row).hasAttribute('data-steps', 'true');
+    assert.dom(`${row} [data-test-steps-badge]`).hasText('2/16 steps');
+
+    await click(`${row} .popup-menu__button`);
+    assert.dom('[data-test-menu-item="Reset"]').includesText('script’s value');
+    assert.dom('[data-test-menu-item="Clear steps"]').includesText('2 of 16');
+    await click('[data-test-menu-item="Show steps"]');
+    assert
+      .dom(`[data-test-source-lane="${key}"]`)
+      .exists('its lane, over the keyboard');
+    await click('[data-test-lane-switch-picture]');
+
+    await click(`${row} [data-test-steps-badge]`);
+    assert
+      .dom(`[data-test-source-lane="${key}"]`)
+      .exists('the badge shows them too');
+    await click('[data-test-lane-switch-picture]');
+
+    await click(`${row} .popup-menu__button`);
+    await click('[data-test-menu-item="Clear steps"]');
+    assert.dom(`${row} [data-test-steps-badge]`).doesNotExist('cleared');
+    assert.dom(row).doesNotHaveAttribute('data-steps');
+    project.undo();
+    await settled();
+    assert
+      .dom(`${row} [data-test-steps-badge]`)
+      .hasText('2/16 steps', 'one undo step');
+  });
+
   test('Record onto: hits only by default, or all steps in turn', async function (assert) {
     await open();
     const hits = steps()

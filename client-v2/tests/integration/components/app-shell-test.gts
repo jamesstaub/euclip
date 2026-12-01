@@ -577,7 +577,10 @@ stepGrid('ones');
           item.getAttribute('data-test-menu-item'),
         );
       await click(`${row(FREQUENCY)} [data-test-menu-button]`);
-      const control = labels();
+      // (its steps' own items are the lane's Clear all steps and Hide lane there)
+      const control = labels().filter(
+        (label) => label !== 'Show steps' && label !== 'Clear steps',
+      );
       await triggerKeyEvent(document.body, 'keydown', 'Escape');
       await click(`${row(FREQUENCY)} [data-test-lane-button]`);
 
@@ -1204,7 +1207,7 @@ stepGrid('ones');
       await click(menu);
       assert.deepEqual(
         findAll('[data-test-menu-item]').map((item) =>
-          item.textContent?.trim(),
+          item.textContent?.replace(/\s+/g, ' ').trim(),
         ),
         [
           'Hz',
@@ -1212,11 +1215,17 @@ stepGrid('ones');
           'Note and cents',
           'Glide: off…',
           'Reset glide',
-          'Reset',
+          'Reset script’s value',
+          'Show steps',
+          'Clear steps none set',
           'Show in script',
           'MIDI is not available in this browser',
         ],
+        'Reset is the control’s value against the script’s; the steps are apart',
       );
+      assert
+        .dom('[data-test-menu-item="Clear steps"]')
+        .hasAria('disabled', 'true', 'no step holds a value of its own');
       assert
         .dom('[data-test-menu-item="Hz"]')
         .hasAria('checked', 'true', 'the units a frequency can be shown in');
@@ -1815,10 +1824,12 @@ slider(__.bus('drums'), 'gain');
       const units = async (key: string): Promise<(string | undefined)[]> => {
         await click(`${row(key)} [data-test-menu-button]`);
         const items = findAll('[data-test-menu-item]')
-          .map((item) => item.textContent?.trim())
+          .map((item) => item.getAttribute('data-test-menu-item') ?? undefined)
           .filter(
             (label) =>
               label !== 'Reset' &&
+              label !== 'Show steps' &&
+              label !== 'Clear steps' &&
               !/glide/i.test(label ?? '') &&
               !/^(Single value|Per step)/.test(label ?? '') &&
               label !== 'Show in script' &&

@@ -239,9 +239,8 @@ export default class PopupMenu extends Component<PopupMenuSignature> {
                   title={{item.hint}}
                   data-test-menu-item={{item.label}}
                   {{on "click" (fn this.select item)}}
-                >{{item.label}}{{#if item.hint}}<span
-                      class="menu__hint"
-                    >{{item.hint}}</span>{{/if}}</button>
+                >{{item.label}}{{#if item.hint}}<span class="menu__hint">
+                      {{item.hint}}</span>{{/if}}</button>
               </li>
             {{/if}}
           {{/each}}

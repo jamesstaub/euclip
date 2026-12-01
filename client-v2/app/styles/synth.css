@@ -427,8 +427,10 @@
     "label menu" auto
     "widget widget" auto
     "value value" auto
+    "steps steps" auto
     "note note" auto
     / minmax(0, 1fr) auto;
+  align-content: start;
   align-items: center;
   gap: 0;
   min-block-size: 0;
@@ -465,6 +467,12 @@
       justify-content: center;
       min-block-size: 2rem;
     }
+  }
+
+  & .control-row__steps-badge {
+    grid-area: steps;
+    justify-self: center;
+    margin: 0 var(--space-2) 0 0;
   }
 
   /* what the script has done to it, or why its steps wait: under the number, in the flow */
