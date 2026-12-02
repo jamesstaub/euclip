@@ -106,7 +106,7 @@ module('Integration | Phone layout', function (hooks) {
       );
 
       await click('[data-test-new-track-kinds]');
-      await click('[data-test-new-synth]');
+      await click('[data-test-new-preset="synth"]');
       assert
         .dom('[data-test-rail-track="5"]')
         .hasAttribute('aria-current', 'true');

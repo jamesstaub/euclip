@@ -2,11 +2,14 @@ import { NEW_RECORDING_LABEL } from 'client-v2/audio/recording/strings';
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
+import { get } from '@ember/helper';
 import { service } from '@ember/service';
 import onOutside from 'client-v2/modifiers/on-outside';
 import Icon from 'client-v2/components/icon';
 import ProjectMenu from 'client-v2/components/project-menu';
 import Transport from 'client-v2/components/transport';
+import { PRESET_GROUP_TITLES, PRESETS_TEXT } from 'client-v2/help/presets-text';
+import { presetGroups } from 'client-v2/project/presets';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
 
@@ -19,9 +22,8 @@ export interface AppHeaderSignature {
     sidebarId: string;
     onToggleSidebar: () => void;
     onNewTrack: () => void;
-    /** the other kind of track in the New Track menu: a loop played slice by slice */
-    onNewSlicedLoop?: () => void;
-    onNewSynth?: () => void;
+    /** a preset chosen in the New menu */
+    onNewPreset?: (id: string) => void;
     onUndo: () => void;
     onRedo: () => void;
   };
@@ -45,26 +47,43 @@ export default class AppHeader extends Component<AppHeaderSignature> {
     this.kindsOpen = false;
   };
 
-  addSampler = (): void => {
+  groups = presetGroups();
+  titles = PRESET_GROUP_TITLES;
+  text = PRESETS_TEXT;
+
+  addPreset = (event: Event): void => {
+    const id = (event.currentTarget as HTMLElement).dataset['preset'];
     this.kindsOpen = false;
-    this.args.onNewTrack();
+    if (id) this.args.onNewPreset?.(id);
   };
 
-  addSlicedLoop = (): void => {
-    this.kindsOpen = false;
-    this.args.onNewSlicedLoop?.();
-  };
-
-  addSynth = (): void => {
-    this.kindsOpen = false;
-    this.args.onNewSynth?.();
-  };
-
+  /** Esc closes the menu and returns to its button; the arrows go between the items. */
   onKindsKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && this.kindsOpen) {
+    if (!this.kindsOpen) return;
+    const root = event.currentTarget as HTMLElement;
+    if (event.key === 'Escape') {
       event.stopPropagation();
       this.kindsOpen = false;
+      root.querySelector<HTMLElement>('[data-test-new-track-kinds]')?.focus();
+      return;
     }
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const items = [
+      ...root.querySelectorAll<HTMLElement>(
+        '.project-bar__kinds [role="menuitem"]',
+      ),
+    ];
+    if (items.length === 0) return;
+    event.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    let next = 0;
+    if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowDown')
+      next = at < 0 ? 0 : (at + 1) % items.length;
+    else if (event.key === 'ArrowUp')
+      next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
+    items[next]!.focus();
   };
 
   <template>
@@ -143,7 +162,7 @@ export default class AppHeader extends Component<AppHeaderSignature> {
             <button
               type="button"
               class="btn"
-              aria-label="Choose a kind of track"
+              aria-label={{this.text.openLabel}}
               aria-haspopup="menu"
               aria-expanded={{if this.kindsOpen "true" "false"}}
               data-test-new-track-kinds
@@ -153,39 +172,41 @@ export default class AppHeader extends Component<AppHeaderSignature> {
               <Icon @name="play" class="icon--s icon--down" />
             </button>
             {{#if this.kindsOpen}}
-              <ul
+              <div
                 class="menu project-bar__kinds"
                 role="menu"
-                aria-label="Kinds of track"
+                aria-label={{this.text.menuLabel}}
+                data-test-new-menu
               >
-                <li role="none">
-                  <button
-                    type="button"
-                    class="menu__item"
-                    role="menuitem"
-                    data-test-new-sampler
-                    {{on "click" this.addSampler}}
-                  >Sampler</button>
-                </li>
-                <li role="none">
-                  <button
-                    type="button"
-                    class="menu__item"
-                    role="menuitem"
-                    data-test-new-sliced-loop
-                    {{on "click" this.addSlicedLoop}}
-                  >Sliced loop</button>
-                </li>
-                <li role="none">
-                  <button
-                    type="button"
-                    class="menu__item"
-                    role="menuitem"
-                    data-test-new-synth
-                    {{on "click" this.addSynth}}
-                  >Synth</button>
-                </li>
-              </ul>
+                {{#each this.groups as |entry|}}
+                  <div
+                    role="group"
+                    aria-labelledby="new-group-{{entry.group}}"
+                    data-test-new-group={{entry.group}}
+                  >
+                    <div
+                      class="menu__heading"
+                      id="new-group-{{entry.group}}"
+                      role="presentation"
+                    >{{get this.titles entry.group}}</div>
+                    {{#each entry.presets as |preset|}}
+                      <button
+                        type="button"
+                        class="menu__item preset-item"
+                        role="menuitem"
+                        data-preset={{preset.id}}
+                        data-test-new-preset={{preset.id}}
+                        {{on "click" this.addPreset}}
+                      >
+                        <span class="preset-item__name">{{preset.name}}</span>
+                        <span
+                          class="menu__hint preset-item__description"
+                        >{{preset.description}}</span>
+                      </button>
+                    {{/each}}
+                  </div>
+                {{/each}}
+              </div>
             {{/if}}
           </div>
         </div>

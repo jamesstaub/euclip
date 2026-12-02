@@ -102,10 +102,40 @@
   }
 }
 
-/* the kinds of track New Track can add */
+/*
+ * the kinds of track New Track can add: groups of presets. It scrolls inside a height that stays in the
+ * viewport (the bars above it are about 7rem), so opening it moves nothing.
+ */
 .project-bar__kinds {
   inset-block-start: 100%;
   inset-inline-end: 0;
+  inline-size: 22rem;
+  max-inline-size: calc(100vw - 2 * var(--space-2));
+  max-block-size: calc(100dvh - 8rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* a preset: its name, and its one line under it */
+.preset-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  white-space: normal;
+}
+
+.preset-item__name {
+  font-weight: var(--font-weight-bold);
+}
+
+/* the phone: a sheet from the foot of the screen, the full width, scrolling */
+[data-phone="true"] .project-bar__kinds {
+  position: fixed;
+  inset: auto 0 0;
+  inline-size: auto;
+  max-inline-size: none;
+  max-block-size: 80dvh;
+  padding-block-end: var(--safe-bottom);
 }
 
 @media (width < 48rem) {

@@ -94,7 +94,7 @@ synth('#osc');
   async function open(): Promise<void> {
     await render(<template><AppShell /></template>);
     await click('[data-test-new-track-kinds]');
-    await click('[data-test-new-synth]');
+    await click('[data-test-new-preset="synth"]');
     id = project.doc.tracks.at(-1)!.id;
     await waitUntil(() => find(piano), { timeout: 3000 });
     await settled();

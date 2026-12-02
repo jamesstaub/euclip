@@ -88,7 +88,7 @@ module('Integration | Component | waveform', function (hooks) {
   async function open(): Promise<void> {
     await render(<template><AppShell /></template>);
     await click('[data-test-new-track-kinds]');
-    await click('[data-test-new-sliced-loop]');
+    await click('[data-test-new-preset="loop-slicer"]');
     loopId = project.doc.tracks.at(-1)!.id;
     await waitFor(`${STAGE}[data-ready]`);
     await settled();

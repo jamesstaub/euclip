@@ -15,12 +15,8 @@ import TrackList from 'client-v2/components/track-list';
 import MidiMapOverlay from 'client-v2/components/midi-map-overlay';
 import onEscape from 'client-v2/modifiers/on-escape';
 import shortcuts from 'client-v2/modifiers/shortcuts';
-import {
-  newSlicedLoopTrack,
-  newSynthTrack,
-  newTrack,
-  newTrackId,
-} from 'client-v2/project/default-project';
+import { newTrackId } from 'client-v2/project/default-project';
+import { DEFAULT_PRESET_ID, presetById } from 'client-v2/project/presets';
 import { PROJECT_SCOPE, type TrackDocument } from 'client-v2/project/schema';
 import type MidiMapService from 'client-v2/services/midi-map';
 import type MidiClockService from 'client-v2/services/midi-clock';
@@ -164,24 +160,17 @@ export default class AppShell extends Component<AppShellSignature> {
     this.project.apply({ type: 'setScript', scope: this.selectedId, script });
   };
 
+  /** A track from a preset (the New menu's items), selected. */
+  addPreset = (id: string): void => {
+    const track = presetById(id)?.build('');
+    if (!track) return;
+    this.project.apply({ type: 'addTrack', track });
+    this.view.selectTrack(track.id);
+  };
+
+  /** New Track, and the rail's +: the default preset. */
   addTrack = (): void => {
-    const track = newTrack('');
-    this.project.apply({ type: 'addTrack', track });
-    this.view.selectTrack(track.id);
-  };
-
-  /** New Track's other kind: a loop played slice by slice. */
-  addSlicedLoop = (): void => {
-    const track = newSlicedLoopTrack('');
-    this.project.apply({ type: 'addTrack', track });
-    this.view.selectTrack(track.id);
-  };
-
-  /** New Track's third kind: an oscillator played by a sequence, with the synth editor in the source pane. */
-  addSynth = (): void => {
-    const track = newSynthTrack('');
-    this.project.apply({ type: 'addTrack', track });
-    this.view.selectTrack(track.id);
+    this.addPreset(DEFAULT_PRESET_ID);
   };
 
   /** A copy of a track (script, pattern, values and channel), just after it, and selected. One undo. */
@@ -257,8 +246,7 @@ export default class AppShell extends Component<AppShellSignature> {
         @sidebarId={{SIDEBAR_ID}}
         @onToggleSidebar={{this.toggleSidebar}}
         @onNewTrack={{this.addTrack}}
-        @onNewSlicedLoop={{this.addSlicedLoop}}
-        @onNewSynth={{this.addSynth}}
+        @onNewPreset={{this.addPreset}}
         @onUndo={{this.undo}}
         @onRedo={{this.redo}}
       />

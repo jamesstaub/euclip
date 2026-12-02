@@ -1,0 +1,76 @@
+import {
+  newTrack,
+  newSlicedLoopTrack,
+  newSynthTrack,
+} from 'client-v2/project/default-project';
+import type { TrackDocument } from 'client-v2/project/schema';
+import {
+  PRESET_GROUPS,
+  PRESET_TEXTS,
+  type PresetGroup,
+  type PresetId,
+} from 'client-v2/help/presets-text';
+
+/**
+ * A track preset: a ready-made track a person adds from the New menu.
+ *
+ * THE RULE: a preset is a track and nothing else. It has no project-script field and no sounds of its
+ * own: it may use the built-in sounds (the pool every new project starts with) and nothing the project
+ * script would have to declare. Anything that needs a project-level bus or a larger pool is a project
+ * template (a starter: see starters.ts), not a preset. tests/unit/project/presets-test.ts builds every
+ * preset into the default project, as it is, and plays it.
+ */
+export interface TrackPreset {
+  id: PresetId;
+  group: PresetGroup;
+  /** the name shown (from the text module) */
+  name: string;
+  /** one line (from the text module) */
+  description: string;
+  /** the pool names it needs: all of them built-in sounds */
+  sounds: readonly string[];
+  /** a new track, with a fresh id; the name is the person's own (empty: the app names it) */
+  build(name?: string): TrackDocument;
+}
+
+export const PRESETS: readonly TrackPreset[] = [
+  {
+    id: 'one-shot',
+    group: 'basics',
+    ...PRESET_TEXTS['one-shot'],
+    sounds: ['kick'],
+    build: (name = '') => newTrack(name),
+  },
+  {
+    id: 'loop-slicer',
+    group: 'basics',
+    ...PRESET_TEXTS['loop-slicer'],
+    sounds: ['loop'],
+    build: (name = '') => newSlicedLoopTrack(name),
+  },
+  {
+    id: 'synth',
+    group: 'basics',
+    ...PRESET_TEXTS.synth,
+    sounds: [],
+    build: (name = '') => newSynthTrack(name),
+  },
+];
+
+/** The preset a click on New Track (or the rail's +) adds. */
+export const DEFAULT_PRESET_ID: PresetId = 'one-shot';
+
+export function presetById(id: string): TrackPreset | undefined {
+  return PRESETS.find((preset) => preset.id === id);
+}
+
+/** The presets by group, in the group order; a group with no preset is left out. */
+export function presetGroups(): {
+  group: PresetGroup;
+  presets: TrackPreset[];
+}[] {
+  return PRESET_GROUPS.map((group) => ({
+    group,
+    presets: PRESETS.filter((preset) => preset.group === group),
+  })).filter((entry) => entry.presets.length > 0);
+}
