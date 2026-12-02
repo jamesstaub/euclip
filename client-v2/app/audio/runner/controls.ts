@@ -12,8 +12,10 @@ import {
   defaultMode,
   isModeName,
   mapping,
+  formatWithUnit,
   MODE_LABELS,
   nearestSync,
+  SYNCED,
 } from 'client-v2/controls/modes';
 import { sameValue } from 'client-v2/project/operations';
 import {
@@ -236,6 +238,27 @@ export class ControlViews {
       ) {
         value = Math.min(meta.max, Math.max(meta.min, value));
       }
+      // A parameter that takes a note length, holding one (stored, or the script's own): the control
+      // chooses among note lengths, and its value is the length.
+      const lengthParam =
+        binding.type === 'param' && meta.kind === 'number'
+          ? this.ctx.parts.sync.lengthParam(runtime, declaration)
+          : null;
+      const lengthSynced =
+        lengthParam !== null &&
+        this.ctx.parts.sync.isLengthSynced(runtime, declaration);
+      if (lengthSynced && typeof value === 'number') {
+        // (a script that declares the mode, with a number for the parameter: the length nearest it)
+        value = this.ctx.parts.sync.nearestLengthTo(
+          runtime,
+          lengthParam,
+          value,
+        );
+      }
+      if (!lengthSynced && typeof live === 'string') {
+        // (a length the control held until a moment ago)
+        live = lengthParam?.value ?? undefined;
+      }
       const modes = meta.kind === 'number' ? availableModes(meta) : [];
       const wanted = state?.options?.mode ?? options.mode;
       let mode =
@@ -244,6 +267,12 @@ export class ControlViews {
           : meta.kind === 'number'
             ? defaultMode(meta)
             : 'linear';
+      if (lengthSynced) {
+        mode = SYNCED;
+        if (!modes.includes(SYNCED)) modes.push(SYNCED);
+      } else if (mode === SYNCED && meta.kind === 'number') {
+        mode = defaultMode(meta);
+      }
       let now =
         live === undefined || Array.isArray(live)
           ? undefined
@@ -313,6 +342,27 @@ export class ControlViews {
             : value;
         if (sync.why !== undefined) waiting = sync.why;
       }
+      let clamped: ControlView['clamped'];
+      if (lengthSynced && lengthParam) {
+        // The parameter follows the length: it is elsewhere when something else has set it (a number),
+        // or another length. A tempo that moves the seconds does not make it so.
+        const following = lengthParam.synced;
+        away = following !== value;
+        now =
+          following ??
+          formatWithUnit(
+            Number(lengthParam.value),
+            meta.kind === 'number' ? meta.unit : undefined,
+          );
+        const own = lengthParam.meta;
+        if (following !== null && own.kind === 'number') {
+          const at = Number(lengthParam.value);
+          const near = (end: number): boolean =>
+            Math.abs(at - end) <= 1e-9 * Math.max(1, Math.abs(end));
+          if (near(own.min)) clamped = { value: at, bound: 'min' };
+          else if (near(own.max)) clamped = { value: at, bound: 'max' };
+        }
+      }
       // Glide is for a continuous audio parameter. A unit that moves in whole steps (stepped, semitones,
       // slices, a synced speed) jumps; notes do not: the parameter still glides from note to note.
       const glideWhy: string | undefined =
@@ -354,6 +404,7 @@ export class ControlViews {
               : { glideWhy }
             : {}),
           ...(waiting === undefined ? {} : { waiting }),
+          ...(clamped === undefined ? {} : { clamped }),
         },
       });
     }

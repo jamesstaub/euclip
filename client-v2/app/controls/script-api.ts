@@ -323,6 +323,7 @@ export function createControlApi(
     // moves in steps has nothing to sweep through.
     const stepped =
       options.mode === 'stepped' ||
+      options.mode === 'synced' ||
       options.step !== undefined ||
       options.values !== undefined;
     options = withGlide(
@@ -372,7 +373,12 @@ export function createControlApi(
     // value to set with nothing stored too: once through at the sequence's own pace.)
     // (one beyond the range the control has now is applied at its nearest end, and not rewritten)
     const stored = host.stored(key);
-    if (stored !== undefined) {
+    // (a note length only goes to a parameter that takes one: for any other it is a value left over)
+    const taken =
+      typeof stored !== 'string' ||
+      (meta.kind === 'number' && meta.sync === true) ||
+      meta.kind === 'choice';
+    if (stored !== undefined && taken) {
       set(
         typeof stored === 'number' && !sync && meta.kind === 'number'
           ? Math.min(
@@ -389,7 +395,10 @@ export function createControlApi(
         if (step) return step.value;
         return (
           host.stored(key) ??
-          (sync ? 1 : reach(bindings)[0]?.param(param).value)
+          (sync
+            ? 1
+            : (reach(bindings)[0]?.param(param).synced ??
+              reach(bindings)[0]?.param(param).value))
         );
       },
       set(value) {

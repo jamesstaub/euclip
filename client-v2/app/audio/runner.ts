@@ -942,6 +942,11 @@ export class ProjectRunner {
   #onParamChange(runtime: ScopeRuntime, change: ParamChange): void {
     if (change.param.node.scope !== runtime.scope) return;
     if (this.#ctx.applying) return; // the user's own move: already where the control is (see #applyControl)
+    if (change.fromTempo) {
+      // only the tempo moved a synced value: the control holds the note length, not what it comes to
+      this.#host.changed();
+      return;
+    }
     this.#lastChangeAt = change.at;
     this.#whenHeard(change.at, () => {
       runtime.heard.set(
@@ -986,7 +991,9 @@ export class ProjectRunner {
       // With nothing stored the declaration set nothing, so the parameter is where the script put it:
       // that is the control's default. (With a value stored, the script's own number is not readable.)
       if (values?.controls[declaration.key]?.value === undefined) {
-        runtime.defaults.set(declaration.key, node.param(binding.param).value);
+        // (a parameter the script has synced to the tempo: its note length is the default, not seconds)
+        const param = node.param(binding.param);
+        runtime.defaults.set(declaration.key, param.synced ?? param.value);
       }
     }
   }

@@ -3,7 +3,7 @@ import { service } from '@ember/service';
 import Slider from 'client-v2/components/ui/slider';
 import type { ControlView } from 'client-v2/audio/runner';
 import { mapping, type Mapping } from 'client-v2/controls/modes';
-import { numberOf } from 'client-v2/controls/view';
+import { domainOf, storedOf } from 'client-v2/controls/view';
 import type AudioService from 'client-v2/services/audio';
 
 /** What every widget that draws a control bound to one value is given. */
@@ -31,7 +31,7 @@ export class NumberWidget extends Component<ControlWidgetSignature> {
   }
 
   get value(): number {
-    return numberOf(this.args.control.value);
+    return domainOf(this.args.control);
   }
 
   get effective(): number | null {
@@ -40,7 +40,11 @@ export class NumberWidget extends Component<ControlWidgetSignature> {
   }
 
   change = (value: number): void =>
-    this.audio.setControl(this.args.scopeId, this.args.control.key, value);
+    this.audio.setControl(
+      this.args.scopeId,
+      this.args.control.key,
+      storedOf(this.args.control, value),
+    );
 
   reset = (): void =>
     this.audio.resetControl(this.args.scopeId, this.args.control.key);

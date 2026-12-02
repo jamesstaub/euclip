@@ -177,5 +177,9 @@ export function metaOf(param: Param, options: ControlOptions): ControlMeta {
     curve: meta.curve,
     ...(step === undefined ? {} : { step }),
     ...(options.values === undefined ? {} : { values: options.values }),
+    // a parameter that takes a note length (a delay's time, an LFO's rate) can be synced to the tempo
+    ...(meta.sync === true
+      ? { sync: true, syncAs: meta.syncAs ?? 'seconds' }
+      : {}),
   };
 }

@@ -22,7 +22,7 @@ import {
   isSequenceOption,
   type SequenceOption,
 } from 'client-v2/controls/grid-ops';
-import { mapping } from 'client-v2/controls/modes';
+import { lengthAt, mapping } from 'client-v2/controls/modes';
 import { MIDI_STRINGS as S } from 'client-v2/midi/strings';
 import type { MidiMessage } from 'client-v2/midi/messages';
 
@@ -205,7 +205,9 @@ export function scaleToControl(
   const position = Math.min(Math.max(raw, 0), MIDI_MAX) / MIDI_MAX;
   const meta = control.meta;
   if (meta.kind === 'number') {
-    return mapping(control.mode, meta).toValue(position);
+    const value = mapping(control.mode, meta).toValue(position);
+    // (a control in note lengths travels its list, and holds the length)
+    return control.mode === 'synced' ? lengthAt(value, meta.syncAs) : value;
   }
   if (meta.kind === 'choice') {
     const count = meta.choices.length;

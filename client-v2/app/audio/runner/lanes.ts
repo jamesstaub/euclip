@@ -42,6 +42,9 @@ export class Lanes {
     // (a control of the script's own, with no node, has a lane too: its steps' values are what the
     // script reads on the step, `control.value`, where a parameter's are what it is set to)
     if (binding?.type !== 'param' && binding?.type !== 'value') return null;
+    // (a control chosen in note lengths has none: a step's value is a number. Its steps are kept, and
+    // play again when the control is back in a number unit)
+    if (this.ctx.parts.sync.isLengthSynced(runtime, declaration)) return null;
     if (
       declaration.kind !== 'slider' &&
       declaration.kind !== 'knob' &&

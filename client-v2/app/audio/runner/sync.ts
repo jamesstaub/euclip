@@ -4,8 +4,14 @@
  * and the operations that choosing a unit comes to.
  */
 
+import type { Param } from 'cracked-up';
 import { type Declaration } from 'client-v2/controls/declarations';
-import { familyOf, nearestSync } from 'client-v2/controls/modes';
+import {
+  familyOf,
+  nearestLength,
+  nearestSync,
+  SYNCED,
+} from 'client-v2/controls/modes';
 import { type Operation } from 'client-v2/project/operations';
 import {
   SYNC,
@@ -26,6 +32,58 @@ export class SequenceSync {
 
   constructor(ctx: RunnerContext) {
     this.ctx = ctx;
+  }
+
+  /** The parameter of a control's first node when it takes a note length (`sync: true`), else null. */
+  lengthParam(runtime: ScopeRuntime, declaration: Declaration): Param | null {
+    const binding = declaration.bindings[0];
+    if (binding?.type !== 'param') return null;
+    const node = select(runtime, binding.selector)[0];
+    if (!node || !(binding.param in node.params)) return null;
+    const param = node.param(binding.param);
+    return param.meta.kind === 'number' && param.meta.sync === true
+      ? param
+      : null;
+  }
+
+  /**
+   * Whether a control is chosen in note lengths now: what it holds (stored, else the script's) is a
+   * note length, or the script declared its mode as `synced` and the person has not chosen another.
+   * The value says so, not a stored mode: a snapshot that puts a length back, or Reset to a script that
+   * writes `time: '1/8d'`, is synced whatever mode was chosen before.
+   */
+  isLengthSynced(runtime: ScopeRuntime, declaration: Declaration): boolean {
+    if (!this.lengthParam(runtime, declaration)) return false;
+    const state = valuesOf(this.ctx.host.getDoc(), runtime.id)?.controls[
+      declaration.key
+    ];
+    const held = state?.value ?? runtime.defaults.get(declaration.key);
+    if (typeof held === 'string') return true;
+    return (
+      declaration.options.mode === SYNCED && state?.options?.mode === undefined
+    );
+  }
+
+  /** How long a note length lasts at the tempo now, in seconds; null if the transport cannot say. */
+  lengthSeconds(runtime: ScopeRuntime, length: string): number | null {
+    try {
+      const seconds = runtime.scope.transport.seconds(
+        length as Parameters<typeof runtime.scope.transport.seconds>[0],
+      );
+      return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The note length nearest a parameter's value (seconds, or Hz for a rate) at the tempo now. */
+  nearestLengthTo(runtime: ScopeRuntime, param: Param, value: number): string {
+    const meta = param.meta;
+    return nearestLength(
+      value,
+      (length) => this.lengthSeconds(runtime, length) ?? 1,
+      meta.kind === 'number' ? meta.syncAs : undefined,
+    );
   }
 
   /** The named sequences of a scope's script, in the order it makes them. */
@@ -199,6 +257,11 @@ export class SequenceSync {
     const runtime = this.ctx.scopes.get(scopeId);
     const declaration = runtime?.declarations.find((d) => d.key === key);
     const binding = declaration?.bindings[0];
+    const param =
+      runtime && declaration ? this.lengthParam(runtime, declaration) : null;
+    if (runtime && declaration && param) {
+      return this.lengthModeOperations(runtime, declaration, param, choice);
+    }
     const toSync = choice === SYNC || choice.startsWith(`${SYNC}:`);
     const options = toSync
       ? {
@@ -259,6 +322,46 @@ export class SequenceSync {
         },
       });
     }
+    return operations;
+  }
+
+  /**
+   * Choosing a unit for a parameter that takes a note length. Into note lengths: the length nearest the
+   * value the parameter has, at this tempo. Out of them: the number the length comes to now (seconds, or
+   * Hz for a rate). Between the other units: the choice alone. A lane's steps stay as they are (numbers,
+   * in the parameter's own unit; they play again when the control is not synced).
+   */
+  lengthModeOperations(
+    runtime: ScopeRuntime,
+    declaration: Declaration,
+    param: Param,
+    choice: string,
+  ): Operation[] {
+    const { id: scope } = runtime;
+    const { key } = declaration;
+    const operations: Operation[] = [
+      {
+        type: 'setControlOptions',
+        scope,
+        key,
+        options: { mode: choice, sequence: undefined },
+      },
+    ];
+    const was = this.isLengthSynced(runtime, declaration);
+    const to = choice === SYNCED;
+    if (was === to) return operations;
+    // (leaving note lengths: what the length comes to. Entering them: the control's own number, which
+    // is not where a lane may have put the parameter for the step it is on)
+    const single = to
+      ? this.ctx.parts.lanes.singleValue(runtime, declaration)
+      : param.value;
+    const number = typeof single === 'number' ? single : Number(param.value);
+    operations.push({
+      type: 'setControlValue',
+      scope,
+      key,
+      value: to ? this.nearestLengthTo(runtime, param, number) : number,
+    });
     return operations;
   }
 }

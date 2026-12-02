@@ -18,6 +18,7 @@ import { setupRenderingTest } from 'client-v2/tests/helpers';
 import AppShell from 'client-v2/components/app-shell';
 import { defaultProject } from 'client-v2/project/default-project';
 import { applyOperation } from 'client-v2/project/operations';
+import type { Param } from 'cracked-up';
 import { controlKey, stepGridKey } from 'client-v2/project/schema';
 import { MemoryStorage } from 'client-v2/project/storage';
 import type AudioService from 'client-v2/services/audio';
@@ -1739,6 +1740,71 @@ slider(__.bus('drums'), 'gain');
         'one undo: the unit and the number together',
       );
       assert.strictEqual(speedOf(), 1, 'and the speed it had');
+    });
+
+    test('a delay’s time written as a note length is a control in note lengths: the menu offers the mode, the keys step through the list, the readout says the length, and undo takes a choice back whole', async function (assert) {
+      await render(<template><AppShell /></template>);
+      await click('[data-test-script-toggle]');
+      await typeScript(
+        (text) =>
+          `${text}\n__().delay({ id: 'dly', time: '1/8d', mix: 0 }).to('channel');\nslider('#dly', 'time');\n`,
+      );
+      await click('[data-test-script-toggle]');
+      const key = controlKey('#dly', 'time');
+      await waitUntil(() => find(row(key)));
+      const stored = (): unknown =>
+        project.doc.tracks[0]!.values.controls[key]?.value;
+      const param = (): Param =>
+        [
+          ...audio.engine!.scope('t-kick').scope('script').select('#dly'),
+        ][0]!.param('time');
+      assert.dom(`${row(key)} [data-test-number-entry]`).hasText('1/8d');
+      assert.dom(row(key)).hasAttribute('data-mode', 'synced');
+      assert.strictEqual(
+        stored(),
+        undefined,
+        'nothing stored until it is moved',
+      );
+
+      await focus(`${row(key)} [data-test-slider]`);
+      await triggerKeyEvent(
+        `${row(key)} [data-test-slider]`,
+        'keydown',
+        'ArrowUp',
+      );
+      assert.strictEqual(
+        stored(),
+        '1/4',
+        'one step up the list is the next length',
+      );
+      assert.dom(`${row(key)} [data-test-number-entry]`).hasText('1/4');
+      assert.strictEqual(param().synced, '1/4');
+
+      await click(`${row(key)} [data-test-menu-button]`);
+      assert.deepEqual(
+        findAll('[data-test-menu-item]')
+          .map((item) => item.textContent?.trim())
+          .slice(0, 4),
+        ['Seconds', 'Milliseconds', 'Steps (tempo)', 'Synced (note length)'],
+      );
+      await click('[data-test-menu-item="Seconds"]');
+      assert.strictEqual(
+        stored(),
+        0.5,
+        'out of note lengths: the seconds it comes to',
+      );
+      assert.strictEqual(param().synced, null);
+      assert.dom(row(key)).hasAttribute('data-mode', 'seconds');
+
+      project.undo();
+      await settled();
+      assert.strictEqual(
+        stored(),
+        '1/4',
+        'one undo: the mode and the value together',
+      );
+      assert.dom(row(key)).hasAttribute('data-mode', 'synced');
+      assert.strictEqual(param().synced, '1/4');
     });
 
     test('Glide in a control’s menu opens a time box; the time is kept with the control, marked on its row, and undone as one step', async function (assert) {

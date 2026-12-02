@@ -214,11 +214,12 @@ function soundRotation(): ProjectDocument {
 }
 
 const ECHO_CHAIN = `  .lowpass({ id: 'filter', frequency: 8000, q: 1 })
-  .tapedelay({ id: 'echo', time: 0.375, feedback: 0.45, mix: 0.3 })
+  .tapedelay({ id: 'echo', time: '1/8d', feedback: 0.45, mix: 0.3 })
   .reverb({ id: 'room', mix: 0.3 })
   .gain({ id: 'level', gain: 0.8 })`;
 
 const ECHO_CONTROLS = `slider('#filter', 'frequency');
+slider('#echo', 'time');
 slider('#echo', 'mix');
 slider('#echo', 'feedback');
 slider('#room', 'mix');

@@ -5,7 +5,7 @@ import { service } from '@ember/service';
 import NumberEntry from 'client-v2/components/ui/number-entry';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import type { ControlView, StepGridView } from 'client-v2/audio/runner';
-import { GLIDE_MAPPING } from 'client-v2/controls/modes';
+import { formatWithUnit, GLIDE_MAPPING } from 'client-v2/controls/modes';
 import LaneButton from 'client-v2/components/lane-button';
 import {
   controlWidget,
@@ -13,7 +13,7 @@ import {
   type ControlEntry,
 } from 'client-v2/controls/registry';
 import { glideBlockedItems, unitMenuItems } from 'client-v2/controls/unit-menu';
-import { mappingOf, numberOf } from 'client-v2/controls/view';
+import { domainOf, mappingOf, storedOf } from 'client-v2/controls/view';
 import intoView from 'client-v2/modifiers/into-view';
 import onEscape from 'client-v2/modifiers/on-escape';
 import onOutside from 'client-v2/modifiers/on-outside';
@@ -23,6 +23,10 @@ import type MidiMapService from 'client-v2/services/midi-map';
 import type ViewService from 'client-v2/services/view';
 
 const Grid = stepGridWidget().component;
+
+/** Why a synced control says it is held: the note length is more than the parameter can hold at this tempo. */
+const CLAMPED_TITLE =
+  'This note length is outside what the parameter can hold at this tempo: it is held at the end of its range';
 
 export interface ControlRowSignature {
   Element: HTMLLIElement;
@@ -121,8 +125,7 @@ export default class ControlRow extends Component<ControlRowSignature> {
 
   get text(): string {
     return (
-      mappingOf(this.args.control)?.format(numberOf(this.args.control.value)) ??
-      ''
+      mappingOf(this.args.control)?.format(domainOf(this.args.control)) ?? ''
     );
   }
 
@@ -138,6 +141,15 @@ export default class ControlRow extends Component<ControlRowSignature> {
           ? 'off'
           : effective;
   }
+
+  /** A synced control at the end of its parameter's range: where it is held, as the control's own unit says it. */
+  get clampedText(): string | undefined {
+    const { clamped, meta } = this.args.control;
+    if (!clamped) return undefined;
+    return `held at ${formatWithUnit(clamped.value, meta.kind === 'number' ? meta.unit : undefined)}`;
+  }
+
+  clampedTitle = CLAMPED_TITLE;
 
   get menuItems(): MenuItem[] {
     const { control, scopeId } = this.args;
@@ -332,7 +344,11 @@ export default class ControlRow extends Component<ControlRowSignature> {
   commit = (typed: string): boolean => {
     const value = mappingOf(this.args.control)?.parse(typed);
     if (value === null || value === undefined) return false;
-    this.audio.setControl(this.args.scopeId, this.args.control.key, value);
+    this.audio.setControl(
+      this.args.scopeId,
+      this.args.control.key,
+      storedOf(this.args.control, value),
+    );
     return true;
   };
 
@@ -418,6 +434,15 @@ export default class ControlRow extends Component<ControlRowSignature> {
           title="Where the script has moved the parameter"
           data-test-effective-text
         >now {{this.effectiveText}}</span>
+      {{/if}}
+
+      {{#if this.clampedText}}
+        <span
+          class="control-row__effective"
+          role="status"
+          title={{this.clampedTitle}}
+          data-test-clamped
+        >{{this.clampedText}}</span>
       {{/if}}
 
       {{#if this.glideOpen}}

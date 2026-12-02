@@ -288,6 +288,7 @@ const OPTIONS =
   "Options: label, min, max, step, values, glide (seconds the parameter takes to get to where the control is put, or a control of your own that says), perStep (the sequence the control's lane follows: steps can hold values of their own), and mode: the unit the control starts in, which the person can change from its menu. " +
   'What is on offer depends on the parameter: a frequency "hz", "note", "cents"; a level "linear", "decibels"; a time "seconds", "ms", "steps"; ' +
   'a sampler start or end "seconds", "ms", "percent", "slice"; a speed "ratio", "semitones", "ratio-cents", "sequence-sync"; anything else "linear", "exponential", "stepped". ' +
+  "A delay's time and an LFO's rate (a parameter that takes a note length) also have \"synced\": the control chooses a note length (1/8d, 1/4, 1 bar...) that follows the tempo, and holds it as text, not seconds; a script that writes time: '1/8d' starts there. " +
   'A sampler\'s speed in "sequence-sync" is tied to a named sequence of the script: at 1 the whole sound lasts exactly one pass of the sequence, at 2 half of one, at 1/2 two, and it follows the tempo. ' +
   "slider('#sampler', 'speed', { mode: 'sequence-sync', sequence: 'slices' }); without sequence, the script's first named one.";
 

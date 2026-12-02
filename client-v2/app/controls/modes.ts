@@ -35,7 +35,12 @@ export type ModeName =
   | 'semitones'
   | 'ratio-cents'
   // ...or how many times a sampler's sound goes into one pass of a sequence (see `sequenceSync`)
-  | 'sequence-sync';
+  | 'sequence-sync'
+  // a time or an LFO rate that follows the tempo, chosen as a note length (see `synced`)
+  | 'synced';
+
+/** The mode of a time or rate chosen as a note length that follows the tempo. */
+export const SYNCED = 'synced' satisfies ModeName;
 
 export const MODE_LABELS: Readonly<Record<ModeName, string>> = {
   linear: 'Linear',
@@ -54,6 +59,7 @@ export const MODE_LABELS: Readonly<Record<ModeName, string>> = {
   semitones: 'Semitones',
   'ratio-cents': 'Cents',
   'sequence-sync': 'Sequence sync',
+  synced: 'Synced (note length)',
 };
 
 /** What a mode needs to know about the parameter, and about what is live around it. */
@@ -82,6 +88,10 @@ export interface Range {
   slices?: readonly number[];
   /** `slice`: whether the parameter is where a slice begins or where one ends */
   edge?: 'start' | 'end';
+  /** the parameter takes a note length that follows the tempo (cracked-up's `sync: true`) */
+  sync?: boolean;
+  /** with `sync`: the length is the value in seconds, or one cycle of a rate in Hz (`period`) */
+  syncAs?: 'seconds' | 'period';
 }
 
 export interface Mapping {
@@ -675,6 +685,120 @@ function sequenceSync(): Mapping {
   };
 }
 
+// --- synced: note lengths that follow the tempo -------------------------------------------------------
+
+/**
+ * The note lengths a synced control chooses among, shortest first, in the transport's notation (a `d` is
+ * dotted, a `t` triplet). Fixed: the tempo changes, so what each lasts is not known here, and the
+ * library holds a length that is outside the parameter's range at its end (with one warning).
+ * Listed by how long each lasts in 4/4: 1/8t is shorter than 1/16d, 1/4t than 1/8d.
+ */
+export const NOTE_LENGTHS: readonly string[] = [
+  '1/32',
+  '1/16t',
+  '1/16',
+  '1/8t',
+  '1/16d',
+  '1/8',
+  '1/4t',
+  '1/8d',
+  '1/4',
+  '1/4d',
+  '1/2',
+  '1 bar',
+  '2 bars',
+  '4 bars',
+];
+
+/**
+ * The note lengths in the order a control travels them: shortest first for a time, so turning up is
+ * longer; longest first for an LFO's rate (`syncAs: 'period'`), so turning up is faster.
+ */
+export function syncedLengths(
+  syncAs?: 'seconds' | 'period',
+): readonly string[] {
+  return syncAs === 'period' ? [...NOTE_LENGTHS].reverse() : NOTE_LENGTHS;
+}
+
+/** Whether a stored value is a note length of the list (a string a synced control holds). */
+export function isNoteLength(value: unknown): value is string {
+  return typeof value === 'string' && NOTE_LENGTHS.includes(value);
+}
+
+/** A note length as typed: `1/8d`, `1/8 dotted`, `1/4 triplet`, `bar`, `2 bars`. Null when not one of the list. */
+export function parseNoteLength(text: string): string | null {
+  const plain = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*(dotted|dot)$/, 'd')
+    .replace(/\s*(triplet|trip)$/, 't');
+  const bars = /^(\d*) ?bars?$/.exec(plain);
+  const wanted = bars
+    ? Number(bars[1] || 1) === 1
+      ? '1 bar'
+      : `${Number(bars[1])} bars`
+    : plain;
+  return NOTE_LENGTHS.includes(wanted) ? wanted : null;
+}
+
+/**
+ * A synced control over a list of note lengths. Its numbers are positions in the list in the order the
+ * control travels it (see `syncedLengths`): 0 is the first, and `format` says the length. Where a
+ * control stores the length itself (a string), the widgets turn it into this position and back
+ * (`lengthIndex`, `lengthAt`).
+ */
+function synced(range: Range): Mapping {
+  const list = syncedLengths(range.syncAs);
+  const last = list.length - 1;
+  const hold = (index: number): number => clamp(Math.round(index), 0, last);
+  return {
+    mode: 'synced',
+    toPosition: (value) => hold(value) / last,
+    toValue: (position) => hold(clamp01(position) * last),
+    format: (value) => list[hold(value)]!,
+    parse: (text) => {
+      const length = parseNoteLength(text);
+      return length === null ? null : list.indexOf(length);
+    },
+    keyStep: 1 / last,
+    discrete: true,
+    bipolar: false,
+  };
+}
+
+/** The position in a synced control's list of a note length (the nearest listed one for any other text: the first). */
+export function lengthIndex(
+  length: string,
+  syncAs?: 'seconds' | 'period',
+): number {
+  return Math.max(0, syncedLengths(syncAs).indexOf(length));
+}
+
+/** The note length at a position in a synced control's list. */
+export function lengthAt(index: number, syncAs?: 'seconds' | 'period'): string {
+  const list = syncedLengths(syncAs);
+  return list[clamp(Math.round(index), 0, list.length - 1)]!;
+}
+
+/** The listed note length nearest a number of seconds (by ratio), at a tempo that gives `seconds(length)`. */
+export function nearestLength(
+  value: number,
+  seconds: (length: string) => number,
+  syncAs?: 'seconds' | 'period',
+): string {
+  const wanted = Math.log(Math.max(value, 1e-9));
+  const of = (length: string): number => {
+    const lasts = Math.max(seconds(length), 1e-9);
+    return Math.log(syncAs === 'period' ? 1 / lasts : lasts);
+  };
+  return NOTE_LENGTHS.reduce((best, candidate) =>
+    Math.abs(of(candidate) - wanted) < Math.abs(of(best) - wanted)
+      ? candidate
+      : best,
+  );
+}
+
 /** A playback speed as a ratio: `2×` is twice as fast. */
 function ratio(range: Range): Mapping {
   return inUnit('ratio', range, {
@@ -726,6 +850,7 @@ const MODES: Readonly<Record<ModeName, (range: Range) => Mapping>> = {
   semitones,
   'ratio-cents': ratioCents,
   'sequence-sync': sequenceSync,
+  synced,
 };
 
 /** The longest glide a control's menu offers, in seconds. */
@@ -853,14 +978,20 @@ export function defaultMode(meta: NumberMeta): ModeName {
 /** The modes that make sense for a parameter, the default first. */
 export function availableModes(meta: NumberMeta): ModeName[] {
   switch (familyOf(meta)) {
-    case 'frequency':
-      return meta.max >= AUDIBLE_HZ ? ['hz', 'note', 'cents'] : ['hz'];
+    case 'frequency': {
+      const modes: ModeName[] =
+        meta.max >= AUDIBLE_HZ ? ['hz', 'note', 'cents'] : ['hz'];
+      return meta.sync ? [...modes, 'synced'] : modes;
+    }
     case 'level':
       return ['linear', 'decibels'];
-    case 'time':
-      return meta.stepSeconds && meta.stepSeconds > 0
-        ? ['seconds', 'ms', 'steps']
-        : ['seconds', 'ms'];
+    case 'time': {
+      const modes: ModeName[] =
+        meta.stepSeconds && meta.stepSeconds > 0
+          ? ['seconds', 'ms', 'steps']
+          : ['seconds', 'ms'];
+      return meta.sync ? [...modes, 'synced'] : modes;
+    }
     case 'place': {
       const modes: ModeName[] = ['seconds', 'ms'];
       if (meta.stepSeconds && meta.stepSeconds > 0) modes.push('steps');

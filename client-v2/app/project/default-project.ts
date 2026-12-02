@@ -118,8 +118,7 @@ __.bus('reverb')
   .reverb({ id: 'space', seconds: 2.5, mix: 1 })
   .to('main');
 __.bus('delay')
-  // TODO: time: '1/8d' once the library's synced delay time is in use here (0.375 s: a dotted eighth at 120 bpm)
-  .delay({ id: 'echo', time: 0.375, feedback: 0.4, mix: 1 })
+  .delay({ id: 'echo', time: '1/8d', feedback: 0.4, mix: 1 })
   .to('main');
 
 // Controls

@@ -117,6 +117,11 @@ export interface ControlView {
   lane?: LaneInfo;
   /** its range depends on something not there yet (a sample still loading): what, in words */
   waiting?: string;
+  /**
+   * A synced control whose note length is more (or less) than the parameter can hold at this tempo: the
+   * library holds it at the end of the range, which is the value it is at.
+   */
+  clamped?: { value: number; bound: 'min' | 'max' };
 }
 
 export interface GlideView {
