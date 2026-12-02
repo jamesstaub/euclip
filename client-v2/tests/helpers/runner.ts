@@ -99,9 +99,9 @@ export async function startProject(
       // (the person's edit: see `ProjectRunner#run`)
       await harness.runner.run(scope, false, true);
     },
-    render() {
+    async render() {
       engine.transport.start();
-      return engine.render();
+      return stable(await engine.render());
     },
   };
   const host: RunnerHost = {
@@ -122,6 +122,32 @@ export async function startProject(
   await harness.runner.start();
   await harness.runner.samplesReady();
   return harness;
+}
+
+/**
+ * A rendered buffer read once, into plain arrays. Some browsers (Brave, which stands in for Chrome on a
+ * Mac without it: see testem.cjs) "farble" audio against fingerprinting: every `getChannelData` call
+ * on an AudioBuffer nudges its samples by about 1e-4 of their size, in place and cumulatively. A render
+ * read twice, or compared with another after both were read for their level, differs by that noise, so
+ * tests compare these copies (read once, the same on every run) and not the browser's own buffer.
+ */
+export function stable(buffer: AudioBuffer): AudioBuffer {
+  const channels = Array.from(
+    { length: buffer.numberOfChannels },
+    (_, channel) => buffer.getChannelData(channel).slice(),
+  );
+  return {
+    numberOfChannels: buffer.numberOfChannels,
+    sampleRate: buffer.sampleRate,
+    length: buffer.length,
+    duration: buffer.duration,
+    getChannelData: (channel: number) => channels[channel]!,
+    copyFromChannel: (to: Float32Array, channel: number, start = 0) =>
+      to.set(channels[channel]!.subarray(start, start + to.length)),
+    copyToChannel: () => {
+      throw new Error('A stable buffer is read-only.');
+    },
+  };
 }
 
 /** Root mean square of a stretch of a rendered buffer, both channels. */

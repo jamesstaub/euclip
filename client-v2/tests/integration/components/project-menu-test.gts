@@ -1,5 +1,5 @@
 import { module, test } from 'qunit';
-import { click, fillIn, render, settled } from '@ember/test-helpers';
+import { click, fillIn, render, settled, waitFor } from '@ember/test-helpers';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
 import AppShell from 'client-v2/components/app-shell';
 import { MemoryFiles, MemoryStorage } from 'client-v2/project/storage';
@@ -111,6 +111,8 @@ module('Integration | Project menu, undo and redo', function (hooks) {
     );
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    // (the file is read with a promise `settled` does not know about: wait for the message)
+    await waitFor('[data-test-import-error]');
     await settled();
     assert.dom('[data-test-import-error]').includesText('newer Euclip');
     assert.strictEqual((await project.projects()).length, 1);

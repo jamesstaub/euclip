@@ -93,10 +93,11 @@ module('Unit | Default project buses', function () {
     ).render();
     const after = await (await startProject(withSends(doc), 2)).render();
     assert.true(rms(before) > 0.01, 'it sounds');
-    // (not exactly equal: successive offline starts in one page drift apart by about 2e-4 whatever the
-    // script, with the old script too; 1e-3 is 60 dB down)
-    assert.true(worst(before, after) < 1e-3, `${worst(before, after)}`);
-    assert.true(Math.abs(rms(before) - rms(after)) < 1e-4, 'no level change');
+    // (the renders are read once each, as copies: see `stable`. A browser that farbles audio, as Brave
+    // does, changes what a buffer holds with every read, which looked like renders drifting apart by
+    // 2e-4. With the copies the two differ by rounding at most.)
+    assert.true(worst(before, after) < 1e-6, `${worst(before, after)}`);
+    assert.true(Math.abs(rms(before) - rms(after)) < 1e-6, 'no level change');
   });
 
   for (const bus of ['reverb', 'delay']) {
