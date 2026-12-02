@@ -55,7 +55,7 @@ export interface KnobSignature {
  * An arc fills from the minimum (or from the centre, for a range centred on zero), a line points at the
  * value, and a second mark shows where the parameter really is when that differs. Ticks outside the arc
  * are the values its mapping marks (a drag stops on them where the mapping snaps, and Page Up / Page
- * Down go from one to the next); ticks inside it are the values its steps hold of their own.
+ * Down go from one to the next); dots inside it are the values its steps hold of their own.
  */
 export default class Knob extends Component<KnobSignature> {
   get position(): number {
@@ -86,19 +86,22 @@ export default class Knob extends Component<KnobSignature> {
     return markPositions(this.args.mapping).map((at) => {
       const long = major.has(at.toFixed(4));
       return {
-        d: tick(at, RADIUS + 3, RADIUS + (long ? 5.5 : 4.5)),
+        d: tick(at, RADIUS + 3, RADIUS + (long ? 8 : 6.5)),
         major: long,
       };
     });
   }
 
-  /** The values its steps hold, inside the arc. */
-  get heldPath(): string {
+  /** The values its steps hold: a dot for each, inside the arc. */
+  get heldDots(): { x: number; y: number }[] {
     const held = this.args.held;
-    if (!held || held.length === 0) return '';
-    return markPositions(this.args.mapping, held)
-      .map((at) => tick(at, RADIUS - 8, RADIUS - 3.5))
-      .join(' ');
+    if (!held || held.length === 0) return [];
+    return markPositions(this.args.mapping, held).map((at) => {
+      const [x, y] = point(at, RADIUS - 6)
+        .split(' ')
+        .map(Number);
+      return { x: x!, y: y! };
+    });
   }
 
   get effectivePath(): string | undefined {
@@ -194,9 +197,15 @@ export default class Knob extends Component<KnobSignature> {
         {{/each}}
         <path class="knob__track" d={{this.trackPath}} />
         <path class="knob__fill" d={{this.fillPath}} />
-        {{#if this.heldPath}}
-          <path class="knob__held" d={{this.heldPath}} data-test-knob-held />
-        {{/if}}
+        {{#each this.heldDots as |dot|}}
+          <circle
+            class="knob__held"
+            cx={{dot.x}}
+            cy={{dot.y}}
+            r="1.4"
+            data-test-knob-held
+          />
+        {{/each}}
         <path class="knob__pointer" d={{this.pointerPath}} />
         {{#if this.effectivePath}}
           <path

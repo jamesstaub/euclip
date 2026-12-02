@@ -346,9 +346,9 @@ A menu item's hint is said after its label as a separate phrase ("Reset, script'
 
 ## Marks on a dial (2026-12-02)
 
-A knob draws two kinds of tick, the start of marks for every control (controls/marks.ts; a slider can draw the same later):
+A knob draws two kinds of mark, the start of marks for every control (controls/marks.ts; a slider can draw the same later):
 
 - **Outside the arc: the values its mapping marks** (`Mapping.marks`), a major one longer. A note dial marks the white keys over a range of up to three octaves (C longer), only its Cs over a wider one. A sequence's Length dial marks the powers of two (16 longer). Where the mapping also **snaps** (`Mapping.snap`; Length does), a drag that comes within 3% of the travel of a mark stops on it, Shift drags finely past, the arrows still move one value, and Page Up / Page Down go from mark to mark.
-- **Inside the arc: the values its steps hold of their own** (`LaneInfo.held`), in the steps badge's dark blue: the dial shows where its steps are, beside where it is.
+- **Inside the arc: the values its steps hold of their own** (`LaneInfo.held`), a dot for each (ticks there were too busy beside the outer ones), in the steps badge's dark blue: the dial shows where its steps are, beside where it is.
 
 Not yet: a key or scale for the note marks (there is none in the project; the white keys stand in for C major), and marks on sliders.

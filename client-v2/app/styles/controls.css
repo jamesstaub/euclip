@@ -168,10 +168,9 @@
   stroke-width: 1.5;
 }
 
-/* the values its steps hold of their own, inside the arc: the steps badge's blue */
+/* the values its steps hold of their own, dots inside the arc: the steps badge's blue */
 .knob__held {
-  stroke: var(--dark-blue);
-  stroke-width: 2;
+  fill: var(--dark-blue);
 }
 
 /* ---- toggle ---- */

@@ -766,8 +766,9 @@ module('Integration | Component | controls', function (hooks) {
           />
         </template>,
       );
-      const d = find('[data-test-knob-held]')!.getAttribute('d')!;
-      assert.strictEqual(d.match(/M /g)?.length, 2, 'each value once');
+      assert
+        .dom('circle[data-test-knob-held]')
+        .exists({ count: 2 }, 'a dot for each value, once');
       assert.dom('[data-test-knob-mark]').doesNotExist('linear: no marks');
     });
   });
