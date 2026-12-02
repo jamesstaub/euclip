@@ -90,7 +90,7 @@ export const REFERENCE_FUNCTIONS: readonly ReferenceEntry[] = [
     signature:
       'slider(target, param, options?)  |  slider(name, { min, max, default })',
     summary:
-      'A slider for a node’s parameter, or, with a name, a control of its own. Returns the control: .value reads it and .set(v) moves it.',
+      'A slider for a node’s parameter, or, with a name, a control of its own. Returns the control: .value reads it, .set(v) moves it, and on a control of your own .onChange(fn) is called when the person moves it (by hand, by undo, or by recalling a snapshot; not when the script runs).',
     sharedOptions: true,
     options: OWN_OPTIONS,
     example: `slider('#filter', 'frequency', { mode: 'note' });
@@ -111,7 +111,7 @@ const density = slider('density', { min: 0, max: 1, default: 0.5 });`,
     section: 'controls',
     signature: 'toggle(target, param, options?)  |  toggle(name, { default })',
     summary:
-      'An on or off switch for a true-or-false parameter, or, with a name, a switch of its own.',
+      'An on or off switch for a true-or-false parameter, or, with a name, a switch of its own. Returns the control: .value, .set(on) and, on a switch of your own, .onChange(fn).',
     options: [
       LABEL,
       {
@@ -146,7 +146,7 @@ controls('#kick', ['speed', 'start']);`,
     section: 'editors',
     signature: 'stepGrid(name, options?)',
     summary:
-      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. The grid owns the pattern: it starts empty and keeps what is set in it. The step count, step length and swing written in the sequence are the defaults for its Length, Step and Swing dials. In the script swing is the library’s own option: 0.5 is straight, 0.667 a triplet feel, and a value outside 0 to 1 is an error. The Swing dial shows the amount past straight, 0 to 75%.',
+      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. The grid owns the pattern: it starts empty and keeps what is set in it. The step count, step length and swing written in the sequence are the defaults for its Length, Step and Swing dials. In the script swing is the library’s own option: 0.5 is straight, 0.667 a triplet feel, and a value outside 0 to 1 is an error. The Swing dial shows the amount past straight, 0 to 75%. Returns the grid: .value reads the pattern and .set(steps) writes a new one, into the sequence and into the project like a hand edit (stored, but not a step to undo), so a slider’s onChange can rewrite the pattern.',
     options: [
       LABEL,
       {

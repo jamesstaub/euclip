@@ -86,6 +86,16 @@ export const PRESET_TEXTS = {
     description:
       'Four drums on four sequences of different lengths, all through one shared filter, drive and echo.',
   },
+  'control-panel': {
+    name: 'Control panel',
+    description:
+      'A snare with a control for each option: label, range, steps, values, unit, glide, a lane, a knob, a toggle.',
+  },
+  algorithmic: {
+    name: 'Algorithmic pattern',
+    description:
+      'Sliders that write a Euclidean pattern into the grid, and a step callback that skips and accents hits.',
+  },
 } as const satisfies Record<string, PresetText>;
 
 export type PresetId = keyof typeof PRESET_TEXTS;

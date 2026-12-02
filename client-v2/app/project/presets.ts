@@ -11,6 +11,10 @@ import {
   wobbleBassTrack,
 } from 'client-v2/project/effect-presets';
 import { drumBusTrack, kitChainTrack } from 'client-v2/project/routing-presets';
+import {
+  algorithmicTrack,
+  controlPanelTrack,
+} from 'client-v2/project/ui-presets';
 import type { TrackDocument } from 'client-v2/project/schema';
 import {
   PRESET_GROUPS,
@@ -111,6 +115,20 @@ export const PRESETS: readonly TrackPreset[] = [
     ...PRESET_TEXTS['kit-chain'],
     sounds: ['kick', 'snare', 'hat', 'clap'],
     build: kitChainTrack,
+  },
+  {
+    id: 'control-panel',
+    group: 'ui-code',
+    ...PRESET_TEXTS['control-panel'],
+    sounds: ['snare'],
+    build: controlPanelTrack,
+  },
+  {
+    id: 'algorithmic',
+    group: 'ui-code',
+    ...PRESET_TEXTS.algorithmic,
+    sounds: ['hat'],
+    build: algorithmicTrack,
   },
 ];
 
