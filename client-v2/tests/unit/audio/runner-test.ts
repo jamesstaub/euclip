@@ -244,7 +244,7 @@ module('Unit | Audio | runner', function () {
       const catalog = h.runner.catalog();
       assert.deepEqual(
         catalog.buffers.map((buffer) => buffer.key),
-        ['kick', 'snare', 'hat', 'openhat', 'clap', 'loop'],
+        ['kick', 'snare', 'hat', 'openhat', 'clap', 'loop', 'cowbell'],
       );
       assert.deepEqual(
         catalog.buffers.find((buffer) => buffer.key === 'loop'),
@@ -1855,8 +1855,8 @@ __().sampler({ id: 'first', buffer: sounds()[0] }).to('channel');
 __().sampler({ id: 'last', buffer: sounds()[sounds().length - 1] }).to('channel');
 __().sampler({ id: 'copy', buffer: b[2] }).to('channel');
 __().sampler({ id: 'hats', buffer: sounds().filter((n) => n.startsWith('open'))[0] }).to('channel');
-__().sampler({ id: 'count', buffer: sounds().length === 6 ? 'clap' : 'kick' }).to('channel');
-__().sampler({ id: 'sound', buffer: Array.isArray(sounds()) && Object.keys(sounds()).length === 6 ? 'snare' : 'kick' }).to('channel');`),
+__().sampler({ id: 'count', buffer: sounds().length === 7 ? 'clap' : 'kick' }).to('channel');
+__().sampler({ id: 'sound', buffer: Array.isArray(sounds()) && Object.keys(sounds()).length === 7 ? 'snare' : 'kick' }).to('channel');`),
           1,
         );
         assert.strictEqual(h.runner.error(ONE), null);
@@ -1949,7 +1949,7 @@ __().sampler({ id: 'p', buffer: 'kick' }).to('channel');`,
             1,
           );
           assert.deepEqual(counts(), { uses: 1, plain: 1 });
-          assert.strictEqual(keysOf(h, ONE).length, 6);
+          assert.strictEqual(keysOf(h, ONE).length, 7);
 
           h.apply({
             type: 'addSample',
@@ -1963,13 +1963,13 @@ __().sampler({ id: 'p', buffer: 'kick' }).to('channel');`,
             { uses: 2, plain: 1 },
             'only the script that asked ran again',
           );
-          assert.strictEqual(keysOf(h, ONE).length, 7);
+          assert.strictEqual(keysOf(h, ONE).length, 8);
           assert.true(keysOf(h, ONE).includes('zap'));
 
           h.apply({ type: 'removeSample', name: 'zap' });
           await new Promise((resolve) => setTimeout(resolve, 20));
           assert.strictEqual(counts().uses, 3);
-          assert.strictEqual(keysOf(h, ONE).length, 6);
+          assert.strictEqual(keysOf(h, ONE).length, 7);
 
           // the same names again (a sound's source changed): nothing to see, nothing run
           h.apply({

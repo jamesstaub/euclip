@@ -14,7 +14,17 @@ import {
   type TrackDocument,
 } from 'client-v2/project/schema';
 
-/** The built-in sounds, served from public/samples (made by scripts/make-samples.mjs). */
+/**
+ * The built-in sounds, served from public/samples. All but one are made by scripts/make-samples.mjs;
+ * `cowbell` is a shipped file (see SHIPPED_FILES). A new built-in goes LAST: `sounds()[n]` in a script
+ * (and the tests that index the pool) count on the order of the sounds that were there before.
+ *
+ * The cowbell is for melodic re-pitching. It is an 808-style bell, two inharmonic tones about a fifth
+ * apart, not one pitch. Measured (FFT of its first 0.25 s): the strongest partial is 813 Hz (G#5, 37
+ * cents flat), then 545 Hz (C#5, 30 cents flat; -16 dB), with the octave of the lower at 1090 Hz and
+ * 3x it at 1635 Hz. Taken as one note it is C#5 about 30 cents flat (its lower tone, with the upper a
+ * fifth above): a tuning preset should treat the sample's root as ~544.7 Hz, not as C#5 exactly.
+ */
 export const BUILT_IN_SAMPLES = [
   'kick',
   'snare',
@@ -22,7 +32,13 @@ export const BUILT_IN_SAMPLES = [
   'openhat',
   'clap',
   LOOP_SAMPLE,
+  'cowbell',
 ] as const;
+
+/** Built-ins that are a file as shipped rather than a generated WAV: their file name, in public/samples. */
+export const SHIPPED_FILES: Readonly<Record<string, string>> = {
+  cowbell: 'cowbell.mp3',
+};
 
 /**
  * A sampler track's script in the conventional order: the chain, its sequences, then the controls it
@@ -449,7 +465,7 @@ export function builtInSamples(): ProjectDocument['samples'] {
       name,
       name === LOOP_SAMPLE
         ? { url: `/samples/${name}.wav`, slices: [...LOOP_SLICES] }
-        : { url: `/samples/${name}.wav` },
+        : { url: `/samples/${SHIPPED_FILES[name] ?? `${name}.wav`}` },
     ]),
   );
 }

@@ -1148,7 +1148,7 @@ module('Integration | Component | waveform', function (hooks) {
       await click('[data-test-sidebar-toggle]');
     }
     await click('[data-test-sounds-tab="project"]');
-    assert.dom('[data-test-sound-row]').exists({ count: 6 });
+    assert.dom('[data-test-sound-row]').exists({ count: 7 });
     assert
       .dom('[data-test-sound-row="loop"]')
       .hasAttribute('data-current', 'true');

@@ -22,7 +22,7 @@ module('Unit | Editor | catalog', function (hooks) {
         .buffers?.map((buffer) =>
           typeof buffer === 'string' ? buffer : buffer.key,
         ),
-      ['kick', 'snare', 'hat', 'openhat', 'clap', 'loop'],
+      ['kick', 'snare', 'hat', 'openhat', 'clap', 'loop', 'cowbell'],
       'the project’s sample pool',
     );
     const named = (list: readonly (string | { name: string })[] | undefined) =>

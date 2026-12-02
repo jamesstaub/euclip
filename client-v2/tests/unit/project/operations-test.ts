@@ -27,6 +27,7 @@ module('Unit | Project | operations', function () {
       'openhat',
       'clap',
       'loop',
+      'cowbell',
     ]);
     assert.true(
       isProjectDocument(JSON.parse(JSON.stringify(doc))),

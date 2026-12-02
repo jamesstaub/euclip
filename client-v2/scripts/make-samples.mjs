@@ -3,6 +3,11 @@
  * from them, written as 16-bit mono
  * WAV files. They are generated (nothing here is a recording), so the default project plays with no
  * network and with no sample licence to think about. Run: node scripts/make-samples.mjs
+ *
+ * Not made here: public/samples/cowbell.mp3 is a shipped file (an 808-style cowbell, 0.44 s, 44.1 kHz
+ * stereo mp3, 18.8 KB), copied as it is from the Novation Drumstation sample pack (Kit01/DS01808Cowbell.mp3)
+ * that the library serves under /library-audio; the owner's packs are original and cleared. The browser
+ * decodes mp3, so it was not converted. See SHIPPED_FILES in app/project/default-project.ts.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

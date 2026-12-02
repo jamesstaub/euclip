@@ -133,7 +133,7 @@ module('Integration | Component | sound-browser', function (hooks) {
     assert.dom('[data-test-pool-notice]').includesText("now plays 'snare_2'");
     assert
       .dom('[data-test-sound-row="snare.wav"] [data-test-sound-detail]')
-      .includesText('in project as ‘snare_2’ · sound 6 · in T1');
+      .includesText('in project as ‘snare_2’ · sound 7 · in T1');
     assert
       .dom('[data-test-sound-add="snare.wav"]')
       .doesNotExist('it is in already');
@@ -142,7 +142,7 @@ module('Integration | Component | sound-browser', function (hooks) {
     await click('[data-test-track="2"] [data-test-track-select]');
     await click('[data-test-sound-use="snare.wav"]');
     assert.strictEqual(soundOf('t-snare'), 'snare_2');
-    assert.strictEqual(Object.keys(project.doc.samples).length, 7);
+    assert.strictEqual(Object.keys(project.doc.samples).length, 8);
     assert
       .dom('[data-test-sound-row="snare.wav"] [data-test-sound-detail]')
       .includesText('in T1, T2');
@@ -225,7 +225,7 @@ module('Integration | Component | sound-browser', function (hooks) {
       .dom('[data-test-sound-hear="snare.wav"]')
       .hasAria('pressed', 'false', 'a second press stops it');
     assert.false(project.canUndo);
-    assert.strictEqual(Object.keys(project.doc.samples).length, 6);
+    assert.strictEqual(Object.keys(project.doc.samples).length, 7);
 
     await click('[data-test-library-crumb="/"]');
     await click('[data-test-sound-folder="Boss DR110"]');
@@ -299,7 +299,7 @@ module('Integration | Component | sound-browser', function (hooks) {
     );
     assert.strictEqual(
       Object.keys(project.doc.samples).length,
-      6,
+      7,
       'nor join the project',
     );
   });
@@ -574,7 +574,7 @@ module('Integration | Component | sound-browser', function (hooks) {
     assert.dom('[data-test-pool-notice]').includesText('Added to My sounds');
     assert.strictEqual(
       Object.keys(project.doc.samples).length,
-      6,
+      7,
       'not in the project',
     );
     assert.false(project.canUndo);
