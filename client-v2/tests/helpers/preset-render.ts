@@ -69,3 +69,56 @@ export function difference(a: AudioBuffer, b: AudioBuffer): number {
   }
   return Math.sqrt(sum / count);
 }
+
+/** The strength of one frequency in a stretch of a render: a single discrete Fourier sum, Hann-windowed. */
+export function strengthAt(
+  buffer: AudioBuffer,
+  from: number,
+  length: number,
+  hz: number,
+): number {
+  const data = buffer.getChannelData(0);
+  const start = Math.round(from * buffer.sampleRate);
+  const count = Math.min(
+    Math.round(length * buffer.sampleRate),
+    data.length - start,
+  );
+  let re = 0;
+  let im = 0;
+  for (let i = 0; i < count; i++) {
+    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (count - 1));
+    const angle = (2 * Math.PI * hz * i) / buffer.sampleRate;
+    re += data[start + i]! * w * Math.cos(angle);
+    im -= data[start + i]! * w * Math.sin(angle);
+  }
+  return Math.hypot(re, im) / count;
+}
+
+/** The strongest frequency in a stretch, between two limits, to a tenth of a hertz at best. */
+export function strongestPartial(
+  buffer: AudioBuffer,
+  from: number,
+  length: number,
+  low: number,
+  high: number,
+): number {
+  let best = low;
+  let bestStrength = 0;
+  for (let hz = low; hz <= high; hz += 2) {
+    const strength = strengthAt(buffer, from, length, hz);
+    if (strength > bestStrength) {
+      bestStrength = strength;
+      best = hz;
+    }
+  }
+  let fine = best;
+  bestStrength = 0;
+  for (let hz = best - 2; hz <= best + 2; hz += 0.25) {
+    const strength = strengthAt(buffer, from, length, hz);
+    if (strength > bestStrength) {
+      bestStrength = strength;
+      fine = hz;
+    }
+  }
+  return fine;
+}

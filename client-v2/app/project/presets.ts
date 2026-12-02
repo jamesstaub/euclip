@@ -15,6 +15,10 @@ import {
   algorithmicTrack,
   controlPanelTrack,
 } from 'client-v2/project/ui-presets';
+import {
+  harmoniserTrack,
+  tunedSamplerTrack,
+} from 'client-v2/project/tuning-presets';
 import type { TrackDocument } from 'client-v2/project/schema';
 import {
   PRESET_GROUPS,
@@ -129,6 +133,20 @@ export const PRESETS: readonly TrackPreset[] = [
     ...PRESET_TEXTS.algorithmic,
     sounds: ['hat'],
     build: algorithmicTrack,
+  },
+  {
+    id: 'tuned-sampler',
+    group: 'tuning',
+    ...PRESET_TEXTS['tuned-sampler'],
+    sounds: ['cowbell'],
+    build: tunedSamplerTrack,
+  },
+  {
+    id: 'harmoniser',
+    group: 'tuning',
+    ...PRESET_TEXTS.harmoniser,
+    sounds: ['cowbell'],
+    build: harmoniserTrack,
   },
 ];
 

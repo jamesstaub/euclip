@@ -96,6 +96,16 @@ export const PRESET_TEXTS = {
     description:
       'Sliders that write a Euclidean pattern into the grid, and a step callback that skips and accents hits.',
   },
+  'tuned-sampler': {
+    name: 'Tuned sampler',
+    description:
+      'The cowbell played as a melody: a scale, a degree for each step and a transpose, worked out as playback speed.',
+  },
+  harmoniser: {
+    name: 'Harmoniser',
+    description:
+      'The cowbell played as chords: every step plays all the notes of a chord, over a root that follows a progression.',
+  },
 } as const satisfies Record<string, PresetText>;
 
 export type PresetId = keyof typeof PRESET_TEXTS;
