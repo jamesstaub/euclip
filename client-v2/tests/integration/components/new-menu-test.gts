@@ -114,4 +114,33 @@ module('Integration | New menu', function (hooks) {
     await click('[data-test-new-preset="synth"]');
     assert.dom('[data-test-rail-track]').exists({ count: 4 });
   });
+
+  for (const phone of [false, true]) {
+    test(`${phone ? 'phone' : 'desktop'}: with every preset in it, the menu stays in the viewport and its last row can be scrolled to`, async function (assert) {
+      view.phone = phone;
+      await render(<template><AppShell /></template>);
+      await click('[data-test-new-track-kinds]');
+      const menu = find('[data-test-new-menu]') as HTMLElement;
+      const last = find(
+        `[data-test-new-preset="${PRESETS.at(-1)!.id}"]`,
+      ) as HTMLElement;
+      last.scrollIntoView({ block: 'nearest' });
+      const box = menu.getBoundingClientRect();
+      const row = last.getBoundingClientRect();
+      assert.true(
+        box.height <= window.innerHeight,
+        'no taller than the viewport',
+      );
+      assert.true(
+        row.bottom <= box.bottom + 1,
+        'the last row is inside the menu',
+      );
+      assert.true(row.top >= box.top - 1, 'and not above it');
+      assert.strictEqual(
+        menu.querySelectorAll('[data-test-new-preset]').length,
+        PRESETS.length,
+        'every preset is in it',
+      );
+    });
+  }
 });

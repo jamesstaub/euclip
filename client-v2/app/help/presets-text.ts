@@ -51,6 +51,31 @@ export const PRESET_TEXTS = {
     name: 'Synth',
     description: 'A one-voice synth played by a step grid, with a keyboard.',
   },
+  'filter-sweep': {
+    name: 'Filter sweep',
+    description:
+      'A roll of hats through a resonant lowpass that an LFO sweeps, in time with the tempo.',
+  },
+  dirt: {
+    name: 'Dirt',
+    description:
+      'A snare through overdrive and a bitcrusher, dirtier on some steps than others.',
+  },
+  'echo-room': {
+    name: 'Echo and room',
+    description:
+      'A clap through a tempo-synced delay and a reverb, all inside the track.',
+  },
+  'wobble-bass': {
+    name: 'Wobble bass',
+    description:
+      'A synth bass with a pitch LFO of its own and a tempo-synced LFO on its cutoff.',
+  },
+  'auto-wah': {
+    name: 'Auto-wah',
+    description:
+      'A lowpass that opens as the loop gets louder: a filter moved by its own sound.',
+  },
 } as const satisfies Record<string, PresetText>;
 
 export type PresetId = keyof typeof PRESET_TEXTS;

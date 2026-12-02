@@ -3,6 +3,13 @@ import {
   newSlicedLoopTrack,
   newSynthTrack,
 } from 'client-v2/project/default-project';
+import {
+  autoWahTrack,
+  dirtTrack,
+  echoRoomTrack,
+  filterSweepTrack,
+  wobbleBassTrack,
+} from 'client-v2/project/effect-presets';
 import type { TrackDocument } from 'client-v2/project/schema';
 import {
   PRESET_GROUPS,
@@ -54,6 +61,41 @@ export const PRESETS: readonly TrackPreset[] = [
     ...PRESET_TEXTS.synth,
     sounds: [],
     build: (name = '') => newSynthTrack(name),
+  },
+  {
+    id: 'filter-sweep',
+    group: 'effects-lfo',
+    ...PRESET_TEXTS['filter-sweep'],
+    sounds: ['hat'],
+    build: filterSweepTrack,
+  },
+  {
+    id: 'dirt',
+    group: 'effects-lfo',
+    ...PRESET_TEXTS.dirt,
+    sounds: ['snare'],
+    build: dirtTrack,
+  },
+  {
+    id: 'echo-room',
+    group: 'effects-lfo',
+    ...PRESET_TEXTS['echo-room'],
+    sounds: ['clap'],
+    build: echoRoomTrack,
+  },
+  {
+    id: 'wobble-bass',
+    group: 'effects-lfo',
+    ...PRESET_TEXTS['wobble-bass'],
+    sounds: [],
+    build: wobbleBassTrack,
+  },
+  {
+    id: 'auto-wah',
+    group: 'effects-lfo',
+    ...PRESET_TEXTS['auto-wah'],
+    sounds: ['loop'],
+    build: autoWahTrack,
   },
 ];
 
