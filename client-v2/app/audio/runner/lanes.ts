@@ -187,6 +187,9 @@ export class Lanes {
         sequences: lane.sequences,
         locked: locks.filter((value) => value !== null).length,
         steps: locks.length,
+        held: locks.filter(
+          (value): value is number => typeof value === 'number',
+        ),
       },
     };
   }

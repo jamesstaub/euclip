@@ -14,6 +14,7 @@ import { tracked } from '@glimmer/tracking';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
 import Hint from 'client-v2/components/ui/hint';
 import Knob from 'client-v2/components/ui/knob';
+import { LENGTH } from 'client-v2/controls/grid-ops';
 import NumberEntry from 'client-v2/components/ui/number-entry';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import Slider from 'client-v2/components/ui/slider';
@@ -688,6 +689,86 @@ module('Integration | Component | controls', function (hooks) {
       await triggerKeyEvent(knob, 'keydown', 'Home');
       assert.strictEqual(state.value, 0);
       assert.strictEqual(getComputedStyle(find(knob)!).touchAction, 'none');
+    });
+
+    test('its marks: drawn outside the arc; a drag stops on them (not with Shift), and Page Up / Down go from one to the next', async function (assert) {
+      const state = new State();
+      state.mapping = LENGTH;
+      state.value = 12;
+      await render(
+        <template>
+          <Knob
+            @value={{state.value}}
+            @mapping={{state.mapping}}
+            @label="length"
+            @onChange={{state.change}}
+          />
+        </template>,
+      );
+      const knob = '[data-test-knob]';
+      assert.dom(`${knob} [data-test-knob-mark]`).exists({ count: 7 });
+      assert
+        .dom(`${knob} .knob__mark--major`)
+        .exists({ count: 1 }, '16 drawn longer');
+
+      // 63 values over 160px: 2.5px a value. From 12, 10px up is 16 anyway; 12.5px up would be 17
+      const down = {
+        pointerId: 1,
+        button: 0,
+        buttons: 1,
+        pointerType: 'mouse',
+        clientX: 100,
+        clientY: 300,
+      };
+      await triggerEvent(knob, 'pointerdown', down);
+      await triggerEvent(knob, 'pointermove', { ...down, clientY: 287.5 });
+      assert.strictEqual(state.value, 16, 'near 16, it stops there');
+      await triggerEvent(knob, 'pointermove', { ...down, clientY: 270 });
+      assert.strictEqual(state.value, 24, 'well past it, it goes on');
+      await triggerEvent(knob, 'pointerup', { ...down, clientY: 270 });
+
+      state.value = 16;
+      await rerender();
+      await triggerEvent(knob, 'pointerdown', down);
+      await triggerEvent(knob, 'pointermove', {
+        ...down,
+        clientY: 275,
+        shiftKey: true,
+      });
+      assert.strictEqual(state.value, 17, 'with Shift, finely past it');
+      await triggerEvent(knob, 'pointerup', { ...down, clientY: 275 });
+
+      await focus(knob);
+      await triggerKeyEvent(knob, 'keydown', 'ArrowUp');
+      assert.strictEqual(state.value, 18, 'an arrow is still one step');
+      await triggerKeyEvent(knob, 'keydown', 'PageUp');
+      assert.strictEqual(state.value, 32, 'Page Up: the next mark');
+      await triggerKeyEvent(knob, 'keydown', 'PageDown');
+      await triggerKeyEvent(knob, 'keydown', 'PageDown');
+      assert.strictEqual(state.value, 8, 'Page Down: the mark before');
+      state.value = 64;
+      await rerender();
+      await triggerKeyEvent(knob, 'keydown', 'PageUp');
+      assert.strictEqual(state.value, 64, 'none past the top: it stays');
+    });
+
+    test('values held elsewhere (its steps’ own) are marked inside the arc', async function (assert) {
+      const state = new State();
+      const held = [20, 80, 80];
+      await render(
+        <template>
+          <Knob
+            @value={{state.value}}
+            @mapping={{state.mapping}}
+            @label="level"
+            @held={{held}}
+            @onChange={{state.change}}
+          />
+        </template>,
+      );
+      const d = find('[data-test-knob-held]')!.getAttribute('d')!;
+      assert.strictEqual(d.match(/M /g)?.length, 2, 'each value once');
+      assert.dom('[data-test-knob-mark]').doesNotExist('linear: no marks');
     });
   });
 

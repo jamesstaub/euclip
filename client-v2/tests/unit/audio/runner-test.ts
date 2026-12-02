@@ -2758,6 +2758,7 @@ slider('#f', 'frequency', ${options});`;
         sequences: [],
         locked: 0,
         steps: 4,
+        held: [],
       });
       const idle = h.runner.lanes(ONE, 'beat')[0]!;
       assert.strictEqual(idle.label, 'frequency');

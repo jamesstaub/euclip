@@ -316,6 +316,12 @@ synth('#osc');
     await settled();
     assert.dom(row).hasAttribute('data-steps', 'true');
     assert.dom(`${row} [data-test-steps-badge]`).hasText('2/16 steps');
+    const held = find(`${row} [data-test-knob-held]`)?.getAttribute('d') ?? '';
+    assert.strictEqual(
+      held.match(/M /g)?.length,
+      2,
+      'the dial marks the two values the steps hold, inside its arc',
+    );
 
     await click(`${row} .popup-menu__button`);
     assert.dom('[data-test-menu-item="Reset"]').includesText('script’s value');
@@ -335,6 +341,7 @@ synth('#osc');
     await click(`${row} .popup-menu__button`);
     await click('[data-test-menu-item="Clear steps"]');
     assert.dom(`${row} [data-test-steps-badge]`).doesNotExist('cleared');
+    assert.dom(`${row} [data-test-knob-held]`).doesNotExist();
     assert.dom(row).doesNotHaveAttribute('data-steps');
     project.undo();
     await settled();

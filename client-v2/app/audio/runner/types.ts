@@ -140,6 +140,8 @@ export interface LaneInfo {
   locked: number;
   /** how many steps the sequence has */
   steps: number;
+  /** the values those steps hold, in step order (the dial marks them) */
+  held: number[];
 }
 
 /**

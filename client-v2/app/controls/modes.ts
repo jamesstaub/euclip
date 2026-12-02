@@ -100,6 +100,20 @@ export interface Mapping {
   readonly discrete: boolean;
   /** a control with the middle of its range at zero fills from the centre */
   readonly bipolar: boolean;
+  /**
+   * Values worth finding along the travel, drawn as ticks beside it (controls/marks.ts): an octave's
+   * notes, a sequence length that is a power of two.
+   */
+  readonly marks?: readonly Mark[];
+  /** a drag that comes near a mark stops on it, and Page Up / Page Down go from mark to mark */
+  readonly snap?: boolean;
+}
+
+/** A value marked along a control's travel. */
+export interface Mark {
+  value: number;
+  /** drawn longer: a C among the notes */
+  major?: boolean;
 }
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -250,6 +264,21 @@ function exponential(range: Range): Mapping {
   };
 }
 
+/** The white keys of a narrow range of notes (a C drawn longer); over a wide one, only its Cs. */
+export const NOTE_MARKS_MAX_SPAN = 36;
+const WHITE = new Set([0, 2, 4, 5, 7, 9, 11]);
+
+function noteMarks(lowest: number, highest: number): Mark[] {
+  const wide = highest - lowest > NOTE_MARKS_MAX_SPAN;
+  const marks: Mark[] = [];
+  for (let note = lowest; note <= highest; note++) {
+    const pitch = note % 12;
+    if (pitch === 0) marks.push({ value: noteToHz(note), major: !wide });
+    else if (!wide && WHITE.has(pitch)) marks.push({ value: noteToHz(note) });
+  }
+  return marks;
+}
+
 /** Whole MIDI notes: the control moves a semitone at a time, and the value is that note in Hz. */
 function note(range: Range): Mapping {
   const lowest = Math.ceil(hzToNote(Math.max(range.min, 8.18)) - 1e-9);
@@ -259,6 +288,7 @@ function note(range: Range): Mapping {
     clamp(Math.round(hzToNote(Math.max(hz, 1e-6))), lowest, highest);
   return {
     mode: 'note',
+    marks: noteMarks(lowest, highest),
     toPosition: (value) => (toNote(value) - lowest) / span,
     toValue: (position) =>
       noteToHz(lowest + Math.round(clamp01(position) * span)),

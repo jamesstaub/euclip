@@ -21,7 +21,7 @@ import {
   type GeneratorState,
   type Tool,
 } from 'client-v2/controls/generators';
-import { mapping } from 'client-v2/controls/modes';
+import { mapping, type Mapping } from 'client-v2/controls/modes';
 import { GRID_LENGTH_MAX, GRID_SWING_MAX } from 'client-v2/controls/script-api';
 
 /** What it needs of the audio service. */
@@ -45,12 +45,18 @@ export interface GridHost {
   ): void;
 }
 
-/** How many steps a grid's Length dial gives: 1 to 64. */
-export const LENGTH = mapping('stepped', {
-  min: 1,
-  max: GRID_LENGTH_MAX,
-  step: 1,
-});
+/** The lengths the Length dial marks, and stops on as it is turned: the powers of two. */
+export const LENGTH_MARKS: readonly number[] = Array.from(
+  { length: Math.floor(Math.log2(GRID_LENGTH_MAX)) + 1 },
+  (_, power) => 2 ** power,
+);
+
+/** How many steps a grid's Length dial gives: 1 to 64, any of them, stopping on 2, 4, 8, 16, 32, 64. */
+export const LENGTH: Mapping = {
+  ...mapping('stepped', { min: 1, max: GRID_LENGTH_MAX, step: 1 }),
+  marks: LENGTH_MARKS.map((value) => ({ value, major: value === 16 })),
+  snap: true,
+};
 
 /** The Swing dial runs in whole percent, 0 (straight) to 75. */
 export const SWING_PERCENT_MAX = Math.round(GRID_SWING_MAX * 100);

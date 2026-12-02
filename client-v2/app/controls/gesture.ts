@@ -34,7 +34,8 @@ export interface GestureOptions {
   axis?: () => 'x' | 'y';
   /** how far the pointer has moved along the control's axis since `from`, as a share of full travel */
   travel(event: PointerEvent, from: PointerEvent, element: Element): number;
-  onPosition(position: number): void;
+  /** the control is at a position; `fine`: Shift is held (a control that snaps to its marks does not) */
+  onPosition(position: number, fine?: boolean): void;
   /**
    * The control is also something to press (a number you click to type in): nothing moves until the
    * pointer has really set off, a mouse's included, so that a click is a click.
@@ -164,7 +165,10 @@ export class ControlGesture {
       this.#set(this.#options.positionAt(event, element));
     } else {
       const moved = this.#options.travel(event, this.#last, element);
-      this.#set(this.#position + moved * (event.shiftKey ? FINE : 1));
+      this.#set(
+        this.#position + moved * (event.shiftKey ? FINE : 1),
+        event.shiftKey,
+      );
     }
     this.#last = event;
   };
@@ -204,9 +208,9 @@ export class ControlGesture {
   /** Lets go of whatever is held. For the control's owner, when the control goes away. */
   release = (): void => this.#end();
 
-  #set(position: number): void {
+  #set(position: number, fine = false): void {
     this.#position = Math.min(1, Math.max(0, position));
-    this.#options.onPosition(this.#position);
+    this.#options.onPosition(this.#position, fine);
   }
 
   /** Everything a press needs to hear until it ends, wherever the pointer goes. */
