@@ -237,7 +237,13 @@ module('Unit | Audio | runner', function () {
         h.runner
           .allControls(PROJECT_SCOPE)
           .map((c) => `${c.group.id}.${c.label} = ${String(c.value)}`),
-        ['bus:main.master = 0.8', 'glue.threshold = -18', 'glue.ratio = 3'],
+        [
+          'bus:main.master = 0.8',
+          'glue.threshold = -18',
+          'glue.ratio = 3',
+          'bus:reverb.reverb return = 1',
+          'bus:delay.delay return = 1',
+        ],
       );
       assert.deepEqual(h.runner.stepGrids(PROJECT_SCOPE), []);
 
@@ -271,7 +277,7 @@ module('Unit | Audio | runner', function () {
       );
       assert.deepEqual(
         catalog.buses.map((bus) => bus.name),
-        ['channel'],
+        ['channel', 'reverb', 'delay'],
       );
       assert.true(
         catalog.buses[0]!.description!.includes('channel strip'),
@@ -1377,6 +1383,8 @@ slider('*', 'pan');`),
           'main level: master = 0.8',
           'main compressor: threshold = -18',
           'main compressor: ratio = 3',
+          'reverb level: reverb return = 1',
+          'delay level: delay return = 1',
         ],
       );
       assert.strictEqual(h.engine.bus('main').gain.value, 0.8);

@@ -80,15 +80,54 @@ ${controls}
 `;
 }
 
-/** The project script of a new project: one insert on the main bus, its controls, and the master level. */
+/**
+ * A track's sends to the project's shared buses (the default project's `reverb` and `delay`): a branch
+ * off the track's `#level` gain through a gain of its own, to the bus. The gain is the send amount, 0 to
+ * start with, so the bus carries nothing until a knob is turned. This is the shape the Chain pane
+ * writes for a branch (`__('#id').chain().<node>().to('bus')`), so it reads and edits it; the knobs
+ * are declared with the other controls.
+ *
+ * Not on any template: the default tracks and the presets do not have it. A send names a bus that
+ * only a project script with those buses has, and a preset must work in any project (old projects
+ * have no such buses); on the default tracks it adds two branch rows to every Signal view. A person
+ * (or a project template) pastes it in. Tests use it to show the buses work.
+ */
+export const SEND_LINES = `
+// Sends: how much of this track goes to the shared effects
+__('#level').chain().gain({ id: 'reverb-send', gain: 0 }).to('reverb');
+__('#level').chain().gain({ id: 'delay-send', gain: 0 }).to('delay');
+`;
+export const SEND_CONTROLS = `knob('#reverb-send', 'gain', { label: 'reverb' });
+knob('#delay-send', 'gain', { label: 'delay' });`;
+
+/**
+ * The project script of a new project: the main bus with its one insert, two shared effect buses, and
+ * their controls.
+ *
+ * `reverb` and `delay` are buses that carry an effect and nothing else (each effect is fully wet), and
+ * both return to `main`, so they pass through the master compressor and level with every track. A track
+ * uses one by sending part of its signal to it, a send amount per track (see `SEND_LINES`); with every
+ * send at 0 they carry silence, so a new project sounds as it did without them.
+ */
 export const DEFAULT_PROJECT_SCRIPT = `// Master: every track's \`channel\` arrives at main
 __.bus('main')
   .compressor({ id: 'glue', threshold: -18, ratio: 3 });
+
+// Shared effects: a track sends some of its sound to one by name (.to('reverb'), .to('delay'))
+__.bus('reverb')
+  .reverb({ id: 'space', seconds: 2.5, mix: 1 })
+  .to('main');
+__.bus('delay')
+  // TODO: time: '1/8d' once the library's synced delay time is in use here (0.375 s: a dotted eighth at 120 bpm)
+  .delay({ id: 'echo', time: 0.375, feedback: 0.4, mix: 1 })
+  .to('main');
 
 // Controls
 slider(__.bus('main'), 'gain', { label: 'master', default: 0.8 });
 slider('#glue', 'threshold');
 slider('#glue', 'ratio');
+slider(__.bus('reverb'), 'gain', { label: 'reverb return' });
+slider(__.bus('delay'), 'gain', { label: 'delay return' });
 `;
 
 /** A random id for a new track. Not derived from the name or position: those change. */

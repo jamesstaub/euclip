@@ -201,8 +201,8 @@ module('Integration | Component | signal chain', function (hooks) {
       meters.step(0.02);
       assert.strictEqual(
         meters.tapCount,
-        11,
-        'three tracks of three nodes, the insert, and the channel strip',
+        13,
+        'three tracks of three nodes, the insert, the two effect buses’ inserts, and the channel strip',
       );
 
       view.setRowsView('steps');
@@ -221,7 +221,7 @@ module('Integration | Component | signal chain', function (hooks) {
       roomy();
       await seen(4);
       meters.step(0.02);
-      assert.strictEqual(meters.tapCount, 11);
+      assert.strictEqual(meters.tapCount, 13);
       await setScript(KICK, (text) =>
         text.replace(
           "  .lowpass({ id: 'filter', frequency: 2000, q: 2 })\n",
@@ -232,7 +232,7 @@ module('Integration | Component | signal chain', function (hooks) {
       meters.step(0.02);
       meters.step(2);
       meters.step(0.02);
-      assert.strictEqual(meters.tapCount, 10, 'one node fewer');
+      assert.strictEqual(meters.tapCount, 12, 'one node fewer');
     });
 
     test('the channel strip meters what leaves its track, after the fader, and follows the selected track', async function (assert) {
@@ -896,7 +896,8 @@ module('Integration | Component | signal chain', function (hooks) {
         findAll('[data-test-chain-row="bus"] [data-test-chain-node]').map((n) =>
           n.getAttribute('data-test-chain-node'),
         ),
-        ['glue', 'delay'],
+        ['glue', 'delay', 'space', 'echo'],
+        'main’s row (with the one added), then the reverb and delay buses',
       );
     });
   });
@@ -965,12 +966,12 @@ module('Integration | Component | signal chain', function (hooks) {
       );
       assert.dom('[data-test-chain-send]').doesNotExist('nothing to send');
       assert.true((await why()).includes('speakers'));
-      // drums goes to main by its own .to('main')
+      // drums goes to main by its own .to('main') (as the project's reverb and delay buses do: it is the last)
       const dests = findAll(
         '[data-test-track="output"] [data-test-pane="chain"] [data-test-chain-dest="main"]',
       );
-      assert.strictEqual(dests.length, 1);
-      await click(dests[0]!);
+      assert.strictEqual(dests.length, 3);
+      await click(dests.at(-1)!);
       assert
         .dom('[data-test-chain-send-to="channel"]')
         .doesNotExist('the main output has no strip');
