@@ -95,7 +95,7 @@ The aim is to finish the instrument and to freeze what other people's projects w
 - Recording: a record button in the transport, a recordings list, and recordings in the sound browser (section 5).
 - MIDI: configuration, and MIDI learn and mapping to the UI. Clock later, if it is cheap (section 5).
 - The swing dial (section 5).
-- More New Track presets, built as the same template format that sharing will use later. **Owner's rule (2026-12-02): a track preset never needs the project script or a pool beyond the built-in sounds** (`TrackPreset` has no project-script field; a test builds and plays every preset in the default new project as it is). A track that needs project-level buses or other shared code is a project template (a starter), not a preset. So presets do not send to the default project's `reverb` and `delay` buses; a template that does is a starter.
+- [x] (done 2026-12-02: 14 presets in six groups, plus the Sends starter) More New Track presets, built as the same template format that sharing will use later. **Owner's rule (2026-12-02): a track preset never needs the project script or a pool beyond the built-in sounds** (`TrackPreset` has no project-script field; a test builds and plays every preset in the default new project as it is). A track that needs project-level buses or other shared code is a project template (a starter), not a preset. So presets do not send to the default project's `reverb` and `delay` buses; a template that does is a starter.
 - Finish the top bar and menu (section 5).
 - Audio export of the loop as a WAV, done for real with the library's offline render.
 - Freeze the decisions that projects will come to depend on:

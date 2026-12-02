@@ -1,16 +1,20 @@
 import pkg from 'cracked-up/package.json';
 import {
   DEFAULT_PROJECT_SCRIPT,
+  SEND_CONTROLS,
+  SEND_LINES,
   builtInSamples,
   newSlicedLoopTrack,
   newSynthTrack,
   samplerScript,
+  withControlValue,
   withLane,
   withPattern,
   withSound,
 } from 'client-v2/project/default-project';
 import {
   SCHEMA_VERSION,
+  controlKey,
   emptyValues,
   emptyArrangement,
   type ProjectDocument,
@@ -277,6 +281,43 @@ function effectsChain(): ProjectDocument {
   ]);
 }
 
+/**
+ * A drum track with the send idiom (a reverb and a delay send, each a knob) and how much of each it
+ * sends. The sends go to the `reverb` and `delay` buses of the project script every starter shares.
+ */
+function withSends(
+  track: TrackDocument,
+  reverb: number,
+  delay: number,
+): TrackDocument {
+  const sent = {
+    ...track,
+    script: `${track.script}${SEND_LINES}${SEND_CONTROLS}\n`,
+  };
+  return withControlValue(
+    withControlValue(sent, controlKey('#reverb-send', 'gain'), reverb),
+    controlKey('#delay-send', 'gain'),
+    delay,
+  );
+}
+
+function sends(): ProjectDocument {
+  const drums = drumMachine();
+  const amounts: Record<string, [number, number]> = {
+    't-kick': [0, 0],
+    't-snare': [0.6, 0],
+    't-hat': [0, 0.4],
+    't-clap': [0.7, 0.5],
+  };
+  return project(
+    'sends',
+    120,
+    drums.tracks.map((track) =>
+      withSends(track, ...(amounts[track.id] ?? [0, 0])),
+    ),
+  );
+}
+
 /** An empty project: no tracks, the project script's master section. */
 export function emptyProject(): ProjectDocument {
   return {
@@ -300,4 +341,5 @@ export const STARTERS: readonly Starter[] = [
   { id: 'synth-line', build: synthLine },
   { id: 'sound-rotation', build: soundRotation },
   { id: 'effects-chain', build: effectsChain },
+  { id: 'sends', build: sends },
 ];

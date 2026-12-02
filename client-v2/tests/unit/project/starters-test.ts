@@ -3,6 +3,7 @@ import { HOST_PAN_ID } from 'client-v2/audio/runner';
 import { STARTERS, emptyProject } from 'client-v2/project/starters';
 import { PROJECT_SCOPE } from 'client-v2/project/schema';
 import { STARTER_TEXTS } from 'client-v2/help/starters-text';
+import { difference } from 'client-v2/tests/helpers/preset-render';
 import {
   rms,
   startProject,
@@ -297,5 +298,62 @@ module('Unit | Starter projects', function () {
   test('the empty project has no tracks and builds', async function (assert) {
     const h = await startProject(emptyProject(), 1);
     assert.strictEqual(h.runner.error(PROJECT_SCOPE), null);
+  });
+
+  test('sends: each drum track has reverb and delay knobs; with the stored amounts it is wet, with them at 0 it is dry', async function (assert) {
+    const doc = STARTERS.find((starter) => starter.id === 'sends')!.build();
+    assert.deepEqual(
+      doc.tracks.map((t) => t.id),
+      ['t-kick', 't-snare', 't-hat', 't-clap'],
+    );
+    const h = await startProject(doc, 3);
+    for (const track of doc.tracks) {
+      assert.strictEqual(h.runner.error(track.id), null, `${track.id} runs`);
+      const labels = h.runner
+        .allControls(track.id)
+        .map((control) => control.label);
+      assert.true(labels.includes('reverb'), `${track.id} has a reverb knob`);
+      assert.true(labels.includes('delay'), `${track.id} has a delay knob`);
+    }
+    const sent = (id: string, bus: string): unknown =>
+      h.runner.allControls(id).find((control) => control.label === bus)?.value;
+    assert.strictEqual(sent('t-snare', 'reverb'), 0.6, 'stored amounts');
+    assert.strictEqual(sent('t-clap', 'delay'), 0.5);
+    assert.strictEqual(sent('t-kick', 'reverb'), 0, 'the kick stays dry');
+    const rows = h.runner.chainGraph('t-clap')!.rows;
+    assert.deepEqual(
+      rows
+        .filter((row) => row.destination.kind === 'bus')
+        .map((row) => (row.destination as { name: string }).name)
+        .sort(),
+      ['channel', 'delay', 'reverb'],
+      'the clap sends to the project’s two buses',
+    );
+
+    const wet = await h.render();
+    const dry = await (
+      await startProject(
+        {
+          ...doc,
+          tracks: doc.tracks.map((track) => ({
+            ...track,
+            values: {
+              controls: Object.fromEntries(
+                Object.entries(track.values.controls).map(([key, value]) => [
+                  key,
+                  key.endsWith('-send › gain') ? { value: 0 } : value,
+                ]),
+              ),
+            },
+          })),
+        },
+        3,
+      )
+    ).render();
+    assert.true(Math.min(rms(wet), rms(dry)) > 0.005, 'both sound');
+    assert.true(
+      difference(wet, dry) > 0.1 * rms(dry),
+      `the reverb and echoes make a different, wetter sound (${difference(wet, dry)} against ${rms(dry)})`,
+    );
   });
 });

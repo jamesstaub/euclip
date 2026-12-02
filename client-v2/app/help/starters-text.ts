@@ -47,6 +47,11 @@ export const STARTER_TEXTS = {
     description:
       'A clap through a filter, a tape delay and a reverb, with lanes that change them on single steps.',
   },
+  sends: {
+    name: 'Sends',
+    description:
+      'The drum machine with a reverb and a delay knob on each track, sending to the two shared effects of the project script.',
+  },
 } as const satisfies Record<string, StarterText>;
 
 export type StarterId = keyof typeof STARTER_TEXTS;

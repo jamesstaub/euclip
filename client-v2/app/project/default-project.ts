@@ -196,6 +196,33 @@ export function withPattern(
   }).tracks[0]!;
 }
 
+/** A track with one control's single value set, as if the person had moved it (by the operation that does). */
+export function withControlValue(
+  track: TrackDocument,
+  key: string,
+  value: number,
+): TrackDocument {
+  const doc: ProjectDocument = {
+    schemaVersion: SCHEMA_VERSION,
+    name: '',
+    bpm: 120,
+    crackedUpVersion: pkg.version,
+    script: '',
+    values: emptyValues(),
+    tracks: [track],
+    samples: {},
+    snapshots: [],
+    arrangement: emptyArrangement(),
+    midiMappings: [],
+  };
+  return applyOperation(doc, {
+    type: 'setControlValue',
+    scope: track.id,
+    key,
+    value,
+  }).tracks[0]!;
+}
+
 /**
  * A track with a control's lane set: the values steps hold of their own (null: the step follows the
  * control), and the control's single value where given. As if the person had painted them, by the

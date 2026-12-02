@@ -3,6 +3,7 @@ import { click, render, settled, triggerKeyEvent } from '@ember/test-helpers';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
 import AppShell from 'client-v2/components/app-shell';
 import { MemoryFiles, MemoryStorage } from 'client-v2/project/storage';
+import { STARTERS } from 'client-v2/project/starters';
 import { VIEW_STORAGE_KEY } from 'client-v2/services/view';
 import { TOUR_STEPS } from 'client-v2/help/tour';
 import { REFERENCE_FUNCTIONS } from 'client-v2/help/reference-data';
@@ -30,7 +31,9 @@ module('Integration | Welcome and tour', function (hooks) {
     assert.dom('[data-test-welcome]').exists();
     assert.dom('[role="dialog"]').hasAttribute('aria-modal', 'true');
     assert.dom('[data-test-welcome-tour]').isFocused();
-    assert.dom('[data-test-welcome-starter]').exists({ count: 5 });
+    assert
+      .dom('[data-test-welcome-starter]')
+      .exists({ count: STARTERS.length });
     const stored = JSON.parse(
       window.localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}',
     ) as { welcomeSeen?: boolean };
