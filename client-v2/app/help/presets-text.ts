@@ -76,6 +76,16 @@ export const PRESET_TEXTS = {
     description:
       'A lowpass that opens as the loop gets louder: a filter moved by its own sound.',
   },
+  'drum-bus': {
+    name: 'Drum bus',
+    description:
+      'Kick, snare and hat meet in a bus with a compressor and a parallel reverb; one level, mute and solo for all.',
+  },
+  'kit-chain': {
+    name: 'Kit through one chain',
+    description:
+      'Four drums on four sequences of different lengths, all through one shared filter, drive and echo.',
+  },
 } as const satisfies Record<string, PresetText>;
 
 export type PresetId = keyof typeof PRESET_TEXTS;

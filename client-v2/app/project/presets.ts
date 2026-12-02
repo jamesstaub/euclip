@@ -10,6 +10,7 @@ import {
   filterSweepTrack,
   wobbleBassTrack,
 } from 'client-v2/project/effect-presets';
+import { drumBusTrack, kitChainTrack } from 'client-v2/project/routing-presets';
 import type { TrackDocument } from 'client-v2/project/schema';
 import {
   PRESET_GROUPS,
@@ -96,6 +97,20 @@ export const PRESETS: readonly TrackPreset[] = [
     ...PRESET_TEXTS['auto-wah'],
     sounds: ['loop'],
     build: autoWahTrack,
+  },
+  {
+    id: 'drum-bus',
+    group: 'routing',
+    ...PRESET_TEXTS['drum-bus'],
+    sounds: ['kick', 'snare', 'hat'],
+    build: drumBusTrack,
+  },
+  {
+    id: 'kit-chain',
+    group: 'multi-sequencer',
+    ...PRESET_TEXTS['kit-chain'],
+    sounds: ['kick', 'snare', 'hat', 'clap'],
+    build: kitChainTrack,
   },
 ];
 
