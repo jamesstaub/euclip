@@ -177,6 +177,9 @@ const SLOP_PX = 8;
 const MARKER_ELEMENTS = 64;
 /** How many play cursors can show at once. */
 const CURSORS = 8;
+/** what the voices readout says to a screen reader (it is not live: nothing announces a change) */
+const voicesLabel = (sounding: number, most: number): string =>
+  `${sounding} of ${most} voices sounding`;
 const SLOTS = Array.from({ length: CURSORS }, (_, index) => index);
 
 function seconds(value: number | null | undefined): string {
@@ -301,6 +304,8 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
   @tracked notice: string | null = null;
   @tracked dropping = false;
   @tracked active: HandleId | null = null;
+  /** how many voices the shown sampler has sounding: set from the play cursor's frames, when it changes */
+  @tracked voices = 0;
 
   #stage: HTMLElement | null = null;
   #canvas: HTMLCanvasElement | null = null;
@@ -340,6 +345,29 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
 
   get node(): Node | undefined {
     return this.audio.sampler(this.args.scopeId, this.args.waveform.nodeId);
+  }
+
+  /** the most voices the shown sampler sounds at once, or null where it has none to count */
+  get maxVoices(): number | null {
+    void this.args.waveform.nodeId;
+    return this.node?.maxVoices ?? null;
+  }
+
+  get voicesText(): string {
+    return `${this.voices}/${this.maxVoices ?? 0}`;
+  }
+
+  get voicesDigits(): number {
+    return String(this.maxVoices ?? 0).length;
+  }
+
+  get voicesAria(): string {
+    return voicesLabel(this.voices, this.maxVoices ?? 0);
+  }
+
+  get voicesFull(): boolean {
+    const most = this.maxVoices;
+    return most !== null && this.voices >= most;
   }
 
   get sound(): WaveformView['sound'] {
@@ -864,6 +892,10 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
     if (node && this.#visible && this.ready) {
       node.playheads(this.audio.heardTime, heads);
     }
+    // (a count of the voices, read the same way, and written only when it changes)
+    const voices =
+      node && this.#visible ? node.activeVoices(this.audio.heardTime) : 0;
+    if (voices !== this.voices) this.voices = voices;
     const view = this.current;
     const width = this.width;
     for (let index = 0; index < this.#cursors.length; index++) {
@@ -877,7 +909,7 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
         if (!element.dataset['on']) element.dataset['on'] = 'true';
       }
     }
-    const sounding = heads.length > 0;
+    const sounding = heads.length > 0 || voices > 0;
     if (sounding) this.#keepCursorsUntil = performance.now() + 400;
     if (
       this.#visible &&
@@ -900,12 +932,13 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
   }
 
   /** The transport started (or stopped): look for playheads again. */
-  followPlaying = modifier<{ Args: { Positional: [playing: boolean] } }>(
-    (...args) => {
-      void args[1][0];
-      this.#watchCursors();
-    },
-  );
+  followPlaying = modifier<{
+    Args: { Positional: [playing: boolean, shown: string] };
+  }>((...args) => {
+    void args[1][0];
+    void args[1][1]; // (another sampler shown: count its voices)
+    this.#watchCursors();
+  });
 
   registerCursor = modifier((element: HTMLElement) => {
     this.#cursors.push(element);
@@ -1942,7 +1975,7 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
       {{on "dragleave" this.onDragLeave}}
       {{on "drop" this.onDrop}}
       {{this.redraw this.pictureKey}}
-      {{this.followPlaying this.audio.playing}}
+      {{this.followPlaying this.audio.playing @waveform.key}}
     >
       {{#if this.expanded}}
         {{! the tracks, down the left edge: to go on editing another track's sound, still expanded }}
@@ -2024,6 +2057,16 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
         </div>
 
         <div class="waveform__head-actions">
+          {{#if this.maxVoices}}
+            <span
+              class="waveform__voices"
+              role="img"
+              aria-label={{this.voicesAria}}
+              data-digits={{this.voicesDigits}}
+              data-full={{if this.voicesFull "true"}}
+              data-test-waveform-voices
+            >{{this.voicesText}}</span>
+          {{/if}}
           <Hint @label="About the waveform editor" data-test-waveform-hint>
             <p><span class="waveform__key waveform__key--region">S</span>
               to

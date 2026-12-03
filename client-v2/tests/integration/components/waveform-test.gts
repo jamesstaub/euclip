@@ -11,6 +11,7 @@ import {
   triggerEvent,
   triggerKeyEvent,
   waitFor,
+  waitUntil,
 } from '@ember/test-helpers';
 import { EditorView } from '@codemirror/view';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
@@ -1459,6 +1460,124 @@ module('Integration | Component | waveform', function (hooks) {
       'Escape',
     );
     assert.deepEqual(around(), before);
+  });
+
+  module('voices readout', function () {
+    const SCRIPT = `// one sampler with six voices that overlap, one with the default sixteen
+__().sampler({ id: 'six', buffer: 'kick', choke: false, voices: 6 }).to('channel');
+__().sampler({ id: 'wide', buffer: 'snare', choke: false }).to('channel');
+waveform('#six');
+waveform('#wide');
+`;
+    const READOUT = '[data-test-waveform-voices]';
+    let heard = 0;
+
+    async function open(): Promise<void> {
+      await render(<template><AppShell /></template>);
+      await click('[data-test-script-toggle]');
+      await waitFor('[data-test-footer-script] .cm-content');
+      await typeScript(() => SCRIPT);
+      await click('[data-test-script-toggle]');
+      await waitFor(`${STAGE}[data-ready]`);
+      await settled();
+      // time heard is the test's to move: an offline context stands still
+      heard = 0;
+      Object.defineProperty(audio, 'heardTime', {
+        get: () => heard,
+        configurable: true,
+      });
+    }
+
+    const text = (): string => find(READOUT)!.textContent.trim();
+    const track = (): string => project.doc.tracks[0]!.id;
+    const hit = (id: string, times: number[], more = {}): void => {
+      for (const time of times) {
+        audio.sampler(track(), id)!.trigger({ at: time, ...more });
+      }
+    };
+    const readout = async (want: string): Promise<void> => {
+      await waitUntil(() => text() === want, { timeout: 3000 }).catch(
+        () => undefined,
+      );
+    };
+
+    test('is 0 over the most at rest, and says it to a screen reader without announcing it', async function (assert) {
+      await open();
+      assert.dom(READOUT).hasText('0/6');
+      assert.dom(READOUT).hasAria('label', '0 of 6 voices sounding');
+      assert.dom(READOUT).doesNotHaveAttribute('aria-live');
+      assert.dom(READOUT).hasAttribute('role', 'img');
+      assert.dom(READOUT).doesNotHaveAttribute('title');
+    });
+
+    test('counts overlapping hits up, and back to 0 when they have ended', async function (assert) {
+      await open();
+      hit('six', [0, 0.1, 0.2]);
+      heard = 0.15;
+      await readout('2/6');
+      assert.strictEqual(text(), '2/6');
+      assert.dom(READOUT).hasAria('label', '2 of 6 voices sounding');
+      assert.dom(READOUT).doesNotHaveAttribute('data-full');
+      hit('six', [0.3, 0.31, 0.32, 0.33]);
+      heard = 0.35;
+      await readout('6/6');
+      assert.strictEqual(
+        text(),
+        '6/6',
+        'the sixth, and the seventh took the first',
+      );
+      assert.dom(READOUT).hasAttribute('data-full', 'true');
+      heard = 60;
+      await readout('0/6');
+      assert.strictEqual(text(), '0/6');
+      assert.dom(READOUT).doesNotHaveAttribute('data-full');
+    });
+
+    test('is as wide at 0/16 as at 16/16, and nothing beside it moves', async function (assert) {
+      await open();
+      await click('[data-test-waveform-tab="wide"]');
+      await waitFor('[data-test-waveform="wide"]');
+      await readout('0/16');
+      const box = (selector: string) => {
+        const rect = find(selector)!.getBoundingClientRect();
+        return [rect.left, rect.width];
+      };
+      const before = [box(READOUT), box('[data-test-waveform-expand]')];
+      assert.strictEqual(text(), '0/16');
+      hit(
+        'wide',
+        Array.from({ length: 16 }, (_, index) => index * 0.01),
+      );
+      heard = 0.2;
+      await readout('16/16');
+      assert.strictEqual(text(), '16/16');
+      assert.deepEqual(
+        [box(READOUT), box('[data-test-waveform-expand]')],
+        before,
+        'the box and the button after it are where they were',
+      );
+    });
+
+    test('follows the sampler the editor shows', async function (assert) {
+      await open();
+      hit('six', [0, 0.01, 0.02]);
+      heard = 0.1;
+      await readout('3/6');
+      assert.strictEqual(text(), '3/6');
+      await click('[data-test-waveform-tab="wide"]');
+      await waitFor('[data-test-waveform="wide"]');
+      await readout('0/16');
+      assert.strictEqual(
+        text(),
+        '0/16',
+        'the other sampler, with its own limit',
+      );
+      assert.dom(READOUT).hasAria('label', '0 of 16 voices sounding');
+      await click('[data-test-waveform-tab="six"]');
+      await waitFor('[data-test-waveform="six"]');
+      await readout('3/6');
+      assert.strictEqual(text(), '3/6');
+    });
   });
 
   module('several samplers on one track', function () {

@@ -123,6 +123,40 @@
   margin-inline-start: auto;
 }
 
+/*
+ * How many voices of the sampler are sounding, over its most: monospaced with a box as wide as its
+ * longest text, so nothing beside it moves as the number changes. Full, it is turned round (light on
+ * dark), since a further trigger then cuts a voice off.
+ */
+.waveform__voices {
+  align-self: center;
+  box-sizing: content-box;
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-7);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: end;
+  color: var(--dark-gray);
+  white-space: pre;
+  inline-size: 5ch;
+
+  &[data-digits="1"] {
+    inline-size: 3ch;
+  }
+
+  &[data-digits="3"] {
+    inline-size: 7ch;
+  }
+
+  &[data-full="true"] {
+    background: var(--near-black);
+    color: var(--yellow);
+  }
+}
+
 .waveform__select {
   flex: 0 1 auto;
   max-inline-size: 100%;
