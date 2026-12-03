@@ -11,6 +11,7 @@ export const REFERENCE_TEXT = {
     editors: 'Editors',
     sounds: 'Sounds',
     options: 'Options',
+    tuning: 'Tuning',
     basics: 'Sound basics',
   },
   controlsIntro:
@@ -31,6 +32,8 @@ export const REFERENCE_TEXT = {
   copyFailed: 'Not copied',
   /** the Copy button's accessible name, said once per example: the function is named in it */
   copyLabel: (name: string): string => `Copy the ${name} example`,
+  tuningIntro:
+    'Helpers for notes and pitch, in scope in every script. A sampler plays a note by its speed: semitonesToSpeed and speedBetween give the number.',
   basicsIntro:
     'A track script builds a chain of nodes, sends it to the track’s channel, and plays it from a sequence. The rest of the library is in its own docs.',
   docsLink: 'cracked-up documentation',

@@ -6,7 +6,10 @@ import { MemoryFiles, MemoryStorage } from 'client-v2/project/storage';
 import { STARTERS } from 'client-v2/project/starters';
 import { VIEW_STORAGE_KEY } from 'client-v2/services/view';
 import { TOUR_STEPS } from 'client-v2/help/tour';
-import { REFERENCE_FUNCTIONS } from 'client-v2/help/reference-data';
+import {
+  REFERENCE_FUNCTIONS,
+  REFERENCE_TUNING,
+} from 'client-v2/help/reference-data';
 
 module('Integration | Welcome and tour', function (hooks) {
   setupRenderingTest(hooks);
@@ -204,8 +207,11 @@ module('Integration | Script reference', function (hooks) {
     assert.dom('[data-test-reference-title]').isFocused();
     assert
       .dom('[data-test-reference-entry]')
-      .exists({ count: REFERENCE_FUNCTIONS.length });
-    assert.dom('[data-test-reference-section]').exists({ count: 5 });
+      .exists({ count: REFERENCE_FUNCTIONS.length + REFERENCE_TUNING.length });
+    assert.dom('[data-test-reference-section]').exists({ count: 6 });
+    assert
+      .dom('[data-test-reference-section="tuning"] [data-test-reference-entry]')
+      .exists({ count: REFERENCE_TUNING.length });
     assert
       .dom(
         '[data-test-reference-section="controls"] [data-test-reference-entry]',

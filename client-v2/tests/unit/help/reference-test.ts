@@ -2,11 +2,17 @@ import { module, test } from 'qunit';
 import { CONTROL_NAMES } from 'client-v2/controls/script-api';
 import { REFERENCE_TEXT } from 'client-v2/help/reference-text';
 import { compile } from 'client-v2/audio/compile';
+import { helpers } from 'cracked-up/util';
+import { PRESET_TEXTS } from 'client-v2/help/presets-text';
+import { STARTER_TEXTS } from 'client-v2/help/starters-text';
+import { TOUR_STEP_TEXTS } from 'client-v2/help/tour-text';
+import { WELCOME_TEXT } from 'client-v2/help/welcome-text';
 import {
   REFERENCE_BASICS,
   REFERENCE_FUNCTIONS,
   REFERENCE_OPTIONS,
   REFERENCE_SECTION_IDS,
+  REFERENCE_TUNING,
 } from 'client-v2/help/reference-data';
 
 module('Unit | Script reference', function () {
@@ -26,7 +32,11 @@ module('Unit | Script reference', function () {
   });
 
   test('every example is two to four lines (the basics, a template’s worth) and is valid script', function (assert) {
-    for (const entry of [...REFERENCE_FUNCTIONS, REFERENCE_BASICS]) {
+    for (const entry of [
+      ...REFERENCE_FUNCTIONS,
+      ...REFERENCE_TUNING,
+      REFERENCE_BASICS,
+    ]) {
       const lines = entry.example.split('\n').length;
       const max = entry === REFERENCE_BASICS ? 8 : 4;
       assert.true(lines <= max, `${entry.name}: ${lines} lines`);
@@ -43,7 +53,11 @@ module('Unit | Script reference', function () {
 
   test('every entry is in exactly one section, every section has a label and something in it', function (assert) {
     const ids: readonly string[] = REFERENCE_SECTION_IDS;
-    for (const entry of [...REFERENCE_FUNCTIONS, REFERENCE_BASICS]) {
+    for (const entry of [
+      ...REFERENCE_FUNCTIONS,
+      ...REFERENCE_TUNING,
+      REFERENCE_BASICS,
+    ]) {
       assert.true(
         ids.includes(entry.section),
         `${entry.name}: ${entry.section}`,
@@ -63,9 +77,11 @@ module('Unit | Script reference', function () {
       const count =
         id === 'options'
           ? REFERENCE_OPTIONS.length
-          : [...REFERENCE_FUNCTIONS, REFERENCE_BASICS].filter(
-              (entry) => entry.section === id,
-            ).length;
+          : [
+              ...REFERENCE_FUNCTIONS,
+              ...REFERENCE_TUNING,
+              REFERENCE_BASICS,
+            ].filter((entry) => entry.section === id).length;
       assert.true(count > 0, `${id} has content`);
     }
     assert.deepEqual(
@@ -86,5 +102,45 @@ module('Unit | Script reference', function () {
       ),
       ['sounds'],
     );
+  });
+  test('the tuning entries are helpers the scripts have, and their examples run', function (assert) {
+    const have = Object.keys(helpers);
+    for (const entry of REFERENCE_TUNING) {
+      assert.strictEqual(entry.section, 'tuning', entry.name);
+      assert.true(have.includes(entry.name), `${entry.name} is in scope`);
+      // (a chain of nodes is a stand-in that takes any call: the helpers themselves run for real)
+      const anything: unknown = new Proxy(function () {}, {
+        get: () => anything,
+        apply: () => anything,
+      });
+      const controls = Object.fromEntries(
+        CONTROL_NAMES.map((n) => [n, () => anything]),
+      );
+      assert.strictEqual(
+        compile(entry.example)(anything as never, controls),
+        undefined,
+        `${entry.name}: the example runs`,
+      );
+    }
+    const speed = helpers['speedBetween'] as (a: string, b: string) => number;
+    assert.strictEqual(speed('c3', 'c4'), 2, 'an octave is double speed');
+  });
+
+  test('no help text uses the old names of a bus’s calls', function (assert) {
+    const texts: string[] = [
+      ...REFERENCE_FUNCTIONS,
+      ...REFERENCE_TUNING,
+      REFERENCE_BASICS,
+    ].flatMap((e) => [e.summary, e.example, e.signature]);
+    texts.push(WELCOME_TEXT.about);
+    for (const t of Object.values(TOUR_STEP_TEXTS)) texts.push(t.body);
+    for (const t of Object.values(STARTER_TEXTS)) texts.push(t.description);
+    for (const t of Object.values(PRESET_TEXTS)) texts.push(t.description);
+    for (const text of texts) {
+      assert.false(
+        /bus\([^)]*\)\.chain\(|\.to\(null\)/.test(text),
+        text.slice(0, 40),
+      );
+    }
   });
 });

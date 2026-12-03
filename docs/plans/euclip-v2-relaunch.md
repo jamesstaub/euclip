@@ -114,7 +114,7 @@ The aim is to finish the instrument and to freeze what other people's projects w
 - Privacy-respecting usage counts and error reports, so the false doors and the crash rate can be read.
 - Read limits and robots measures for the library and audio paths (section 6), before the library is public.
 - cracked-up published to npm once stable, and installed properly in Euclip.
-- Verify the help content against the final UI: the welcome, the tour, the script reference and the starter projects. The interface is still changing, and the help text was written early.
+- [x] (done 2026-12-02: checked against the code, not memory) Verify the help content against the final UI: the welcome, the tour, the script reference and the starter projects. The tour now describes the song box, cards against blocks, dragging a card onto the timeline, the channel strip's mute and solo, the two footer tabs and the menu's MIDI; the reference gained the missing options (`unit`, `sequence`, the sampler and synced modes), a Tuning section (`noteToPitch`, `noteToFreq`, `semitonesToSpeed`, `speedToSemitones`, `speedBetween`, `scales`, `chords`), `bus.send()` and `bus.detach()`, and its examples are compiled and the tuning ones run by `tests/unit/help/reference-test.ts`; starter, preset and `?` hint texts corrected. Left for the interface to settle: `select()` has no built-in node parameter to act on yet (the reference says so). Not checked in a real browser: how the tour's longer text sits in its popover on a phone.
 - A cross-browser and device pass.
 - A performance budget, measured (section 2).
 - An accessibility pass.

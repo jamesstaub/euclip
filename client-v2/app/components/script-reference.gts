@@ -10,6 +10,7 @@ import {
   REFERENCE_BASICS,
   REFERENCE_FUNCTIONS,
   REFERENCE_OPTIONS,
+  REFERENCE_TUNING,
   REFERENCE_SECTION_IDS,
   type ReferenceEntry,
   type ReferenceOption,
@@ -142,6 +143,7 @@ export default class ScriptReference extends Component {
   controls = entriesOf('controls');
   editors = entriesOf('editors');
   sounds = entriesOf('sounds');
+  tuning = REFERENCE_TUNING;
 
   /** the section the scroll is in, marked in the row of links */
   @tracked current: ReferenceSectionId = 'controls';
@@ -341,6 +343,27 @@ export default class ScriptReference extends Component {
           >{{this.text.sections.options}}</h3>
           <p>{{this.text.optionsIntro}}</p>
           <OptionsTable @rows={{this.options}} />
+        </section>
+
+        <section
+          class="reference__section"
+          aria-labelledby="reference-tuning"
+          data-reference-section="tuning"
+          data-test-reference-section="tuning"
+        >
+          <h3
+            class="reference__heading"
+            id="reference-tuning"
+          >{{this.text.sections.tuning}}</h3>
+          <p>{{this.text.tuningIntro}}</p>
+          {{#each this.tuning key="name" as |entry|}}
+            <Entry
+              @entry={{entry}}
+              @buttonText={{this.copyText}}
+              @buttonLabel={{this.copyLabel}}
+              @onCopy={{this.copy}}
+            />
+          {{/each}}
         </section>
 
         <section

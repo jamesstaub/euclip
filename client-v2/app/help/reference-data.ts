@@ -17,6 +17,7 @@ export const REFERENCE_SECTION_IDS = [
   'editors',
   'sounds',
   'options',
+  'tuning',
   'basics',
 ] as const;
 export type ReferenceSectionId = (typeof REFERENCE_SECTION_IDS)[number];
@@ -43,8 +44,18 @@ const LABEL: ReferenceOption = {
 /** The options slider and knob share (and the Options section lists). */
 export const REFERENCE_OPTIONS: readonly ReferenceOption[] = [
   LABEL,
-  { name: 'min', type: 'number', description: 'The low end of the range.' },
-  { name: 'max', type: 'number', description: 'The high end of the range.' },
+  {
+    name: 'min',
+    type: 'number',
+    description:
+      'The low end of the range. On a control with a name, default 0.',
+  },
+  {
+    name: 'max',
+    type: 'number',
+    description:
+      'The high end of the range. On a control with a name, default 1.',
+  },
   {
     name: 'step',
     type: 'number',
@@ -59,7 +70,7 @@ export const REFERENCE_OPTIONS: readonly ReferenceOption[] = [
     name: 'mode',
     type: 'string',
     description:
-      'The unit the control starts in: for a frequency "hz", "note" or "cents"; for a level "linear" or "decibels"; for a time "seconds", "ms" or "steps".',
+      'The unit the control starts in; the person can change it from its menu. For a frequency "hz", "note" or "cents"; for a level "linear" or "decibels"; for a time "seconds", "ms" or "steps"; for a sampler’s start or end "seconds", "ms", "percent" or "slice"; for its speed "ratio", "semitones", "ratio-cents" or "sequence-sync". A delay’s time and an LFO’s rate also have "synced": a note length that follows the tempo, such as "1/8d", "1/4" or "1 bar", kept as text. A script that writes time: \'1/8d\' starts there.',
   },
   {
     name: 'glide',
@@ -73,13 +84,25 @@ export const REFERENCE_OPTIONS: readonly ReferenceOption[] = [
     description:
       'The sequence the control’s lane follows: steps can hold values of their own. true is the script’s first.',
   },
+  {
+    name: 'sequence',
+    type: 'string',
+    description:
+      'A sampler’s speed in the mode "sequence-sync": the named sequence of the script to sync to. Default: the script’s first.',
+  },
 ];
 
 const OWN_OPTIONS: readonly ReferenceOption[] = [
   {
     name: 'default',
     type: 'number',
-    description: 'With a name: the value it starts at.',
+    description: 'With a name: the value it starts at. Default: min.',
+  },
+  {
+    name: 'unit',
+    type: 'string',
+    description:
+      'With a name: its unit, one of "none", "hz", "gain", "seconds" or "ratio". Default: "none".',
   },
 ];
 
@@ -127,9 +150,10 @@ const fills = toggle('fills', { default: false });`,
     name: 'select',
     section: 'controls',
     signature: 'select(target, param, options?)',
-    summary: 'A menu for a parameter that takes one of a list of values.',
+    summary:
+      'A menu for a parameter that takes one of a list of values. None of the library’s own nodes has such a parameter yet, so there is nothing to use it on today.',
     options: [LABEL],
-    example: `select('#osc', 'shape', { label: 'wave' });`,
+    example: `select('#node', 'mode', { label: 'mode' });`,
   },
   {
     name: 'controls',
@@ -146,7 +170,7 @@ controls('#kick', ['speed', 'start']);`,
     section: 'editors',
     signature: 'stepGrid(name, options?)',
     summary:
-      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. The grid owns the pattern: it starts empty and keeps what is set in it. The step count, step length and swing written in the sequence are the defaults for its Length, Step and Swing dials. In the script swing is the library’s own option: 0.5 is straight, 0.667 a triplet feel, and a value outside 0 to 1 is an error. The Swing dial shows the amount past straight, 0 to 75%. Returns the grid: .value reads the pattern and .set(steps) writes a new one, into the sequence and into the project like a hand edit (stored, but not a step to undo), so a slider’s onChange can rewrite the pattern.',
+      'A step grid for a named sequence of this script. Put it after the __.transport.sequence call. Give the sequence a count ({ steps: 16 }) and the grid owns the pattern: it starts empty and keeps what is set in it. Give it a pattern ({ steps: [1, 0, 0, 0] }) and that is the default. The step count, step length and swing written in the sequence are the defaults for its Length, Step and Swing dials. In the script swing is the library’s own option: 0.5 is straight, 0.667 a triplet feel, and a value outside 0 to 1 is an error. The Swing dial shows the amount past straight, 0 to 75%. Returns the grid: .value reads the pattern and .set(steps) writes a new one, into the sequence and into the project like a hand edit (stored, but not a step to undo), so a slider’s onChange can rewrite the pattern.',
     options: [
       LABEL,
       {
@@ -155,8 +179,9 @@ controls('#kick', ['speed', 'start']);`,
         description: 'How its steps are drawn: "toggles".',
       },
     ],
-    example: `__.transport.sequence('steps', { steps: 16, step: '1/16', swing: 0.6 }, cb);
-stepGrid('steps');`,
+    example: `__.transport.sequence('steps', { steps: 16, step: '1/16', swing: 0.6 }, () => {});
+const grid = stepGrid('steps');
+grid.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);`,
   },
   {
     name: 'waveform',
@@ -198,6 +223,79 @@ slider('#synth', 'cutoff');`,
   },
 ];
 
+/**
+ * The tuning helpers of cracked-up, which are in scope in every script beside the controls. Keep `name`
+ * equal to the helper's name: the test checks each is one the scripts have, and runs its example.
+ */
+export const REFERENCE_TUNING: readonly ReferenceEntry[] = [
+  {
+    name: 'noteToPitch',
+    section: 'tuning',
+    signature: 'noteToPitch(name)',
+    summary:
+      "A note name as a MIDI note number: letters a to g, # or s for a sharp, b for a flat, then an optional octave (4 if left out). C4 is 60, so 'a4' is 69 and 'bb3' is 58. A name that is not one gives NaN.",
+    options: [],
+    example: `noteToPitch('c4');
+noteToPitch('bb3');`,
+  },
+  {
+    name: 'noteToFreq',
+    section: 'tuning',
+    signature: 'noteToFreq(name)',
+    summary: "A note name as a frequency in Hz. 'a4' is 440.",
+    options: [],
+    example: `__().sine({ id: 'osc', frequency: noteToFreq('a2') }).to('channel');`,
+  },
+  {
+    name: 'semitonesToSpeed',
+    section: 'tuning',
+    signature: 'semitonesToSpeed(semitones)',
+    summary:
+      'The playback speed that plays a sample some semitones higher (lower, if negative): 12 gives 2, -12 gives 0.5. Fractions work. A sampler’s speed is a ratio, so this is how a sampler plays a note.',
+    options: [],
+    example: `__('#sampler').trigger({ speed: semitonesToSpeed(7) });`,
+  },
+  {
+    name: 'speedToSemitones',
+    section: 'tuning',
+    signature: 'speedToSemitones(speed)',
+    summary:
+      'The other way round: a playback speed as semitones, with a fraction where there is one. 2 gives 12.',
+    options: [],
+    example: `speedToSemitones(1.5);`,
+  },
+  {
+    name: 'speedBetween',
+    section: 'tuning',
+    signature: 'speedBetween(from, to)',
+    summary:
+      "The speed that retunes a sample recorded at one note to another. Each end is a note name or a MIDI number. 'c3' to 'c4' gives 2.",
+    options: [],
+    example: `__('#sampler').trigger({ speed: speedBetween('c3', 'e3') });`,
+  },
+  {
+    name: 'scales',
+    section: 'tuning',
+    signature: 'scales(name)',
+    summary:
+      'The notes of a scale as semitones above its first note. Names: major, minor, wholetone, overtone, lydian, mixolydian, ionian, dorian, phrygian, locrian, aeolian (the same as minor), harmonic_minor, melodic_minor (the ascending form), major_pentatonic, minor_pentatonic, blues and chromatic.',
+    options: [],
+    example: `const notes = scales('dorian');
+__('#sampler').trigger({ speed: semitonesToSpeed(notes[2]) });`,
+  },
+  {
+    name: 'chords',
+    section: 'tuning',
+    signature: 'chords(name)',
+    summary:
+      'The notes of a chord as semitones above its root. Names: major, minor, seventh, ninth, major_seventh, minor_seventh, suspended, diminished, eleventh and thirteenth.',
+    options: [],
+    example: `chords('minor_seventh').forEach((note) => {
+  __('#sampler').trigger({ speed: semitonesToSpeed(note) });
+});`,
+  },
+];
+
 /** The little of cracked-up the templates use, in the shape of a template. */
 export const REFERENCE_BASICS: ReferenceEntry = {
   name: 'chain',
@@ -205,7 +303,7 @@ export const REFERENCE_BASICS: ReferenceEntry = {
   signature:
     "__()  .to('channel')  __.transport.sequence(name, { steps, step }, callback)",
   summary:
-    "__() starts a chain of nodes, each call adds one; .to('channel') sends the chain to the track’s channel strip; __.transport.sequence calls back on every step, and the callback triggers a node.",
+    "__() starts a chain of nodes, each call adds one; .to('channel') sends the chain to the track’s channel strip, or .to('reverb') to a bus by name (a new project has reverb and delay buses in its project script); __.transport.sequence calls back on every step, and the callback triggers a node. On a bus, bus.send() starts a chain fed a copy of the bus’s output, and bus.detach() sends the bus nowhere.",
   options: [],
   example: `__()
   .sampler({ id: 'sampler' })
