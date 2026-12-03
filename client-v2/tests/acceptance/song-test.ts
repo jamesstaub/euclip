@@ -1328,6 +1328,12 @@ const TOGGLE = '[data-test-play-song]';
 /**
  * Two snapshots (A, B, which differ in one step) and a section of two bars for each, Song on, at 480 bpm (a
  * bar is half a second). Nothing sets `arrangement.boundaryHook`: the app does not.
+ *
+ * The end of a song is `audio.stopAt(time)`, which waits on the real clock for the audio time to come. These
+ * tests run on an OfflineAudioContext, whose clock does not move until `engine.render()` has run every bar
+ * line at once, so that wait is real milliseconds of the machine against audio seconds that never pass: a
+ * slow render let the timer stop the song (and clear the position) before the test read it. Here `stopAt`
+ * only notes the time, as the unit tests of the arrangement do, and the song's end stays where it was asked for.
  */
 async function songOfTwo(owner: Owner) {
   const services = await open(owner);
@@ -1347,8 +1353,13 @@ async function songOfTwo(owner: Owner) {
   project.apply({ type: 'setSectionBars', id: one!.id, bars: 2 });
   project.apply({ type: 'setSectionBars', id: two!.id, bars: 2 });
   project.apply({ type: 'setArrangementLoop', loop: false });
+  const stops: number[] = [];
+  audio.stopAt = (time) => {
+    stops.push(time);
+    return () => undefined;
+  };
   await click(TOGGLE);
-  return { ...services, one: one!.id, two: two!.id };
+  return { ...services, one: one!.id, two: two!.id, stops };
 }
 
 module(
