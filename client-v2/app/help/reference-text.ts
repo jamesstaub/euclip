@@ -5,6 +5,9 @@ export const REFERENCE_TEXT = {
   close: 'Close',
   intro:
     'These functions are in scope in every track script and in the project script. A control exists because a script declares it.',
+  /** how to leave the code editor with the keyboard, where Tab indents */
+  editorKeys:
+    'In the code editor Tab indents. To move on with the keyboard, press Escape and then Tab (Shift+Tab to go back). Ctrl+M (Shift+Alt+M on a Mac) switches Tab between indenting and moving on.',
   navLabel: 'Sections',
   sections: {
     controls: 'Controls',

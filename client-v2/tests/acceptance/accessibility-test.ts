@@ -1,5 +1,12 @@
 import { module, test } from 'qunit';
-import { click, find, settled, visit } from '@ember/test-helpers';
+import {
+  click,
+  find,
+  settled,
+  triggerKeyEvent,
+  visit,
+} from '@ember/test-helpers';
+import { controlKey } from 'client-v2/project/schema';
 import { setupApplicationTest } from 'client-v2/tests/helpers';
 import { accessibilityProblems } from 'client-v2/tests/helpers/a11y';
 import type ViewService from 'client-v2/services/view';
@@ -116,5 +123,33 @@ module('Acceptance | Accessibility', function (hooks) {
     view.footerPane = 'sequence';
     await settled();
     assertClean(assert, 'phone, steps sheet');
+  });
+  test('focus stays on a control when the script runs again', async function (assert) {
+    const view = await open(this.owner);
+    await openFooter(view, 'sound');
+    const project = this.owner.lookup('service:project') as {
+      doc: { tracks: { id: string; script: string }[] };
+      apply: (op: unknown) => void;
+    };
+    const track = project.doc.tracks[1]!;
+    const slider = `[data-test-control="${controlKey('#filter', 'frequency')}"] [data-test-slider]`;
+    const element = find(slider) as HTMLElement;
+    element.focus();
+    await triggerKeyEvent(element, 'keydown', 'ArrowUp');
+    assert.strictEqual(document.activeElement, element, 'focused');
+
+    // the script is run again (a change of text, as a keystroke in the editor makes)
+    project.apply({
+      type: 'setScript',
+      scope: track.id,
+      script: `${track.script}\n// again`,
+    });
+    await settled();
+    assert.strictEqual(
+      document.activeElement,
+      find(slider),
+      'focus is on the same slider, still in the page',
+    );
+    assert.true(element.isConnected, 'the slider was not replaced');
   });
 });

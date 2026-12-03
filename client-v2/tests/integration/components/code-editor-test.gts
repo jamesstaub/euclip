@@ -1,5 +1,5 @@
 import { module, test } from 'qunit';
-import { render, rerender, settled } from '@ember/test-helpers';
+import { find, render, rerender, settled } from '@ember/test-helpers';
 import { tracked } from '@glimmer/tracking';
 import { EditorView } from '@codemirror/view';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
@@ -101,5 +101,33 @@ module('Integration | Component | code-editor', function (hooks) {
 
     assert.dom('.cm-editor').doesNotExist();
     assert.notOk(view.dom.isConnected, 'the CodeMirror view is gone');
+  });
+  test('Tab indents, but Escape and then Tab leaves the editor: it is not a keyboard trap', async function (assert) {
+    const state = new State();
+    await render(
+      <template>
+        <CodeEditor @doc={{state.doc}} @label="Track 1 script" />
+      </template>,
+    );
+    const content = find('.cm-content') as HTMLElement;
+    const press = (key: string, keyCode: number): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        keyCode,
+        bubbles: true,
+        cancelable: true,
+      });
+      content.dispatchEvent(event);
+      return event;
+    };
+    assert.true(
+      press('Tab', 9).defaultPrevented,
+      'Tab is the editor’s: it indents',
+    );
+    press('Escape', 27);
+    assert.false(
+      press('Tab', 9).defaultPrevented,
+      'after Escape, Tab goes to the next control',
+    );
   });
 });

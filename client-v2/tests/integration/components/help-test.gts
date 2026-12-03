@@ -206,6 +206,12 @@ module('Integration | Script reference', function (hooks) {
     assert.dom('.dialog').doesNotExist();
     assert.dom('[data-test-reference-title]').isFocused();
     assert
+      .dom('[data-test-reference-editor-keys]')
+      .includesText(
+        'Escape and then Tab',
+        'the way out of the code editor is written down',
+      );
+    assert
       .dom('[data-test-reference-entry]')
       .exists({ count: REFERENCE_FUNCTIONS.length + REFERENCE_TUNING.length });
     assert.dom('[data-test-reference-section]').exists({ count: 6 });

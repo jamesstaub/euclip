@@ -267,6 +267,10 @@ export default class ScriptReference extends Component {
         {{on "scroll" this.scrolled}}
       >
         <p class="reference__intro">{{this.text.intro}}</p>
+        <p
+          class="reference__intro"
+          data-test-reference-editor-keys
+        >{{this.text.editorKeys}}</p>
 
         <section
           class="reference__section"
