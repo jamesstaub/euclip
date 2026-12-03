@@ -119,6 +119,8 @@ The aim is to finish the instrument and to freeze what other people's projects w
 - A performance budget, measured (section 2).
 - An accessibility pass.
 - The sandbox for files opened from other people (section 6). Importing a `.euclip` file from someone else must not run its script with access to the page.
+  - 2026-12-02: import validation is in place, apart from the sandbox (which this item still needs). A document from a file or from storage is held to limits (`project/limits.ts`, `project/sanitise.ts`): numbers are clamped, long lists and texts are cut, and a file with too many tracks, snapshots, sections or samples, a huge script, odd ids or prototype keys is refused.
+  - A sound may come only from `/samples/…`, a clean library path, or a shelf key (`project/sources.ts`); any other source is left out with a message, and the runner checks again before it fetches. An embedded sound must be an audio type with an audio extension.
 
 ### Phase 3. Accounts and saving
 

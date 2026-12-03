@@ -79,6 +79,8 @@ export default class ProjectService extends Service {
   /** Whether `load` found a saved project: false on a browser's first visit. */
   restored = false;
   @tracked saveState: SaveState = 'saved';
+  /** What the last imported file was held to: sounds left out, numbers brought into range (words for the person). */
+  importNotes: string[] = [];
   @tracked private past: HistoryEntry[] = [];
   @tracked private future: ProjectDocument[] = [];
 
@@ -401,7 +403,8 @@ export default class ProjectService extends Service {
    * be opened in the sandbox instead of directly: mark the new record as foreign here.
    */
   async importFile(file: Uint8Array | string): Promise<string> {
-    const { doc, sounds } = parseEuclipFile(file);
+    const { doc, sounds, notes } = parseEuclipFile(file);
+    this.importNotes = notes;
     const keys = await shelveEmbedded(sounds, this.files);
     await this.#settle();
     return this.#addAndOpen(withShelfKeys(doc, keys));

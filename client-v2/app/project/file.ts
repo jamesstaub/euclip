@@ -21,7 +21,9 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { MAX_FILE_BYTES, newFileId } from 'client-v2/project/pool';
-import { migrateProject, type ProjectDocument } from 'client-v2/project/schema';
+import { IMPORT_TEXT } from 'client-v2/project/import-text';
+import { MAX_LABEL_CHARS } from 'client-v2/project/limits';
+import { readProject, type ProjectDocument } from 'client-v2/project/schema';
 import type { FileStorage } from 'client-v2/project/storage';
 
 export const EUCLIP_FORMAT = 'euclip-project';
@@ -39,6 +41,51 @@ export const MAX_MANIFEST_BYTES = 8 * 1024 * 1024;
 /** The most all the entries that are read may inflate to, together. */
 export const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 
+/** The audio types an embedded sound may have, and the extensions its name may end in. */
+export const SOUND_TYPES: readonly string[] = [
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/vnd.wave',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/opus',
+  'audio/flac',
+  'audio/x-flac',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/webm',
+];
+export const SOUND_EXTENSIONS: readonly string[] = [
+  'wav',
+  'mp3',
+  'ogg',
+  'oga',
+  'opus',
+  'flac',
+  'm4a',
+  'mp4',
+  'aac',
+  'webm',
+];
+
+/**
+ * Whether a file of a project may be taken in as a sound: an audio type from the list and a name that
+ * ends in an audio extension. A browser gives no type for some files it has no name for (`.flac` on some
+ * systems), so a file made without one is judged by its extension alone.
+ */
+export function isAudioFile(name: string, type: string): boolean {
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+  if (!SOUND_EXTENSIONS.includes(ext)) return false;
+  return (
+    type === '' ||
+    SOUND_TYPES.includes(type.toLowerCase().split(';')[0]!.trim())
+  );
+}
+
 export interface EmbeddedSound {
   /** the key the document's pool entry names it by, in this file */
   id: string;
@@ -47,6 +94,13 @@ export interface EmbeddedSound {
   size: number;
   added: number;
   bytes: ArrayBuffer;
+}
+
+export interface ParsedFile {
+  doc: ProjectDocument;
+  sounds: EmbeddedSound[];
+  /** what was left out or brought into range, in words for the person */
+  notes: string[];
 }
 
 /** A file that cannot be imported, with the reason in words for the person. */
@@ -166,6 +220,8 @@ export function safeEntryName(name: string): boolean {
 
 interface Manifest {
   doc: ProjectDocument;
+  /** what the person is told about what was changed or left out of the file */
+  notes: string[];
   /** each sound as the file lists it, with where its bytes are (a base64 string, or an entry path) */
   sounds: Array<Omit<EmbeddedSound, 'bytes'> & { where: string }>;
 }
@@ -195,12 +251,10 @@ function readManifest(
   if (version < versions.min || version > versions.max) {
     throw new ImportError(DAMAGED_FILE);
   }
-  const doc = migrateProject(value['project']);
-  if (!doc) {
-    throw new ImportError(
-      'The project in this file is not one this version of Euclip can open.',
-    );
-  }
+  const read = readProject(value['project']);
+  if (!read) throw new ImportError(IMPORT_TEXT.notAProject);
+  const { notes } = read;
+  const { doc } = read;
   const listed = value['sounds'];
   if (listed !== undefined && !Array.isArray(listed)) {
     throw new ImportError(DAMAGED_SOUNDS);
@@ -215,16 +269,47 @@ function readManifest(
     ) {
       throw new ImportError(DAMAGED_SOUNDS);
     }
+    const name = entry['name'].slice(0, MAX_LABEL_CHARS);
+    const type = typeof entry['type'] === 'string' ? entry['type'] : '';
     sounds.push({
       id: entry['id'],
-      name: entry['name'],
-      type: typeof entry['type'] === 'string' ? entry['type'] : '',
+      name,
+      type,
       size: typeof entry['size'] === 'number' ? entry['size'] : 0,
       added: typeof entry['added'] === 'number' ? entry['added'] : 0,
       where: entry[where],
     });
   }
-  return { doc, sounds };
+  return { doc, sounds, notes };
+}
+
+/**
+ * The manifest without the sounds that are not audio (see `isAudioFile`), and without the pool entries
+ * that named them: said in its notes. Done once each sound's place in the file has been checked.
+ */
+function leaveOutNonAudio(manifest: Manifest): Manifest {
+  const sounds = manifest.sounds.filter((sound) =>
+    isAudioFile(sound.name, sound.type),
+  );
+  if (sounds.length === manifest.sounds.length) return manifest;
+  const kept = new Set(sounds.map((sound) => sound.id));
+  const left = manifest.sounds.filter((sound) => !sounds.includes(sound));
+  const samples = Object.fromEntries(
+    Object.entries(manifest.doc.samples).filter(
+      ([, source]) =>
+        source.file === undefined ||
+        kept.has(source.file) ||
+        !left.some((sound) => sound.id === source.file),
+    ),
+  );
+  return {
+    doc: { ...manifest.doc, samples },
+    sounds,
+    notes: [
+      ...manifest.notes,
+      ...left.map((sound) => IMPORT_TEXT.fileNotAudio(sound.name)),
+    ],
+  };
 }
 
 const tooBig = (name: string): ImportError =>
@@ -237,10 +322,7 @@ const tooBig = (name: string): ImportError =>
  * inflates into a buffer of the declared size, so an entry that holds more than it declared fails
  * rather than grows; the size that came out is compared to the declared one as well.
  */
-function readArchive(bytes: Uint8Array): {
-  doc: ProjectDocument;
-  sounds: EmbeddedSound[];
-} {
+function readArchive(bytes: Uint8Array): ParsedFile {
   try {
     const declared = new Map<string, number>();
     let count = 0;
@@ -275,24 +357,27 @@ function readArchive(bytes: Uint8Array): {
     } catch {
       throw new ImportError(NOT_OURS);
     }
-    const manifest = readManifest(
+    const read = readManifest(
       value,
       { min: EUCLIP_FILE_VERSION, max: EUCLIP_FILE_VERSION },
       'path',
     );
-
-    let total = manifestSize;
-    const wanted = new Set<string>();
-    for (const sound of manifest.sounds) {
+    for (const sound of read.sounds) {
       if (!safeEntryName(sound.where) || sound.where.endsWith('/')) {
         throw new ImportError(DAMAGED_SOUNDS);
       }
-      const size = declared.get(sound.where);
-      if (size === undefined) {
+      if (!declared.has(sound.where)) {
         throw new ImportError(
           `The sound "${sound.name}" is missing from this file.`,
         );
       }
+    }
+    const manifest = leaveOutNonAudio(read);
+
+    let total = manifestSize;
+    const wanted = new Set<string>();
+    for (const sound of manifest.sounds) {
+      const size = declared.get(sound.where)!;
       if (size > MAX_FILE_BYTES) throw tooBig(sound.name);
       if (!wanted.has(sound.where)) {
         total += size;
@@ -322,7 +407,7 @@ function readArchive(bytes: Uint8Array): {
         bytes: toBuffer(entry),
       });
     }
-    return { doc: manifest.doc, sounds };
+    return { doc: manifest.doc, sounds, notes: manifest.notes };
   } catch (error) {
     if (error instanceof ImportError) throw error;
     // (fflate throws for a damaged or truncated archive, an entry it cannot inflate, or one over its size)
@@ -330,20 +415,19 @@ function readArchive(bytes: Uint8Array): {
   }
 }
 
-function readJson(text: string): {
-  doc: ProjectDocument;
-  sounds: EmbeddedSound[];
-} {
+function readJson(text: string): ParsedFile {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     throw new ImportError(NOT_OURS);
   }
-  const manifest = readManifest(
-    value,
-    { min: EUCLIP_JSON_VERSION, max: EUCLIP_JSON_VERSION },
-    'data',
+  const manifest = leaveOutNonAudio(
+    readManifest(
+      value,
+      { min: EUCLIP_JSON_VERSION, max: EUCLIP_JSON_VERSION },
+      'data',
+    ),
   );
   const sounds: EmbeddedSound[] = [];
   for (const sound of manifest.sounds) {
@@ -364,17 +448,14 @@ function readJson(text: string): {
       bytes,
     });
   }
-  return { doc: manifest.doc, sounds };
+  return { doc: manifest.doc, sounds, notes: manifest.notes };
 }
 
 /**
  * Reads and checks a file: the zip of version 2, or the JSON text (or its bytes) of version 1. Throws an
  * ImportError saying what is wrong.
  */
-export function parseEuclipFile(input: Uint8Array | string): {
-  doc: ProjectDocument;
-  sounds: EmbeddedSound[];
-} {
+export function parseEuclipFile(input: Uint8Array | string): ParsedFile {
   if (typeof input !== 'string' && isZip(input)) return readArchive(input);
   let text: string;
   try {

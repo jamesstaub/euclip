@@ -311,6 +311,11 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
       // sounds that came with the file are on the shelf now
       this.audio.shelfRevision++;
       this.#opened();
+      if (this.project.importNotes.length > 0) {
+        // (what was left out of the file is said, so the menu stays open for it)
+        this.message = this.project.importNotes.join(' ');
+        this.open = true;
+      }
     });
   };
 
