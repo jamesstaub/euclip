@@ -375,3 +375,41 @@ Not in the list given, and needed:
 - **MIDI clock.** Whether it is in Phase 1 or later.
 
 Hosting stays on Heroku, with Kamal to be looked into in Phase 3 (section 6).
+
+## 11. Stashed TODOs
+
+Set aside on 2026-12-02 to get back to the go-live list. None blocks launch unless marked. Each needs the owner's yes before it is built.
+
+Before the script API freeze (Phase 1):
+
+- [ ] Remove the deprecated cracked-up aliases `bus.chain()` and `to(null)` (now `bus.send()` and `bus.detach()`).
+- [ ] A custom `select('scale', { values: [...] })` control, so scale and chord controls show names, not numbers.
+- [ ] A sampler gets its stored sound only if the script declares `waveform()`. Decide whether that is right.
+- [ ] The `snapshot` / `onSnapshot` script API (on hold by the owner).
+
+Before deploy (Phase 2):
+
+- [ ] Bump the pinned cracked-up commit (`CRACKED_UP_REF`) in the Dockerfile and `.github/workflows/ci.yml`. Needs cracked-up pushed first. **Blocks the Docker build and CI from matching local.**
+
+Sampler (cracked-up):
+
+- [ ] Loop points apply live to sounding voices (today they are read at trigger).
+- [ ] A short declick fade on stolen and choked voices (needs a gain node per voice; changes rendered audio).
+- [ ] The waveform editor's voices readout may not update for a hit triggered while the transport is stopped.
+
+Sends and buses:
+
+- [ ] Rework sends to leave after the channel strip, so mute and solo silence them; then add reverb and delay send knobs to the default drum tracks.
+- [ ] A delay-time control in the default project script.
+- [ ] Drum bus preset: the reverb does not follow the bus level.
+
+Small UI:
+
+- [ ] Phone: the Done button's height on the MIDI map bar.
+- [ ] Synced controls: lane button hidden or disabled (hidden today).
+- [ ] Algorithmic pattern preset: the snapshot edge case (a recall does not re-run the sliders' rewrite of the grid).
+
+Tests:
+
+- [ ] Two one-off failures never reproduced: app-shell "a speed's menu has a sequence sync item"; cracked-up `test/core/display.test.ts` timing.
+- [ ] Tests that call `engine.render()` directly still read farbled buffers in Brave; only the `render()` helper copies once.
