@@ -117,6 +117,7 @@ The aim is to finish the instrument and to freeze what other people's projects w
 - [x] (done 2026-12-02: checked against the code, not memory) Verify the help content against the final UI: the welcome, the tour, the script reference and the starter projects. The tour now describes the song box, cards against blocks, dragging a card onto the timeline, the channel strip's mute and solo, the two footer tabs and the menu's MIDI; the reference gained the missing options (`unit`, `sequence`, the sampler and synced modes), a Tuning section (`noteToPitch`, `noteToFreq`, `semitonesToSpeed`, `speedToSemitones`, `speedBetween`, `scales`, `chords`), `bus.send()` and `bus.detach()`, and its examples are compiled and the tuning ones run by `tests/unit/help/reference-test.ts`; starter, preset and `?` hint texts corrected. Left for the interface to settle: `select()` has no built-in node parameter to act on yet (the reference says so). Not checked in a real browser: how the tour's longer text sits in its popover on a phone.
 - A cross-browser and device pass.
 - A performance budget, measured (section 2).
+  - 2026-12-02: measured on a desktop; the numbers and proposed budgets are in "Performance budget" below. Phone numbers are still to be taken.
 - An accessibility pass.
   - 2026-12-02: checked, not finished. axe is not installed (and is not to be added without the owner's say), so `tests/helpers/a11y.ts` checks the drawn page for names, roles and states on the wrong element, duplicate ids, dangling references and hidden elements that take focus, in the default project (Sound, Steps, Signal), the Song tab, the project and help menus, the reference, the welcome, the tour, MIDI map mode and the phone layout. Contrast is measured from the tokens in `tests/unit/contrast-test.ts`.
   - Fixed: the song position was a live region that changed every bar (now read on request, not announced); the lane bars have a range, words and Page Up/Down, Home/End; a popup menu gives focus back to its button when an item is chosen; placeholders and the error mark meet 4.5:1; the way out of the code editor (Escape, then Tab) is written in the script reference and tested.
@@ -124,6 +125,40 @@ The aim is to finish the instrument and to freeze what other people's projects w
 - The sandbox for files opened from other people (section 6). Importing a `.euclip` file from someone else must not run its script with access to the page.
   - 2026-12-02: import validation is in place, apart from the sandbox (which this item still needs). A document from a file or from storage is held to limits (`project/limits.ts`, `project/sanitise.ts`): numbers are clamped, long lists and texts are cut, and a file with too many tracks, snapshots, sections or samples, a huge script, odd ids or prototype keys is refused.
   - A sound may come only from `/samples/…`, a clean library path, or a shelf key (`project/sources.ts`); any other source is left out with a message, and the runner checks again before it fetches. An embedded sound must be an audio type with an audio extension.
+
+#### Performance budget (measured 2026-12-02)
+
+Taken on an Apple M3 Mac, Brave 158 (Chromium) headless, the production build for sizes and the development build in the test runner for timings, with an OfflineAudioContext (no sound card). **Headless desktop numbers are not phone numbers**: expect a mid-range phone to be several times slower on the main-thread rows, and nothing here says anything about audio glitches, which need a real device and a real audio context. Sizes are exact; timings are medians of 5 to 10 runs, and anything under about 5 ms is below the floor of the test harness (`settled()` alone takes 5 ms).
+
+| Measure | Today | Proposed budget |
+| --- | --- | --- |
+| First-load JS (entry + modulepreloads, 6 files) | 1204 KB raw, 355 KB gzip | 400 KB gzip |
+| First-load CSS | 120 KB raw, 21 KB gzip | 30 KB gzip |
+| Code editor (CodeMirror, 562 KB raw, 187 KB gzip, plus its node catalogue 147 KB / 36 KB) | on demand, not in first load | stays out of first load (checked) |
+| Built-in samples fetched at open (7 files) | 512 KB (loop.wav is 353 KB of it); 1.1 MB decoded at 44.1 kHz | 600 KB fetched, 2 MB decoded |
+| Boot to default project drawn and scripts run (test browser) | 93 ms (offline context, samples served locally) | 300 ms here; phone to be measured |
+| Full `runner.sync()` (every script runs again), 4 / 16 / 32 tracks | 5 / 55 / 190 ms | 16 tracks under 100 ms; 32 under 300 ms |
+| One script re-run (`run(track, true)`), 4 / 16 / 32 tracks | 1 / 4 / 8 ms | under 15 ms at 32 tracks |
+| Adding the tracks up to 16 / 32 (script run, drawn) | 115 / 290 ms in all | under 500 ms at 32 |
+| A control move to the graph and re-render, 4 / 16 / 32 tracks | 5 / 5 / 7 ms (floor 5) | under 16 ms at 32 tracks (one frame) |
+| One playhead step drawn, 4 / 32 tracks (43 step grids), 16 and 64 steps | below the 5 ms floor; 30 steps in a row take 4.6 to 5.3 ms each at both sizes | under 4 ms; to be rechecked on a phone |
+| DOM nodes, whole page: 4 / 16 / 32 tracks | 551 / 1012 / 1581 (about 35 per track; a step grid is 16 buttons) | under 2500 at 32 tracks |
+| A script run 50 to 200 times | node count and connections unchanged; a chain that changes and changes back ends with the same nodes, and disconnects at least as often as it connects | guarded by `tests/unit/audio/rerun-test.ts` |
+
+Guards: `node scripts/check-bundle-budget.mjs` after `npm run build` fails when first-load JS or CSS gzip is over budget or when CodeMirror is in the first load; `tests/unit/audio/rerun-test.ts` fails when a script re-run leaves nodes or connections behind.
+
+What the first load holds: the Ember runtime and its shared chunks (about 425 KB raw, 133 KB gzip), the app, cracked-up (about 190 KB raw by itself, with its `inspect` and `util` parts more) and acorn (136 KB raw, 37 KB gzip; the loop guard and the script reader need it on every run, so it cannot wait). Already on demand: the code editor, the synth editor, the waveform editor.
+
+Found and fine: the animation loops (meters, signal scopes, the waveform cursors) already stop when nothing is visible, the context is not running, or everything has been quiet for a second; none runs while stopped for long. A step does not draw anything for a track that is not on screen, because there is no hidden pane: every row is drawn (no virtual list), and a step moves one counter that the step grids read.
+
+Left, most valuable first (none was a cheap, clear fix, so none was changed):
+
+1. Fetch only the sounds a project uses. `loop.wav` is 353 KB, 69% of the built-in sample bytes and 62% of the decoded memory, and every project fetches and decodes it, used or not. Loading a pool sound when a script first asks for it (the pool already knows which scripts use sounds) or shipping it as mp3 (about 10x smaller) would take first open from 512 KB to roughly 160 to 200 KB. A behaviour change, so it needs the owner's say.
+2. A full `sync()` is linear and grows to 190 ms at 32 tracks (6 ms a track): it runs on undo, redo, opening a project and a snapshot recall. On a phone this may be 0.5 to 1 s of frozen page. It runs each script one after the other with a wait between; running only the tracks whose script or values changed (a comparison against what ran last) would make undo of one control cheap.
+3. Adding a track at 16 to 32 tracks costs about 18 ms a track in all (the script run, the sync that follows, the drawing); the share that is drawing was below what the harness could resolve, so this is not a measured problem, but section 2's note that most rows re-render on every revision still stands and a per-row revision would be the fix if a phone shows it.
+4. The first load is 355 KB gzip of JS, most of it the Ember runtime and the shell. `fflate` (7 KB gzip) could load on the first save or open of a file, but its callers are synchronous, so that is a small change in several places for a small gain. Not measured: what splitting the shell from the engine would do for first paint.
+
+Could not be measured here: audio glitches and dropouts (the scheduler under load with a real context), real phone CPUs and memory, the first paint on a real network, touch response while playing, and garbage-collection pauses (heap size is too coarse in the browser to read a leak from; the guard counts nodes and connections instead).
 
 ### Phase 3. Accounts and saving
 
