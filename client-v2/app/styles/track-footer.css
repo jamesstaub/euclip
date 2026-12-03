@@ -74,7 +74,7 @@
 
   &::placeholder {
     color: inherit;
-    opacity: 0.6;
+    opacity: 0.75; /* 4.5:1 and more on the light footer */
   }
 
   &:hover {

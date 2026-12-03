@@ -91,6 +91,9 @@
   --step-on: var(--light-blue);
   --step-current: #d9534f;
   --step-current-ring: var(--near-black);
+
+  /* the red behind white text (an error mark): 5.3:1, where --step-current is 4.0:1 */
+  --alert-fill: #c9302c;
   --step-line: var(--dark-gray);
 
   /* ---- type ---- */

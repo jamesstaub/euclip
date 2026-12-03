@@ -66,8 +66,9 @@ kbd {
   font-family: inherit;
 }
 
+/* (4.5:1 and more on the light fields it is used in; the dark ones set their own) */
 ::placeholder {
-  color: var(--gray);
+  color: var(--mid-gray);
 }
 
 /*

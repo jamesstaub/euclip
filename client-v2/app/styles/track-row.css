@@ -146,7 +146,7 @@
   flex: none;
   inline-size: 1.25rem;
   block-size: 1.25rem;
-  background: var(--step-current);
+  background: var(--alert-fill);
   color: var(--white);
   font-size: var(--font-size-6);
   font-weight: var(--font-weight-heavy);
