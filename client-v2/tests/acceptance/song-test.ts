@@ -907,6 +907,19 @@ module('Acceptance | Song plays through the real UI', function (hooks) {
     await click('[data-test-transport-play]');
     assert.strictEqual(stored(), a, 'A is in at the start');
     assert.dom('[data-test-song-where]').hasText('A 1/2');
+    assert
+      .dom('[data-test-song-where-label]')
+      .hasText(
+        /^Playing section A, bar 1 of 2/,
+        'a screen reader can read where it is',
+      );
+    assert.strictEqual(
+      document
+        .querySelector('[data-test-song-where], [data-test-song-where-label]')!
+        .closest('[aria-live], [role="status"], [role="alert"]'),
+      null,
+      'the position is not a live region: it changes every bar',
+    );
     await audio.engine!.render();
     await settled();
     assert.deepEqual(

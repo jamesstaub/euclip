@@ -10,7 +10,7 @@ import { waitForPromise } from '@ember/test-waiters';
 import LaneMenu from 'client-v2/components/lane-menu';
 import Hint from 'client-v2/components/ui/hint';
 import type { LaneView, StepGridView } from 'client-v2/audio/runner';
-import { ControlGesture } from 'client-v2/controls/gesture';
+import { ControlGesture, positionForKey } from 'client-v2/controls/gesture';
 import { mappingOf } from 'client-v2/controls/view';
 import cssVars from 'client-v2/modifiers/css-vars';
 import {
@@ -460,22 +460,30 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
       this.laneEditing = { key: lane.key, index };
       return;
     }
-    const step = map.keyStep * (event.shiftKey && !map.discrete ? 0.1 : 1);
-    const at = map.toPosition(lane.values[index] ?? 0);
-    const next =
-      event.key === 'ArrowUp'
-        ? at + step
-        : event.key === 'ArrowDown'
-          ? at - step
-          : null;
+    // (Left and Right moved to the next bar above: the rest are a slider's keys)
+    const next = positionForKey(
+      event,
+      map.toPosition(lane.values[index] ?? 0),
+      map,
+    );
     if (next === null) return;
     event.preventDefault();
     this.audio.setLaneValue(
       this.args.scopeId,
       lane.key,
       index,
-      map.toValue(Math.min(1, Math.max(0, next))),
+      map.toValue(next),
     );
+  };
+
+  /** A bar's range and how it is said, for a screen reader (the bar's own unit, not 0 to 100). */
+  laneMin = (lane: LaneView): number | undefined =>
+    mappingOf(lane.control)?.toValue(0);
+  laneMax = (lane: LaneView): number | undefined =>
+    mappingOf(lane.control)?.toValue(1);
+  laneText = (lane: LaneView, index: number, value: number): string => {
+    const text = mappingOf(lane.control)?.format(value) ?? String(value);
+    return lane.locked[index] ? text : `${text}, follows the control`;
   };
 
   get laneEditingText(): string {
@@ -852,7 +860,10 @@ export default class StepGridWidget extends Component<StepGridWidgetSignature> {
                 tabindex="0"
                 aria-label="{{lane.label}}, step {{plusOne index}}"
                 aria-orientation="vertical"
+                aria-valuemin={{this.laneMin lane}}
+                aria-valuemax={{this.laneMax lane}}
                 aria-valuenow={{value}}
+                aria-valuetext={{this.laneText lane index value}}
                 data-locked={{if (this.isLocked lane index) "true"}}
                 data-lane={{lane.key}}
                 data-lane-step={{index}}

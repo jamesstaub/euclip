@@ -230,13 +230,16 @@ export default class SongBox extends Component<SongBoxSignature> {
       </button>
       <div class="song-box__spot">
         {{#if this.songMode}}
-          {{! where the song is: not interactive }}
+          {{! where the song is: not interactive, and not a live region (it changes every bar while the song plays, and a screen reader must not say each one); the words for it are there to be read }}
           <span
             class="song-box__where"
-            role="status"
-            aria-label={{this.where.label}}
+            aria-hidden="true"
             data-test-song-where
           >{{this.where.text}}</span>
+          <span
+            class="sr-only"
+            data-test-song-where-label
+          >{{this.where.label}}</span>
         {{else}}
           <div
             class="song-box__stepper"

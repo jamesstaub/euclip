@@ -157,9 +157,16 @@ export default class PopupMenu extends Component<PopupMenuSignature> {
     }));
   }
 
-  select = (item: MenuItem): void => {
+  select = (item: MenuItem, event?: Event): void => {
     if (item.disabled) return;
-    if (!item.toggle) this.args.onOpenChange(false);
+    if (!item.toggle) {
+      this.args.onOpenChange(false);
+      // (the item is about to go: focus goes to the button before what the item does, which may move it on)
+      (event?.currentTarget as HTMLElement | undefined)
+        ?.closest('.popup-menu')
+        ?.querySelector<HTMLElement>('.popup-menu__button')
+        ?.focus();
+    }
     item.onSelect?.();
   };
 

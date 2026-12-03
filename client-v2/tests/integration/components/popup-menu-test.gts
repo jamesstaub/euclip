@@ -1,5 +1,5 @@
 import { module, test } from 'qunit';
-import { click, render, settled } from '@ember/test-helpers';
+import { click, render, settled, triggerKeyEvent } from '@ember/test-helpers';
 import { tracked } from '@glimmer/tracking';
 import { setupRenderingTest } from 'client-v2/tests/helpers';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
@@ -61,5 +61,64 @@ module('Integration | Component | popup menu', function (hooks) {
     );
     await click('[data-test-menu-item="Remove"]');
     assert.strictEqual(state.picked, 'remove');
+  });
+  test('the keyboard: opening puts focus in the menu, arrows move, Escape and choosing give focus back to the button', async function (assert) {
+    const state = new State();
+    state.open = false;
+    state.items = [
+      { label: 'First', onSelect: () => (state.picked = 'first') },
+      { label: 'Second', onSelect: () => (state.picked = 'second') },
+      { label: 'Third', disabled: true },
+    ];
+    const setOpen = (open: boolean): void => {
+      state.open = open;
+    };
+    await render(
+      <template>
+        <PopupMenu
+          @label="Track menu"
+          @items={{state.items}}
+          @open={{state.open}}
+          @onOpenChange={{setOpen}}
+        />
+      </template>,
+    );
+    const button = '[data-test-menu-button]';
+    assert.dom(button).hasAria('expanded', 'false').hasAria('haspopup', 'menu');
+    await click(button);
+    assert.dom(button).hasAria('expanded', 'true');
+    assert.dom('[data-test-menu-item="First"]').isFocused('the first item');
+    assert.dom('[data-test-menu]').hasAttribute('role', 'menu');
+
+    await triggerKeyEvent(
+      '[data-test-menu-item="First"]',
+      'keydown',
+      'ArrowDown',
+    );
+    assert.dom('[data-test-menu-item="Second"]').isFocused();
+    await triggerKeyEvent(
+      '[data-test-menu-item="Second"]',
+      'keydown',
+      'ArrowDown',
+    );
+    assert
+      .dom('[data-test-menu-item="First"]')
+      .isFocused('round to the first, past the one that cannot be chosen');
+    await triggerKeyEvent('[data-test-menu-item="First"]', 'keydown', 'End');
+    assert.dom('[data-test-menu-item="Second"]').isFocused('End');
+
+    await triggerKeyEvent(
+      '[data-test-menu-item="Second"]',
+      'keydown',
+      'Escape',
+    );
+    assert.dom('[data-test-menu]').doesNotExist('Escape closes it');
+    assert.dom(button).isFocused('and focus goes back to the button');
+
+    await click(button);
+    await click('[data-test-menu-item="Second"]');
+    assert.strictEqual(state.picked, 'second');
+    assert.dom('[data-test-menu]').doesNotExist();
+    assert.dom(button).isFocused('choosing an item gives focus back too');
   });
 });

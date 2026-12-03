@@ -792,6 +792,22 @@ stepGrid('ones');
       assert.strictEqual(options()?.['stepValues'], undefined);
       await triggerKeyEvent(bars[4]!, 'keydown', 'ArrowUp');
 
+      // a bar is a slider with a range and words of its own, and the slider's keys
+      const bar = bars.at(4)!;
+      const valueOf = (name: string): number => Number(bar.getAttribute(name));
+      assert.true(valueOf('aria-valuemin') < valueOf('aria-valuemax'));
+      assert.dom(bar).hasAttribute('aria-valuetext');
+      await triggerKeyEvent(bar, 'keydown', 'Home');
+      assert.strictEqual(valueOf('aria-valuenow'), valueOf('aria-valuemin'));
+      assert.dom(bar).hasAttribute('aria-valuetext', /^(?!.*follows)/);
+      await triggerKeyEvent(bar, 'keydown', 'End');
+      assert.strictEqual(valueOf('aria-valuenow'), valueOf('aria-valuemax'));
+      await triggerKeyEvent(bar, 'keydown', 'PageDown');
+      assert.true(valueOf('aria-valuenow') < valueOf('aria-valuemax'));
+      await triggerKeyEvent(bar, 'keydown', 'Delete');
+      assert.dom(bar).hasAttribute('aria-valuetext', /follows the control/);
+      await triggerKeyEvent(bar, 'keydown', 'ArrowUp'); // (holds a value again)
+
       // the track’s row draws steps only
       assert.dom('[data-test-track="1"] [data-lane-step]').doesNotExist();
       assert
