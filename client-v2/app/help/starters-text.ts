@@ -35,7 +35,7 @@ export const STARTER_TEXTS = {
   'synth-line': {
     name: 'Synth line',
     description:
-      'A bass line on a synth with a note on each step, a filter lane, and a kick.',
+      'A bass line on a synth: a pitch lane for a short melody (the steps without a pitch play the keyboard’s), a filter lane, and a kick.',
   },
   'sound-rotation': {
     name: 'Sound rotation',
@@ -45,7 +45,7 @@ export const STARTER_TEXTS = {
   'effects-chain': {
     name: 'Effects chain',
     description:
-      'A clap through a filter, a tape delay and a reverb, with lanes that change them on single steps.',
+      'A clap through a filter, a tape delay and a reverb, with lanes that change the filter and the echo on single steps, and a kick.',
   },
   sends: {
     name: 'Sends',

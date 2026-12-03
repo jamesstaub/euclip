@@ -94,7 +94,7 @@ export const PRESET_TEXTS = {
   algorithmic: {
     name: 'Algorithmic pattern',
     description:
-      'Sliders that write a Euclidean pattern into the grid, and a step callback that skips and accents hits.',
+      'Sliders and a switch that write a Euclidean pattern into the grid, and a step callback that skips and accents hits.',
   },
   'tuned-sampler': {
     name: 'Tuned sampler',

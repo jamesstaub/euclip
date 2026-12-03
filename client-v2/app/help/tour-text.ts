@@ -27,11 +27,11 @@ export const TOUR_STEP_TEXTS = {
   },
   tabs: {
     title: 'Sound and sequence',
-    body: 'The footer shows how the selected track sounds (its source and every processor, with their controls) or its sequence: its steps and lanes.',
+    body: 'The footer shows the selected track. Sound is its source and every processor, with their controls and the lane button of each. Sequence is its step grids. The channel strip beside them has gain, pan, mute and solo.',
   },
   view: {
     title: 'Sequence, Signal and Song',
-    body: 'What the stage shows. Sequence shows each track’s steps. Signal shows the chain of nodes the sound passes through. Song shows the song’s sections and snapshots. At the right is the song box: its toggle sets song mode, where Play walks the sections (a violet mark on the Song tab says it is on), and in snapshot mode its arrows step through the snapshots and its cameras save them. A snapshot recalled by hand puts you back in snapshot mode.',
+    body: 'What the stage shows. Sequence shows each track’s steps. Signal shows the chain of nodes the sound passes through. Song shows the song’s timeline above and the snapshot cards below: a card plays that snapshot by hand, a block on the timeline plays the song, and you can drag a card onto the timeline to add a block. At the right is the song box. Its toggle turns song mode on, where Play walks the blocks (a violet mark on the Song tab says it is on). In snapshot mode its arrows step through the snapshots and its two cameras save a new one or update the current one. Playing a snapshot by hand puts you back in snapshot mode.',
   },
   script: {
     title: 'The script',
@@ -39,7 +39,7 @@ export const TOUR_STEP_TEXTS = {
   },
   menu: {
     title: 'The project menu',
-    body: 'Projects, files, and Help live here: this tour again, the script reference and the welcome.',
+    body: 'Projects, files, MIDI and Help live here. Help has this tour again, the script reference and the welcome.',
   },
 } as const satisfies Record<string, TourStepText>;
 

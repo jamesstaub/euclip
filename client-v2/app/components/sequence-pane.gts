@@ -194,7 +194,8 @@ export default class SequencePane extends Component<SequencePaneSignature> {
         <Hint @label="About step grids" data-test-sequence-hint>
           <p>A grid appears for each
             <code>stepGrid('name')</code>
-            line in the script, placed after the
+            line in the script (or
+            <code>controls()</code>), placed after the
             <code>__.transport.sequence('name', …)</code>
             it belongs to.</p>
           <p>The steps written in the script are the default. A pattern edited

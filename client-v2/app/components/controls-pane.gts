@@ -140,8 +140,10 @@ export default class ControlsPane extends Component<ControlsPaneSignature> {
           <p>The controls of a source (a sampler, an oscillator, a synth) are in
             the source tab, with its editor.</p>
           <p>The number in the script is the default; what you set here is kept
-            in the project. A control’s menu (⋮) changes its unit, resets it,
-            and shows its line in the script.</p>
+            in the project. A control’s menu (⋮) changes its unit and glide,
+            resets it, shows or clears its steps, and shows its line in the
+            script. The lane button beside a control shows its steps: a step can
+            hold a value of its own, and the others follow the control.</p>
           <p><b>no id</b>: the node has no id in the script, so its values
             follow its position in the script. Give it one to keep them when the
             chain changes:

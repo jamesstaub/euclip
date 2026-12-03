@@ -223,7 +223,11 @@ export default class SourcePane extends Component<SourcePaneSignature> {
               <code>controls()</code>
               for all of it. Press Script to add them.</p>
             <p>A script with several sources can declare one for each; they are
-              listed here to choose between.</p>
+              listed here to choose between. A script can choose for you:
+              <code>waveform()</code>
+              returns the editor, and its
+              <code>.show('#hit3')</code>
+              shows that sampler’s.</p>
           </Hint>
         </p>
       {{/if}}

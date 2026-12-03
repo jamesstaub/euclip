@@ -2087,6 +2087,8 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
               zooms; drag the sound to scroll. Double-click a handle to put it
               back where the script has it. Expand gives the editor the whole
               screen.</p>
+            <p>The count in the header, such as 3/16, is the voices sounding
+              over the most the sampler allows.</p>
           </Hint>
           {{#if @waveform.line}}
             <button
