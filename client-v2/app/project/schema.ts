@@ -9,6 +9,18 @@
  */
 
 import type { MidiMapping } from 'client-v2/midi/mapping';
+import {
+  MAX_DEPTH,
+  MAX_ID_CHARS,
+  MAX_MIDI_MAPPINGS,
+  MAX_SAMPLES,
+  MAX_SCRIPT_CHARS,
+  MAX_SECTIONS,
+  MAX_SNAPSHOTS,
+  MAX_TEXT_CHARS,
+  MAX_TRACKS,
+} from 'client-v2/project/limits';
+import { sanitiseProject, isForbiddenKey } from 'client-v2/project/sanitise';
 
 /** Bumped whenever the shape below changes in a way old documents need migrating for. */
 export const SCHEMA_VERSION = 9;
@@ -205,13 +217,36 @@ export function emptyArrangement(): Arrangement {
   return { mode: 'loop', loop: true, sections: [] };
 }
 
+/** An id the app made: short, and plain characters (`t-3f9a01bc`, `snap_3`, `sec_2`). */
+const ID_PATTERN = /^[A-Za-z0-9_.:-]+$/;
+const isId = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length >= 1 &&
+  value.length <= MAX_ID_CHARS &&
+  ID_PATTERN.test(value) &&
+  !isForbiddenKey(value);
+
+/** Whether a key that must not be one, or nesting deeper than a document goes, is anywhere in a value. */
+function hasUnsafeShape(value: unknown, depth = 0): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  if (depth > MAX_DEPTH) return true;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasUnsafeShape(item, depth + 1));
+  }
+  return Object.entries(value).some(
+    ([key, item]) => isForbiddenKey(key) || hasUnsafeShape(item, depth + 1),
+  );
+}
+
 function isMidiMappings(value: unknown): value is MidiMapping[] {
   return (
     Array.isArray(value) &&
+    value.length <= MAX_MIDI_MAPPINGS &&
     value.every(
       (item: unknown) =>
         isRecord(item) &&
         typeof item['target'] === 'string' &&
+        item['target'].length <= MAX_TEXT_CHARS &&
         isRecord(item['source']) &&
         (item['source']['kind'] === 'cc' ||
           item['source']['kind'] === 'note' ||
@@ -228,11 +263,12 @@ function isArrangement(value: unknown): value is Arrangement {
     (value['mode'] === 'loop' || value['mode'] === 'song') &&
     typeof value['loop'] === 'boolean' &&
     Array.isArray(value['sections']) &&
+    value['sections'].length <= MAX_SECTIONS &&
     value['sections'].every(
       (sec: unknown) =>
         isRecord(sec) &&
-        typeof sec['id'] === 'string' &&
-        typeof sec['snapshotId'] === 'string' &&
+        isId(sec['id']) &&
+        isId(sec['snapshotId']) &&
         typeof sec['bars'] === 'number' &&
         Number.isInteger(sec['bars']) &&
         sec['bars'] >= 1 &&
@@ -287,39 +323,51 @@ export function isProjectDocument(value: unknown): value is ProjectDocument {
   if (value['schemaVersion'] !== SCHEMA_VERSION) return false;
   if (
     typeof value['name'] !== 'string' ||
-    typeof value['script'] !== 'string'
+    typeof value['script'] !== 'string' ||
+    value['script'].length > MAX_SCRIPT_CHARS
   ) {
     return false;
   }
+  if (hasUnsafeShape(value)) return false;
   if (typeof value['bpm'] !== 'number' || !Number.isFinite(value['bpm'])) {
     return false;
   }
   if (!isValues(value['values']) || !isRecord(value['samples'])) return false;
-  if (!Array.isArray(value['tracks'])) return false;
+  if (Object.keys(value['samples']).length > MAX_SAMPLES) return false;
+  if (!Array.isArray(value['tracks']) || value['tracks'].length > MAX_TRACKS) {
+    return false;
+  }
   if (!isArrangement(value['arrangement'])) return false;
   if (!isMidiMappings(value['midiMappings'])) return false;
   if (
     !Array.isArray(value['snapshots']) ||
+    value['snapshots'].length > MAX_SNAPSHOTS ||
     !value['snapshots'].every(
       (snap: unknown) =>
         isRecord(snap) &&
-        typeof snap['id'] === 'string' &&
+        isId(snap['id']) &&
         typeof snap['name'] === 'string' &&
-        typeof snap['scope'] === 'string' &&
+        isId(snap['scope']) &&
         typeof snap['createdAt'] === 'string' &&
         isRecord(snap['values']),
     )
   ) {
     return false;
   }
+  const trackIds = new Set<unknown>();
   return value['tracks'].every(
     (track: unknown) =>
       isRecord(track) &&
-      typeof track['id'] === 'string' &&
+      isId(track['id']) &&
+      !trackIds.has(track['id']) &&
+      !!trackIds.add(track['id']) &&
       typeof track['name'] === 'string' &&
       typeof track['script'] === 'string' &&
+      track['script'].length <= MAX_SCRIPT_CHARS &&
       typeof track['level'] === 'number' &&
+      Number.isFinite(track['level']) &&
       typeof track['pan'] === 'number' &&
+      Number.isFinite(track['pan']) &&
       (track['mute'] === undefined || typeof track['mute'] === 'boolean') &&
       (track['solo'] === undefined || typeof track['solo'] === 'boolean') &&
       isValues(track['values']),
@@ -395,6 +443,18 @@ const V2_TO_OUT = ".to('out')";
  *   8 -> 9   The document holds `midiMappings`: none.
  */
 export function migrateProject(value: unknown): ProjectDocument | null {
+  return readProject(value)?.doc ?? null;
+}
+
+/**
+ * `migrateProject`, and what was changed on the way in: a document is held to the limits of limits.ts
+ * and the places a sound may come from (sources.ts), by sanitise.ts. `notes` say so in words for the
+ * person (the sounds that were left out, numbers brought into range); empty for a document as the app
+ * writes it.
+ */
+export function readProject(
+  value: unknown,
+): { doc: ProjectDocument; notes: string[] } | null {
   if (!isRecord(value)) return null;
   let doc: Record<string, unknown> = value;
   if (doc['schemaVersion'] === 1) {
@@ -481,5 +541,5 @@ export function migrateProject(value: unknown): ProjectDocument | null {
   if (doc['schemaVersion'] === 8) {
     doc = { ...doc, schemaVersion: 9, midiMappings: [] };
   }
-  return isProjectDocument(doc) ? doc : null;
+  return isProjectDocument(doc) ? sanitiseProject(doc) : null;
 }

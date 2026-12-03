@@ -9,6 +9,7 @@ import { normalizeSlices } from 'cracked-up/util';
 import { BUFFER_OPTION } from 'client-v2/controls/declarations';
 import { sameValue } from 'client-v2/project/operations';
 import { sourceId } from 'client-v2/project/pool';
+import { fetchableUrl } from 'client-v2/project/sources';
 import { type ProjectDocument } from 'client-v2/project/schema';
 import { ownNodes } from 'client-v2/audio/runner/access';
 import type { RunnerContext } from 'client-v2/audio/runner/context';
@@ -79,10 +80,10 @@ export class SoundLibrary {
           );
           this.#reading.add(reading);
         } else {
-          const url =
-            source.library !== undefined
-              ? this.ctx.host.libraryUrl?.(source.library)
-              : source.url;
+          // (only an address the document is allowed to name: project/sources.ts)
+          const url = fetchableUrl(source, (path) =>
+            this.ctx.host.libraryUrl?.(path),
+          );
           if (url !== undefined)
             this.ctx.engine.buffers.load(url, { key: name });
         }
@@ -130,10 +131,9 @@ export class SoundLibrary {
         if (source.file !== undefined) {
           bytes = (await this.ctx.host.readFile?.(source.file)) ?? null;
         } else {
-          const url =
-            source.library !== undefined
-              ? this.ctx.host.libraryUrl?.(source.library)
-              : source.url;
+          const url = fetchableUrl(source, (path) =>
+            this.ctx.host.libraryUrl?.(path),
+          );
           const response = url === undefined ? null : await fetch(url);
           bytes = response?.ok ? await response.arrayBuffer() : null;
         }

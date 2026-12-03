@@ -22,6 +22,7 @@ import type {
 import { sameSource, type MidiMapping } from 'client-v2/midi/mapping';
 import { BUFFER_OPTION } from 'client-v2/controls/declarations';
 import { renameInScript } from 'client-v2/project/pool';
+import { BPM_MAX, BPM_MIN } from 'client-v2/project/limits';
 import { PROJECT_SCOPE } from 'client-v2/project/schema';
 
 export type Operation =
@@ -98,8 +99,7 @@ export type Operation =
 
 export type OperationType = Operation['type'];
 
-export const BPM_MIN = 1;
-export const BPM_MAX = 500;
+export { BPM_MIN, BPM_MAX };
 
 function withValues(
   doc: ProjectDocument,
