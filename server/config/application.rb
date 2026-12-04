@@ -1,5 +1,6 @@
 require_relative "boot"
 require_relative '../lib/middleware/snake_case_parameters'
+require_relative '../lib/middleware/static_caching'
 
 require "rails"
 # Pick the frameworks you want:

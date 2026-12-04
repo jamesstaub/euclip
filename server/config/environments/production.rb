@@ -23,6 +23,16 @@ Rails.application.configure do
   # Apache or NGINX already handles this.
   config.public_file_server.enabled = ENV["RAILS_SERVE_STATIC_FILES"].present?
 
+  # The client (public/) is served by this app. Fingerprinted files are cached for a year, index.html and
+  # other unversioned files are revalidated with an ETag (lib/middleware/static_caching.rb). Static serves
+  # the .br / .gz files the client build writes next to each text file, when the browser accepts them.
+  # Rack::Deflater gzips what has no precompressed copy (HTML for deep links, the JSON API); it skips
+  # audio, images and fonts, which are already compressed or gain little.
+  config.middleware.insert_before 0, Rack::Deflater,
+    include: %w[text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml]
+  config.middleware.insert_after Rack::Deflater, Rack::ConditionalGet
+  config.middleware.insert_after Rack::ConditionalGet, StaticCaching
+
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
