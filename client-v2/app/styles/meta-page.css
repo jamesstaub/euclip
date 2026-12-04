@@ -1,0 +1,152 @@
+/*
+ * The pages around the app (About, Tutorial; components/meta-page.gts). The app's body does not scroll,
+ * so the page scrolls inside itself. One column, about 40rem wide, in the app's dark colours and tokens.
+ */
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--safe-left) var(--safe-right);
+  background: var(--surface-app) var(--dark-gray);
+  color: var(--text-on-dark);
+}
+
+.meta__bar {
+  flex: none;
+  padding-block-start: var(--safe-top);
+  border-block-end: var(--border-row);
+  background: var(--near-black);
+}
+
+.meta__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  inline-size: min(40rem, 100%);
+  margin-inline: auto;
+  padding: var(--space-1) var(--space-3);
+}
+
+.meta__pages {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.meta__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-min);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  /* the page that is open */
+  &[aria-current="page"] {
+    color: var(--accent);
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+.meta__main {
+  flex: 1 0 auto;
+  padding: var(--space-4) var(--space-3)
+    calc(var(--space-5) + var(--safe-bottom));
+}
+
+.meta__article {
+  inline-size: min(40rem, 100%);
+  margin-inline: auto;
+  overflow-wrap: break-word;
+
+  & > * + * {
+    margin-block-start: var(--space-3);
+  }
+
+  & a {
+    color: var(--accent);
+  }
+
+  & code {
+    color: var(--light-blue);
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+}
+
+.meta__title {
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-title);
+}
+
+.meta__lead {
+  font-size: var(--font-size-4);
+  line-height: var(--line-height-copy);
+}
+
+.meta__section {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width-1) solid var(--mid-gray);
+
+  & > * + * {
+    margin-block-start: var(--space-2);
+  }
+
+  & h2 {
+    font-size: var(--font-size-4);
+    line-height: var(--line-height-title);
+  }
+}
+
+.meta__eyebrow {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-medium);
+}
+
+.meta__links {
+  list-style: none;
+
+  & li {
+    padding-block: var(--space-1);
+  }
+}
+
+.meta__example {
+  margin: var(--space-3) 0 0;
+
+  & figcaption {
+    color: var(--text-muted);
+    font-size: var(--font-size-6);
+  }
+
+  & pre {
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2) var(--space-3);
+    overflow-x: auto;
+    border-inline-start: var(--border-width-3) solid var(--accent);
+    background: var(--surface-inset-strong);
+    font-size: var(--font-size-6);
+    line-height: var(--line-height-copy);
+  }
+}
+
+@media (width >= 48rem) {
+  .meta__title {
+    font-size: var(--font-size-2);
+  }
+
+  .meta__main {
+    padding-block-start: var(--space-5);
+  }
+}

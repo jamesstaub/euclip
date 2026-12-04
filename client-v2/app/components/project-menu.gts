@@ -15,6 +15,8 @@ import {
   exportFileName,
 } from 'client-v2/project/file';
 import { PROJECT_SCOPE } from 'client-v2/project/schema';
+import { LinkTo } from '@ember/routing';
+import { META_TEXT } from 'client-v2/help/meta-text';
 import { WELCOME_TEXT } from 'client-v2/help/welcome-text';
 import { REFERENCE_TEXT } from 'client-v2/help/reference-text';
 import { TOUR_TEXT } from 'client-v2/help/tour-text';
@@ -78,6 +80,7 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
     tour: TOUR_TEXT.menuItem,
     reference: REFERENCE_TEXT.menuItem,
   };
+  metaText = META_TEXT;
   starters = STARTERS;
   text = STARTERS_TEXT;
   starterName = (id: keyof typeof STARTER_TEXTS): string =>
@@ -503,6 +506,15 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
               data-test-help-welcome
               {{on "click" this.showWelcome}}
             >{{this.helpText.welcomeItem}}</button>
+            <LinkTo
+              @route="about"
+              class="menu__item"
+              target="_blank"
+              rel="noopener"
+              data-test-help-about
+              {{on "click" this.close}}
+            >{{this.metaText.aboutItem}}<span class="sr-only">
+                {{this.metaText.newTab}}</span></LinkTo>
           {{else if (is this.panel "new")}}
             <button
               type="button"

@@ -7,5 +7,6 @@ export default class Router extends EmberRouter {
 }
 
 Router.map(function () {
-  // Add route declarations here
+  // The app is the index route (the whole app is one page); the rest are pages around it.
+  this.route('about');
 });

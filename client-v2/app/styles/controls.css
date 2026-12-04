@@ -389,6 +389,7 @@ button.number-entry:disabled {
   color: var(--text-on-dark);
   font-size: var(--font-size-6);
   text-align: start;
+  text-decoration: none; /* (a link that is a menu item) */
   white-space: nowrap;
 
   /* one of a set of choices: a square that is filled when it is the chosen one */
