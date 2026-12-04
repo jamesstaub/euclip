@@ -10,7 +10,7 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends git ca-cert
 # INTERIM, until cracked-up is published to npm: client-v2 depends on "file:../../cracked-up", a sibling
 # of the repo, which the build context cannot see. Clone it at a pinned ref beside the app and build it.
 ARG CRACKED_UP_REPO=https://github.com/jamesstaub/cracked-up.git
-ARG CRACKED_UP_REF=bd3129c2e4cfd27629d188c988b8250e312baea3
+ARG CRACKED_UP_REF=695124d9a4ea98686bdd2d3ca47d8c2e19302483
 WORKDIR /src
 RUN git init cracked-up && cd cracked-up \
  && git remote add origin "$CRACKED_UP_REPO" \
