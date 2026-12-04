@@ -15,6 +15,7 @@ import type { ScriptError } from 'client-v2/audio/runner';
 import type { LineProblem } from 'client-v2/modifiers/mount-editor';
 import type { DeclarationWarning } from 'client-v2/controls/declarations';
 import { PROJECT_SCOPE, type TrackDocument } from 'client-v2/project/schema';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type AudioService from 'client-v2/services/audio';
 import type ProjectService from 'client-v2/services/project';
 import type ViewService from 'client-v2/services/view';
@@ -133,6 +134,18 @@ export default class TrackFooter extends Component<TrackFooterSignature> {
 
   get scriptLabel(): string {
     return this.args.track ? `${this.name} script` : 'Project script';
+  }
+
+  /** The script is shown to be read, not changed: its project is from a file and has not been trusted. */
+  get readOnly(): boolean {
+    return this.audio.scriptsHeld;
+  }
+
+  /** The editor's name: it says when the text cannot be changed. */
+  get editorLabel(): string {
+    return this.readOnly
+      ? TRUST_TEXT.readOnlyLabel(this.scriptLabel)
+      : this.scriptLabel;
   }
 
   /** The Script button's name; it says so when the script has an error, which nothing else shows. */
@@ -346,7 +359,8 @@ export default class TrackFooter extends Component<TrackFooterSignature> {
               class="code-editor--fill"
               @doc={{@script}}
               @onChange={{@onScriptChange}}
-              @label={{this.scriptLabel}}
+              @label={{this.editorLabel}}
+              @readOnly={{this.readOnly}}
               @error={{this.error}}
               @problems={{this.problems}}
               @reveal={{this.reveal}}

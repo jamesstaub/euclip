@@ -312,7 +312,8 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
       this.audio.shelfRevision++;
       this.#opened();
       if (this.project.importNotes.length > 0) {
-        // (what was left out of the file is said, so the menu stays open for it)
+        // (what was left out of the file is said, so the menu stays open for it; the trust bar shows it too,
+        // for when the menu is closed)
         this.message = this.project.importNotes.join(' ');
         this.open = true;
       }

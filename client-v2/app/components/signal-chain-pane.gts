@@ -6,6 +6,7 @@ import { service } from '@ember/service';
 import { modifier } from 'ember-modifier';
 import Icon, { type IconName } from 'client-v2/components/icon';
 import Hint from 'client-v2/components/ui/hint';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type { TOC } from '@ember/component/template-only';
 import {
   nameOf,
@@ -1638,8 +1639,11 @@ export default class SignalChainPane extends Component<SignalChainPaneSignature>
             </ol>
           </div>
         {{else}}
-          <p class="pane-empty" data-test-pane-empty>This script has made
-            nothing to draw yet.</p>
+          <p class="pane-empty" data-test-pane-empty>{{if
+              this.audio.scriptsHeld
+              TRUST_TEXT.empty
+              "This script has made nothing to draw yet."
+            }}</p>
         {{/each}}
       </div>
 

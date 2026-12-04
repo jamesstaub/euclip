@@ -10,6 +10,7 @@ import {
   type ControlGroup,
   type ControlView,
 } from 'client-v2/audio/runner';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type AudioService from 'client-v2/services/audio';
 import type ViewService from 'client-v2/services/view';
 
@@ -204,8 +205,11 @@ export default class ControlsPane extends Component<ControlsPaneSignature> {
           {{/each}}
         </div>
       {{else}}
-        <p class="pane-empty" data-test-pane-empty>This script declares no
-          controls.</p>
+        <p class="pane-empty" data-test-pane-empty>{{if
+            this.audio.scriptsHeld
+            TRUST_TEXT.empty
+            "This script declares no controls."
+          }}</p>
       {{/each}}
     </section>
   </template>

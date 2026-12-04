@@ -27,6 +27,8 @@ export interface MountEditorSignature {
       reveal?: { line: number; token: number } | null;
       /** the line the person's cursor has moved to */
       onCursor?: (line: number) => void;
+      /** the text can be read and selected but not changed (a project's script before it is trusted) */
+      readOnly?: boolean;
     };
   };
 }
@@ -48,6 +50,8 @@ export default class MountEditor extends Modifier<MountEditorSignature> {
   #shownProblems = '[]';
   #reveal: { line: number; token: number } | null = null;
   #revealed = 0;
+  #readOnly = false;
+  #shownReadOnly = false;
 
   constructor(owner: Owner, args: ArgsFor<MountEditorSignature>) {
     super(owner, args);
@@ -63,6 +67,7 @@ export default class MountEditor extends Modifier<MountEditorSignature> {
       problems,
       reveal,
       onCursor,
+      readOnly,
     }: MountEditorSignature['Args']['Named'],
   ): void {
     this.#doc = doc;
@@ -71,6 +76,7 @@ export default class MountEditor extends Modifier<MountEditorSignature> {
     this.#error = error ?? null;
     this.#problems = problems ?? [];
     this.#reveal = reveal ?? null;
+    this.#readOnly = readOnly ?? false;
 
     if (this.#editor) {
       // text the host changed (the same script edited elsewhere); the user's own edits already match
@@ -88,18 +94,24 @@ export default class MountEditor extends Modifier<MountEditorSignature> {
         doc: this.#doc,
         catalog,
         theme: 'dark',
+        readOnly: this.#readOnly,
         // the footer's status strip says the message; the editor only marks the line
         errorPanel: false,
         ariaLabel: label ?? 'Code',
         onChange: (value) => this.#onChange?.(value),
         onCursor: (cursor) => this.#onCursor?.(cursor.line),
       });
+      this.#shownReadOnly = this.#readOnly;
       element.dataset['editorReady'] = 'true';
       this.#sync();
     });
   }
 
   #sync(): void {
+    if (this.#editor && this.#readOnly !== this.#shownReadOnly) {
+      this.#shownReadOnly = this.#readOnly;
+      this.#editor.setReadOnly(this.#readOnly);
+    }
     this.#showError();
     this.#showProblems();
     this.#goToLine();

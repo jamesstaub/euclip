@@ -14,6 +14,7 @@ import {
   RECORD_TIME_LABEL,
 } from 'client-v2/audio/recording/strings';
 import { PLAY_LABEL, loadingSoundsLabel } from 'client-v2/audio/sounds-strings';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type AudioService from 'client-v2/services/audio';
 import type MidiClockService from 'client-v2/services/midi-clock';
 import type MidiMapService from 'client-v2/services/midi-map';
@@ -76,10 +77,21 @@ export default class Transport extends Component<TransportSignature> {
 
   /** Sounds are on their way: Play (and Record) wait. Known at once; `loadingShown` is what is drawn, a moment later. */
   get loading(): boolean {
-    return !this.audio.canStart;
+    return this.audio.soundsLoading;
+  }
+
+  /** The project came from a file and has not been trusted: Play cannot start it (see AudioService.canStart). */
+  get held(): boolean {
+    return this.audio.scriptsHeld;
+  }
+
+  /** Play does nothing now, and says why in its name. */
+  get playBlocked(): boolean {
+    return this.held || this.loading;
   }
 
   get playLabel(): string {
+    if (this.held) return TRUST_TEXT.playLabel;
     return this.loading
       ? loadingSoundsLabel(
           this.audio.soundsTotal - this.audio.soundsPending,
@@ -102,6 +114,7 @@ export default class Transport extends Component<TransportSignature> {
   get recordDisabled(): boolean {
     return (
       !this.recorder.canRecord ||
+      this.held ||
       (this.loading && this.recorder.state === 'idle' && !this.audio.playing)
     );
   }
@@ -157,14 +170,15 @@ export default class Transport extends Component<TransportSignature> {
         role="group"
         aria-label="Play, stop and record"
         data-loading={{if this.audio.loadingShown "true"}}
+        data-held={{if this.held "true"}}
         data-test-transport-deck
       >
         <button
           type="button"
           class="icon-btn transport__btn"
           aria-label={{this.playLabel}}
-          title={{if this.loading this.playLabel}}
-          aria-disabled={{if this.loading "true"}}
+          title={{if this.playBlocked this.playLabel}}
+          aria-disabled={{if this.playBlocked "true"}}
           aria-pressed={{if this.audio.playing "true" "false"}}
           data-midi-learning={{if this.learnPlay "true"}}
           data-midi-target={{this.playTarget}}

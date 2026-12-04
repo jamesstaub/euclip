@@ -20,6 +20,8 @@ export interface CodeEditorSignature {
     reveal?: { line: number; token: number } | null;
     /** the line the person's cursor has moved to */
     onCursor?: (line: number) => void;
+    /** the text can be read, selected and copied, not changed */
+    readOnly?: boolean;
   };
 }
 
@@ -41,6 +43,7 @@ const CodeEditor: TOC<CodeEditorSignature> = <template>
       problems=@problems
       reveal=@reveal
       onCursor=@onCursor
+      readOnly=@readOnly
     }}
   ></div>
 </template>;

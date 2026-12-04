@@ -6,6 +6,7 @@ import { service } from '@ember/service';
 import { SNAPSHOT_STRINGS } from 'client-v2/components/snapshots-strings';
 import SignalChainPane from 'client-v2/components/signal-chain-pane';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type { StepGridView } from 'client-v2/audio/runner';
 import { stepGridWidget } from 'client-v2/controls/registry';
 import type { TrackDocument } from 'client-v2/project/schema';
@@ -205,8 +206,11 @@ export default class TrackRow extends Component<TrackRowSignature> {
                 <Grid @scopeId={{@track.id}} @control={{grid}} />
               </div>
             {{else}}
-              <p class="track__no-grid" data-test-no-step-grid>No step grid
-                declared</p>
+              <p class="track__no-grid" data-test-no-step-grid>{{if
+                  this.audio.scriptsHeld
+                  TRUST_TEXT.rowEmpty
+                  "No step grid declared"
+                }}</p>
             {{/each}}
           {{/if}}
         </div>

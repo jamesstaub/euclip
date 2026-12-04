@@ -1,0 +1,64 @@
+/*
+ * The bar under the project bar while a project from a file has not been trusted (components/trust-bar.gts).
+ * A dark panel with a yellow rule: calm, not an alarm. It is in the header's flow, and it has the same height
+ * whatever the project does; only trusting removes it.
+ */
+
+.trust-bar {
+  container: trust-bar / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: var(--border-accent);
+  background: var(--near-black);
+  color: var(--text-on-dark);
+  font-size: var(--font-size-6);
+  line-height: var(--line-height-copy);
+}
+
+.trust-bar__text {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.trust-bar__title {
+  display: inline;
+  margin: 0;
+  margin-inline-end: var(--space-2);
+  font-size: inherit;
+  font-weight: var(--font-weight-bold);
+  color: var(--yellow);
+}
+
+.trust-bar__body,
+.trust-bar__notes {
+  display: inline;
+  margin: 0;
+}
+
+.trust-bar__notes {
+  display: block;
+  color: var(--text-muted);
+}
+
+.trust-bar__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* a narrow bar: the words over the two buttons, which share the width */
+@container trust-bar (max-width: 40rem) {
+  .trust-bar {
+    flex-direction: column;
+    align-items: stretch;
+    font-size: var(--font-size-7);
+  }
+
+  .trust-bar__actions > .btn {
+    flex: 1 1 0;
+    white-space: normal;
+  }
+}

@@ -8,6 +8,7 @@ import onOutside from 'client-v2/modifiers/on-outside';
 import Icon from 'client-v2/components/icon';
 import ProjectMenu from 'client-v2/components/project-menu';
 import Transport from 'client-v2/components/transport';
+import TrustBar from 'client-v2/components/trust-bar';
 import { PRESET_GROUP_TITLES, PRESETS_TEXT } from 'client-v2/help/presets-text';
 import { presetGroups } from 'client-v2/project/presets';
 import type ProjectService from 'client-v2/services/project';
@@ -211,6 +212,10 @@ export default class AppHeader extends Component<AppHeaderSignature> {
           </div>
         </div>
       </div>
+
+      {{#unless this.project.trusted}}
+        <TrustBar />
+      {{/unless}}
     </header>
   </template>
 }

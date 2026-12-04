@@ -141,6 +141,17 @@
   }
 }
 
+/*
+ * The project is from a file and not trusted: Play (aria-disabled, its name says why) is dimmed and still,
+ * and Record is disabled. Nothing moves; the trust bar under the project bar says what to do.
+ */
+.transport__deck[data-held="true"] {
+  & [data-test-transport-play][aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
 /* A phone: the buttons are touch targets whatever the pointer, and the row is still one row at 320px. */
 @container project-bar (width < 30rem) {
   .transport {

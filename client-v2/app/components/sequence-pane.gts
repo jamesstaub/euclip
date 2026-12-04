@@ -2,6 +2,7 @@ import Component from '@glimmer/component';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type { StepGridView } from 'client-v2/audio/runner';
 import { stepGridWidget } from 'client-v2/controls/registry';
 import Icon from 'client-v2/components/icon';
@@ -309,8 +310,11 @@ export default class SequencePane extends Component<SequencePaneSignature> {
           </Grid>
         </div>
       {{else}}
-        <p class="pane-empty" data-test-pane-empty>This script declares no step
-          grid.</p>
+        <p class="pane-empty" data-test-pane-empty>{{if
+            this.audio.scriptsHeld
+            TRUST_TEXT.empty
+            "This script declares no step grid."
+          }}</p>
       {{/each}}
     </section>
   </template>

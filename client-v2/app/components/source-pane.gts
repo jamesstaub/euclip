@@ -4,6 +4,7 @@ import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { waitForPromise } from '@ember/test-waiters';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type { ComponentLike } from '@glint/template';
 import SourceControls from 'client-v2/components/source-controls';
 import Hint from 'client-v2/components/ui/hint';
@@ -213,7 +214,11 @@ export default class SourcePane extends Component<SourcePaneSignature> {
         </div>
       {{else}}
         <p class="pane-empty" data-test-pane-empty>
-          <span>This script declares no source.</span>
+          <span>{{if
+              this.audio.scriptsHeld
+              TRUST_TEXT.empty
+              "This script declares no source."
+            }}</span>
           <Hint @label="About the source pane" data-test-source-hint>
             <p>One line in the script, placed after the chain, shows a sampler’s
               sound here with its start, end, loop points and slices:

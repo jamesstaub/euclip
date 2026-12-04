@@ -1,5 +1,6 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
+import { TRUST_TEXT } from 'client-v2/project/trust-text';
 import type { TOC } from '@ember/component/template-only';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
@@ -271,6 +272,10 @@ export default class ScriptReference extends Component {
           class="reference__intro"
           data-test-reference-editor-keys
         >{{this.text.editorKeys}}</p>
+        <p
+          class="reference__intro"
+          data-test-reference-trust
+        >{{TRUST_TEXT.referenceLine}}</p>
 
         <section
           class="reference__section"
