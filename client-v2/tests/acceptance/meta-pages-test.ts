@@ -10,6 +10,7 @@ import {
 import { setupApplicationTest } from 'client-v2/tests/helpers';
 import { accessibilityProblems } from 'client-v2/tests/helpers/a11y';
 import { ABOUT_TEXT, REPO_ISSUES_URL } from 'client-v2/utils/about-text';
+import { TUTORIAL_TEXT } from 'client-v2/utils/tutorial-text';
 import { META_TEXT } from 'client-v2/help/meta-text';
 
 /** The words of the page as a person reads them (the page's own `main`). */
@@ -17,7 +18,7 @@ function pageText(): string {
   return find('[data-test-meta]')?.textContent ?? '';
 }
 
-module('Acceptance | About', function (hooks) {
+module('Acceptance | About and Tutorial', function (hooks) {
   setupApplicationTest(hooks);
 
   test('/about renders by itself: no app, no audio engine, no project loaded', async function (assert) {
@@ -38,9 +39,35 @@ module('Acceptance | About', function (hooks) {
     }
   });
 
-  test('the way back to the app', async function (assert) {
+  test('/tutorial renders its steps, each with a heading and, where there is one, its script', async function (assert) {
+    await visit('/tutorial');
+    assert.strictEqual(currentURL(), '/tutorial');
+    assert.dom('[data-test-meta-title]').hasText(TUTORIAL_TEXT.title);
+    assert.strictEqual(document.title, `${TUTORIAL_TEXT.title} | Euclip`);
+    assert.dom('[data-test-app-shell]').doesNotExist();
+    assert
+      .dom('[data-test-tutorial-step]')
+      .exists({ count: TUTORIAL_TEXT.steps.length });
+    assert.true(TUTORIAL_TEXT.steps.length >= 6, 'six or more steps');
+    assert.true(TUTORIAL_TEXT.steps.length <= 8, 'eight or fewer');
+    for (const step of TUTORIAL_TEXT.steps) {
+      if (!step.example) continue;
+      assert
+        .dom(`[data-test-tutorial-step="${step.id}"] pre`)
+        .hasText(step.example.code);
+    }
+    assert.dom('[data-test-tutorial-next]').exists();
+  });
+
+  test('the way back, and the links between the pages', async function (assert) {
     await visit('/about');
-    assert.dom('[data-test-meta-about]').doesNotExist();
+    await click('[data-test-meta-tutorial]');
+    assert.strictEqual(currentURL(), '/tutorial');
+    assert.dom('[data-test-meta-tutorial]').hasAria('current', 'page');
+    assert.dom('[data-test-meta-about]').doesNotHaveAttribute('aria-current');
+    await click('[data-test-meta-about]');
+    assert.strictEqual(currentURL(), '/about');
+
     await click('[data-test-meta-back]');
     assert.strictEqual(currentURL(), '/');
     assert.dom('[data-test-meta]').doesNotExist();
@@ -48,13 +75,14 @@ module('Acceptance | About', function (hooks) {
     assert.dom('[data-test-track]').exists({ count: 4 });
   });
 
-  test('the Help menu links to the page, in a new tab', async function (assert) {
+  test('the Help menu links to both pages, in a new tab', async function (assert) {
     await visit('/');
     this.owner.lookup('service:view').phone = false;
     await click('[data-test-project-menu-button]');
     await click('[data-test-help]');
     for (const [name, text, route] of [
       ['about', META_TEXT.aboutItem, 'about'],
+      ['tutorial', META_TEXT.tutorialItem, 'tutorial'],
     ] as const) {
       const link = find(`[data-test-help-${name}]`) as HTMLAnchorElement;
       assert.dom(link).hasText(`${text} ${META_TEXT.newTab}`);
@@ -70,8 +98,8 @@ module('Acceptance | About', function (hooks) {
     assert.dom('[data-test-project-panel]').doesNotExist('the menu closes');
   });
 
-  test('the accessibility check is clean', async function (assert) {
-    for (const url of ['/about']) {
+  test('the accessibility check is clean on both pages', async function (assert) {
+    for (const url of ['/about', '/tutorial']) {
       await visit(url);
       assert.deepEqual(accessibilityProblems(), [], url);
       assert.dom('nav[aria-label]').exists({ count: 1 });
@@ -85,8 +113,8 @@ module('Acceptance | About', function (hooks) {
     }
   });
 
-  test('the page has no email address or an @ in it', async function (assert) {
-    for (const url of ['/about']) {
+  test('neither page has an email address or an @ in it', async function (assert) {
+    for (const url of ['/about', '/tutorial']) {
       await visit(url);
       const text = pageText();
       assert.false(text.includes('@'), `${url}: no @`);
@@ -115,8 +143,8 @@ module('Acceptance | About', function (hooks) {
       assert.true(a.textContent?.includes(META_TEXT.newTab));
     }
   });
-  test('the page fits 320px wide with no sideways page scroll, in type of 16px and a short line', async function (assert) {
-    for (const url of ['/about']) {
+  test('both pages fit 320px wide with no sideways page scroll, in type of 16px and a short line', async function (assert) {
+    for (const url of ['/about', '/tutorial']) {
       await visit(url);
       const page = find('[data-test-meta]') as HTMLElement;
       page.style.inlineSize = '320px';

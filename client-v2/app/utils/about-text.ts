@@ -27,6 +27,8 @@ export interface AboutText {
   title: string;
   intro: string;
   sections: readonly AboutSection[];
+  tutorialPointer: string;
+  tutorialLink: string;
 }
 
 export const ABOUT_TEXT: AboutText = {
@@ -88,4 +90,7 @@ export const ABOUT_TEXT: AboutText = {
       links: [{ label: 'Euclip issues on GitHub', url: REPO_ISSUES_URL }],
     },
   ],
+  tutorialPointer:
+    'New here? The tutorial goes from a first beat to a small song.',
+  tutorialLink: 'Read the tutorial',
 };

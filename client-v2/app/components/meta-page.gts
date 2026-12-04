@@ -15,7 +15,7 @@ export interface MetaPageSignature {
 }
 
 /**
- * The frame of the pages around the app (About): a bar with the way back to the app and the
+ * The frame of the pages around the app (About, Tutorial): a bar with the way back to the app and the
  * other pages, and a main region holding one article. It scrolls by itself (the app's body does not).
  */
 export default class MetaPage extends Component<MetaPageSignature> {
@@ -36,6 +36,24 @@ export default class MetaPage extends Component<MetaPageSignature> {
             <span aria-hidden="true">←</span>
             {{this.text.backToApp}}
           </LinkTo>
+          <ul class="meta__pages" aria-label={{this.text.pagesLabel}}>
+            <li>
+              <LinkTo
+                @route="about"
+                class="meta__link"
+                aria-current={{this.current "about"}}
+                data-test-meta-about
+              >{{this.text.about}}</LinkTo>
+            </li>
+            <li>
+              <LinkTo
+                @route="tutorial"
+                class="meta__link"
+                aria-current={{this.current "tutorial"}}
+                data-test-meta-tutorial
+              >{{this.text.tutorial}}</LinkTo>
+            </li>
+          </ul>
         </nav>
       </header>
       <main class="meta__main" id="meta-main">

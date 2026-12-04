@@ -515,6 +515,15 @@ export default class ProjectMenu extends Component<ProjectMenuSignature> {
               {{on "click" this.close}}
             >{{this.metaText.aboutItem}}<span class="sr-only">
                 {{this.metaText.newTab}}</span></LinkTo>
+            <LinkTo
+              @route="tutorial"
+              class="menu__item"
+              target="_blank"
+              rel="noopener"
+              data-test-help-tutorial
+              {{on "click" this.close}}
+            >{{this.metaText.tutorialItem}}<span class="sr-only">
+                {{this.metaText.newTab}}</span></LinkTo>
           {{else if (is this.panel "new")}}
             <button
               type="button"

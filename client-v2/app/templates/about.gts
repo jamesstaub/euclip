@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only';
+import { LinkTo } from '@ember/routing';
 import MetaLink from 'client-v2/components/meta-link';
 import MetaPage from 'client-v2/components/meta-page';
 import type { AboutText } from 'client-v2/utils/about-text';
@@ -7,6 +8,10 @@ const About: TOC<{ Args: { model: AboutText } }> = <template>
   <MetaPage @title={{@model.title}}>
     <h1 class="meta__title" data-test-meta-title>{{@model.title}}</h1>
     <p class="meta__lead">{{@model.intro}}</p>
+    <p data-test-about-tutorial>
+      {{@model.tutorialPointer}}
+      <LinkTo @route="tutorial">{{@model.tutorialLink}}</LinkTo>.
+    </p>
     {{#each @model.sections as |block|}}
       <section
         class="meta__section"
