@@ -262,7 +262,7 @@ module('Unit | Service | midi-map', function (hooks) {
     const choices = ['soft', 'hard', 'fold'];
     let value = 'soft';
     const key = controlKey('#c', 'shape');
-    // (no node of the library has a choice parameter: a stand-in control is what the script would declare)
+    // (a stand-in control with three choices; the sampler’s fadeShape has two)
     const fake = {
       key,
       label: 'shape',

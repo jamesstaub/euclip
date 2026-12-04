@@ -62,6 +62,9 @@ export const MODE_LABELS: Readonly<Record<ModeName, string>> = {
   synced: 'Synced (note length)',
 };
 
+/** What a synced parameter's value is: a length in seconds, in milliseconds (a poll's interval), or one cycle of a rate. */
+export type SyncAs = 'seconds' | 'ms' | 'period';
+
 /** What a mode needs to know about the parameter, and about what is live around it. */
 export interface Range {
   min: number;
@@ -91,7 +94,7 @@ export interface Range {
   /** the parameter takes a note length that follows the tempo (cracked-up's `sync: true`) */
   sync?: boolean;
   /** with `sync`: the length is the value in seconds, or one cycle of a rate in Hz (`period`) */
-  syncAs?: 'seconds' | 'period';
+  syncAs?: SyncAs;
 }
 
 export interface Mapping {
@@ -714,9 +717,7 @@ export const NOTE_LENGTHS: readonly string[] = [
  * The note lengths in the order a control travels them: shortest first for a time, so turning up is
  * longer; longest first for an LFO's rate (`syncAs: 'period'`), so turning up is faster.
  */
-export function syncedLengths(
-  syncAs?: 'seconds' | 'period',
-): readonly string[] {
+export function syncedLengths(syncAs?: SyncAs): readonly string[] {
   return syncAs === 'period' ? [...NOTE_LENGTHS].reverse() : NOTE_LENGTHS;
 }
 
@@ -768,15 +769,12 @@ function synced(range: Range): Mapping {
 }
 
 /** The position in a synced control's list of a note length (the nearest listed one for any other text: the first). */
-export function lengthIndex(
-  length: string,
-  syncAs?: 'seconds' | 'period',
-): number {
+export function lengthIndex(length: string, syncAs?: SyncAs): number {
   return Math.max(0, syncedLengths(syncAs).indexOf(length));
 }
 
 /** The note length at a position in a synced control's list. */
-export function lengthAt(index: number, syncAs?: 'seconds' | 'period'): string {
+export function lengthAt(index: number, syncAs?: SyncAs): string {
   const list = syncedLengths(syncAs);
   return list[clamp(Math.round(index), 0, list.length - 1)]!;
 }
@@ -785,9 +783,11 @@ export function lengthAt(index: number, syncAs?: 'seconds' | 'period'): string {
 export function nearestLength(
   value: number,
   seconds: (length: string) => number,
-  syncAs?: 'seconds' | 'period',
+  syncAs?: SyncAs,
 ): string {
-  const wanted = Math.log(Math.max(value, 1e-9));
+  const wanted = Math.log(
+    Math.max(syncAs === 'ms' ? value / 1000 : value, 1e-9),
+  );
   const of = (length: string): number => {
     const lasts = Math.max(seconds(length), 1e-9);
     return Math.log(syncAs === 'period' ? 1 / lasts : lasts);
@@ -954,6 +954,9 @@ export function familyOf(meta: NumberMeta): Family {
   }
 }
 
+/** A time parameter that never goes past this many seconds starts in milliseconds. */
+export const SHORT_TIME = 0.5;
+
 /** The mode a control starts in, from the parameter's own metadata. */
 export function defaultMode(meta: NumberMeta): ModeName {
   switch (familyOf(meta)) {
@@ -961,9 +964,11 @@ export function defaultMode(meta: NumberMeta): ModeName {
       return 'hz';
     case 'level':
       return 'linear';
-    case 'time':
     case 'place':
       return 'seconds';
+    case 'time':
+      // a short time (a fade of a few milliseconds, up to half a second) reads as ms, not 0.002 s
+      return meta.max <= SHORT_TIME ? 'ms' : 'seconds';
     case 'speed':
       return 'ratio';
     case 'plain':

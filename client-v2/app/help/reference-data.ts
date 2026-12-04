@@ -151,9 +151,9 @@ const fills = toggle('fills', { default: false });`,
     section: 'controls',
     signature: 'select(target, param, options?)',
     summary:
-      'A menu for a parameter that takes one of a list of values. None of the library’s own nodes has such a parameter yet, so there is nothing to use it on today.',
+      'A menu for a parameter that takes one of a list of values, such as the sampler’s fadeShape (linear or hann).',
     options: [LABEL],
-    example: `select('#node', 'mode', { label: 'mode' });`,
+    example: `select('#sampler', 'fadeShape', { label: 'fade curve' });`,
   },
   {
     name: 'controls',

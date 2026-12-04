@@ -70,8 +70,7 @@ module('Unit | Track presets | UI and code', function () {
       'snare',
       'a label on the waveform editor',
     );
-    // (a `select` needs a parameter that takes one of a list of names; no built-in node has one, so
-    // the preset has no `select` line)
+    // (the preset has no `select` line: only the sampler's fadeShape is a choice, and this one is not about fades)
 
     // the lane is heard: without its steps every hit is at speed 1
     const heard = await renderTrack(track, 4);

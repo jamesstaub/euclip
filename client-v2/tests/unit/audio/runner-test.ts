@@ -681,6 +681,9 @@ __.transport.sequence('steps', { steps: 4 }, () => {});`),
           '#s › loopEnd:slider',
           '#s › reverse:toggle',
           '#s › slice:slider',
+          '#s › fadeIn:slider',
+          '#s › fadeOut:slider',
+          '#s › fadeShape:select',
           '#s › gain:slider',
         ],
         'the kind that suits each parameter, keyed by the node',
@@ -701,7 +704,7 @@ __.transport.sequence('steps', { steps: 4 }, () => {});`),
         h.runner
           .warnings(ONE)[0]!
           .message.includes(
-            'has no parameter "tempo". It has: speed, start, end, loop, loopStart, loopEnd, reverse, slice, gain',
+            'has no parameter "tempo". It has: speed, start, end, loop, loopStart, loopEnd, reverse, slice, fadeIn, fadeOut, fadeShape, gain',
           ),
         h.runner.warnings(ONE)[0]!.message,
       );
@@ -736,6 +739,9 @@ __.transport.sequence('steps', { steps: 4 }, () => {});`),
               'loopEnd',
               'reverse',
               'slice',
+              'fadeIn',
+              'fadeOut',
+              'fadeShape',
               'gain',
             ],
           ],
@@ -765,7 +771,7 @@ __.transport.sequence('steps', { steps: 4 }, () => {});`),
       // the same nodes however they are found: the stored value follows the node, not the selector
       await h.setScript(ONE, `${CHAIN}controls('*');`);
       assert.strictEqual(paramOf(h, ONE, 'f', 'frequency').value, 500);
-      assert.strictEqual(h.runner.allControls(ONE).length, 12);
+      assert.strictEqual(h.runner.allControls(ONE).length, 15);
       await h.setScript(ONE, `${CHAIN}slider('#f', 'frequency');`);
       assert.strictEqual(control(h, ONE, '#f › frequency').value, 500);
 
@@ -1000,6 +1006,26 @@ __('*').set({ pan: 1 });`),
         'fold',
         'kept through a run',
       );
+    });
+
+    test('the sampler’s own choice parameter (fadeShape) has a select, and its fades start in milliseconds', async function (assert) {
+      const h = await startProject(
+        oneTrack(
+          `${CHAIN}select('#s', 'fadeShape');\ncontrols('#s', ['fadeIn']);`,
+        ),
+      );
+      const shape = control(h, ONE, '#s › fadeShape');
+      assert.strictEqual(shape.kind, 'select');
+      assert.deepEqual(shape.meta, {
+        kind: 'choice',
+        choices: ['linear', 'hann'],
+      });
+      assert.strictEqual(shape.value, 'linear');
+      move(h, ONE, '#s › fadeShape', 'hann');
+      assert.strictEqual(paramOf(h, ONE, 's', 'fadeShape').value, 'hann');
+      const fade = control(h, ONE, '#s › fadeIn');
+      assert.strictEqual(fade.mode, 'ms', 'a short time reads in milliseconds');
+      assert.strictEqual(fade.value, 0.002);
     });
 
     test('declared options: a label, a mode, a narrower range', async function (assert) {
@@ -1769,7 +1795,7 @@ controls('#s');`),
       );
       assert.deepEqual(h.runner.stepGrids(ONE), []);
       assert.deepEqual(h.runner.waveforms(ONE), []);
-      assert.strictEqual(h.runner.allControls(ONE).length, 9);
+      assert.strictEqual(h.runner.allControls(ONE).length, 12);
     });
 
     test('a script of only sequences: controls() still gives them grids', async function (assert) {
