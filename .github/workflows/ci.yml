@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: jamesstaub/cracked-up
-          ref: 2f70ab2194055cc31e8d06015e41c4e85e8e3096
+          ref: bd3129c2e4cfd27629d188c988b8250e312baea3
           path: cracked-up
       - uses: actions/setup-node@v4
         with: { node-version: 22.15.0 }
