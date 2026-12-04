@@ -96,6 +96,11 @@ export const PRESET_TEXTS = {
     description:
       'Sliders and a switch that write a Euclidean pattern into the grid, and a step callback that skips and accents hits.',
   },
+  'grain-cloud': {
+    name: 'Grain cloud',
+    description:
+      'The loop played in tiny overlapping grains, taken from a place that a slow LFO sweeps, read through a poll.',
+  },
   'tuned-sampler': {
     name: 'Tuned sampler',
     description:

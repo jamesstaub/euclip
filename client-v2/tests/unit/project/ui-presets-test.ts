@@ -4,6 +4,8 @@ import {
   ALGORITHMIC_STEPS,
   algorithmicTrack,
   controlPanelTrack,
+  grainCloudTrack,
+  GRAIN_CLOUD_SCRIPT,
 } from 'client-v2/project/ui-presets';
 import { withPattern } from 'client-v2/project/default-project';
 import { stepGridKey, type TrackDocument } from 'client-v2/project/schema';
@@ -190,6 +192,113 @@ module('Unit | Track presets | UI and code', function () {
         5,
         'five hits',
       );
+    });
+  });
+
+  module('Grain cloud', function () {
+    /** The largest step from one sample to the next, in a stretch of one channel. */
+    const jump = (buffer: AudioBuffer, from: number, to: number): number => {
+      const data = buffer.getChannelData(0);
+      let most = 0;
+      for (
+        let i = Math.round(from * buffer.sampleRate) + 1;
+        i < Math.min(data.length, Math.round(to * buffer.sampleRate));
+        i++
+      ) {
+        most = Math.max(most, Math.abs(data[i]! - data[i - 1]!));
+      }
+      return most;
+    };
+
+    test('at its defaults it sounds, does not clip and has no clicks; the fades are what keep it clean', async function (assert) {
+      const track = grainCloudTrack('');
+      const h = await startProject(projectOf(track), 6);
+      assert.strictEqual(h.runner.error(track.id), null);
+      assert.deepEqual(h.runner.warnings(track.id), []);
+      const buffer = await h.render();
+      // (from the first second on: the strip fades in, and the first grains are sparse)
+      const level = rms(buffer, 1, 6);
+      const top = Math.max(peak(buffer, 0, 6, 0), peak(buffer, 0, 6, 1));
+      const step = jump(buffer, 0, 6);
+      assert.true(level > 0.05, `it sounds (rms ${level})`);
+      assert.true(top < 0.8, `it does not clip (peak ${top})`);
+      assert.true(
+        step < 0.05,
+        `no clicks: the largest step between samples is ${step}`,
+      );
+
+      // the same grains with no fades: the clicks a fade takes out (so the bound above can fail)
+      const bare = await renderTrack(
+        {
+          ...track,
+          script: GRAIN_CLOUD_SCRIPT.replace(
+            "fadeShape: 'hann',",
+            'fadeIn: 0, fadeOut: 0,',
+          ),
+        },
+        6,
+      );
+      assert.true(
+        jump(bare, 0, 6) > 2 * step,
+        `without fades the step is ${jump(bare, 0, 6)}`,
+      );
+    });
+
+    test('a render is repeatable (a seeded random), and the position is heard', async function (assert) {
+      const track = grainCloudTrack('');
+      const first = await renderTrack(track, 4);
+      const again = await renderTrack(track, 4);
+      assert.true(
+        difference(first, again) < 0.001 * rms(first),
+        'the same grains twice',
+      );
+      const moved = await renderTrack(withValues(track, { position: 0.1 }), 4);
+      assert.true(difference(first, moved) > 0.2 * rms(first), 'the position');
+    });
+
+    test('the LFO is read through the poll: its readings stay within its depth, and move', async function (assert) {
+      const track = grainCloudTrack('');
+      const h = await startProject(projectOf(track), 6);
+      const seen: number[] = [];
+      const where = [...h.engine.scope(track.id).select('#where')][0]!;
+      where.on('value', (value: number) => seen.push(value));
+      await h.render();
+      // (an offline render makes its grains before any reading comes back, so they all start at the
+      // position: the scan itself is only heard in a real-time context)
+      assert.true(seen.length > 100, `${seen.length} readings`);
+      assert.true(Math.max(...seen) <= 0.25 + 1e-6, 'within the depth');
+      assert.true(Math.max(...seen) > 0.2, 'it goes up');
+    });
+
+    test('its controls, and a waveform that shows the sampler', async function (assert) {
+      const track = grainCloudTrack('');
+      const h = await startProject(projectOf(track), 1);
+      const view = (key: string): ControlView =>
+        h.runner.allControls(track.id).find((c) => c.key === key)!;
+      assert.deepEqual(
+        h.runner
+          .allControls(track.id)
+          .map((c) => c.label)
+          .sort(),
+        [
+          'detune',
+          'density',
+          'grain length',
+          'level',
+          'pitch',
+          'position',
+          'scan range',
+          'scan rate',
+        ].sort(),
+      );
+      assert.strictEqual(
+        view('grain').mode,
+        'ms',
+        'a grain length in milliseconds',
+      );
+      assert.strictEqual(view('#scan › frequency').kind, 'slider');
+      assert.strictEqual(h.runner.waveforms(track.id).length, 1);
+      assert.strictEqual(h.runner.stepGrids(track.id)[0]?.name, 'steps');
     });
   });
 });

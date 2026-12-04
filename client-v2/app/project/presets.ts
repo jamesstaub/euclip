@@ -14,6 +14,7 @@ import { drumBusTrack, kitChainTrack } from 'client-v2/project/routing-presets';
 import {
   algorithmicTrack,
   controlPanelTrack,
+  grainCloudTrack,
 } from 'client-v2/project/ui-presets';
 import {
   harmoniserTrack,
@@ -133,6 +134,13 @@ export const PRESETS: readonly TrackPreset[] = [
     ...PRESET_TEXTS.algorithmic,
     sounds: ['hat'],
     build: algorithmicTrack,
+  },
+  {
+    id: 'grain-cloud',
+    group: 'ui-code',
+    ...PRESET_TEXTS['grain-cloud'],
+    sounds: ['loop'],
+    build: grainCloudTrack,
   },
   {
     id: 'tuned-sampler',

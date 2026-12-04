@@ -7,6 +7,9 @@
  * it) whose `onChange` writes a pattern into the step grid, and a second process, in the step
  * callback, that decides on every step how loud it is and whether it plays.
  *
+ * `Grain cloud` plays the loop in tiny overlapping grains, from a place that a slow LFO sweeps, read
+ * through a `poll`: code that reads a signal, and a trigger with its own options on every step.
+ *
  * The scripts stay in the shapes the Chain pane reads (the chain is a top-level `__()...;`).
  */
 import { euclid, semitonesToSpeed } from 'cracked-up/util';
@@ -118,5 +121,63 @@ export function algorithmicTrack(name: string): TrackDocument {
   return withSetup(scriptTrack(name, ALGORITHMIC_SCRIPT), {
     patterns: { steps: ALGORITHMIC_STEPS },
     sounds: { '#sampler': 'hat' },
+  });
+}
+
+// --- Grain cloud ----------------------------------------------------------------------------------
+
+export const GRAIN_CLOUD_SCRIPT = `// Chain: the loop. No choke, so grains overlap; voices is how many can sound at once
+__()
+  .sampler({ id: 'sampler', choke: false, voices: 16 })
+  .gain({ id: 'level', gain: 1 })
+  .to('channel');
+
+// A slow LFO that makes no sound, read through a poll. Its depth is a share of the loop: where the grains are taken from
+__().lfo({ id: 'scan', frequency: 0.1, depth: 0.25 }).poll({ id: 'where', interval: 50 });
+
+// Controls of our own. A seeded random: the same grains every run
+const position = slider('position', { min: 0, max: 1, default: 0.5 });
+const length = slider('grain', { min: 0.02, max: 0.4, default: 0.12, unit: 'seconds', label: 'grain length' });
+const density = slider('density', { min: 0, max: 1, default: 0.8 });
+const pitch = slider('pitch', { min: -12, max: 12, step: 1, default: 0, unit: 'semitones' });
+const spread = slider('spread', { min: 0, max: 50, default: 10, unit: 'cents', label: 'detune' });
+const rand = createRandom(7);
+
+// Sequences: a fast one. On each step a grain: a short voice, faded in and out by a raised cosine
+__.transport.sequence('steps', { steps: 32, step: '1/32' }, (ev) => {
+  if (!ev.value || !chance(density.value, rand)) return;       // density: how many steps grain
+  const total = __('#sampler').first().buffer?.duration;         // the loop's length, in seconds
+  if (!total) return;
+  const detune = (rand.float() * 2 - 1) * spread.value / 100;     // each grain a little out of tune
+  const speed = semitonesToSpeed(pitch.value + detune);
+  const room = total - length.value * speed;                       // a grain stays inside the loop
+  const start = clamp((position.value + __('#where').first().value) * total, 0, room);
+  __('#sampler').trigger({
+    start,
+    speed,
+    duration: length.value,
+    fadeIn: length.value / 2,
+    fadeOut: length.value / 2,
+    fadeShape: 'hann',
+  });
+});
+
+// Controls: the scan is the LFO's own rate and depth
+stepGrid('steps');
+waveform('#sampler');
+slider('#scan', 'frequency', { label: 'scan rate', min: 0.02, max: 2 });
+slider('#scan', 'depth', { label: 'scan range', min: 0, max: 0.5 });
+knob('#level', 'gain', { label: 'level' });
+`;
+
+export const GRAIN_CLOUD_STEPS: readonly number[] = Array.from(
+  { length: 32 },
+  () => 1,
+);
+
+export function grainCloudTrack(name: string): TrackDocument {
+  return withSetup(scriptTrack(name, GRAIN_CLOUD_SCRIPT), {
+    patterns: { steps: GRAIN_CLOUD_STEPS },
+    sounds: { '#sampler': 'loop' },
   });
 }
