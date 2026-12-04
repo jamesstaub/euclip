@@ -39,9 +39,16 @@ export type Operation =
   | { type: 'setTrackSolo'; id: string; solo: boolean }
   /**
    * A declared control was moved: a slider's value, a step grid's steps. `key` is its key in the
-   * scope's `controls`.
+   * scope's `controls`. `auto`: script code moved it on its own, outside a person's gesture (see
+   * `ControlState.scripted`); without it the move is a person's, and clears that mark.
    */
-  | { type: 'setControlValue'; scope: string; key: string; value: StoredValue }
+  | {
+      type: 'setControlValue';
+      scope: string;
+      key: string;
+      value: StoredValue;
+      auto?: boolean;
+    }
   /** Forgets a control's value: what the script itself says applies again. */
   | { type: 'resetControl'; scope: string; key: string }
   /** A setting of the control itself (its slider mode). A setting given as undefined is removed. */
@@ -285,20 +292,24 @@ export function applyOperation(
       );
 
     case 'setControlValue':
-      return withControl(doc, op.scope, op.key, (state) =>
-        sameValue(state.value, op.value)
-          ? state
-          : {
-              ...state,
-              value: Array.isArray(op.value) ? [...op.value] : op.value,
-            },
-      );
+      return withControl(doc, op.scope, op.key, (state) => {
+        const same = sameValue(state.value, op.value);
+        if (same && Boolean(state.scripted) === Boolean(op.auto)) return state;
+        const next: ControlState = { ...state };
+        if (!same) {
+          next.value = Array.isArray(op.value) ? [...op.value] : op.value;
+        }
+        if (op.auto) next.scripted = true;
+        else delete next.scripted;
+        return next;
+      });
 
     case 'resetControl':
       return withControl(doc, op.scope, op.key, (state) => {
         if (state.value === undefined) return state;
         const rest = { ...state };
         delete rest.value;
+        delete rest.scripted;
         return rest;
       });
 

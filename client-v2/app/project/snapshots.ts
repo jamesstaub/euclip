@@ -149,6 +149,7 @@ function controlOperations(
   have: ScopeValues,
   want: SnapshotScopeValues,
   declared: DeclaredCheck | undefined,
+  skipScripted = false,
 ): Operation[] {
   const ops: Operation[] = [];
   // (a key whose control is not declared now is ignored: it stays in the snapshot, not in the project)
@@ -162,6 +163,8 @@ function controlOperations(
   for (const group of groups) Object.assign(values, group);
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined || !known(key)) continue;
+    // (a value script code put there on its own is not the person's change: see `differsFromPresent`)
+    if (skipScripted && have.controls[key]?.scripted) continue;
     if (sameJson(have.controls[key]?.value, value)) continue;
     ops.push({ type: 'setControlValue', scope: scopeId, key, value });
   }
@@ -200,13 +203,14 @@ export function recallOperations(
   doc: ProjectDocument,
   snapshot: Snapshot,
   declared?: DeclaredCheck,
+  skipScripted = false,
 ): Operation[] {
   const ops: Operation[] = [];
   for (const { id, values, track } of scopesOf(doc)) {
     if (snapshot.scope !== PROJECT_SCOPE && id !== snapshot.scope) continue;
     const want = snapshot.values[id];
     if (!want) continue;
-    ops.push(...controlOperations(id, values, want, declared));
+    ops.push(...controlOperations(id, values, want, declared, skipScripted));
     if (track) {
       if (want.level !== undefined && want.level !== track.level) {
         ops.push({ type: 'setTrackLevel', id, level: want.level });
@@ -239,12 +243,14 @@ export function soundsOf(doc: ProjectDocument, snapshot: Snapshot): string[] {
 
 /**
  * Whether the present values differ from a snapshot's, on what the snapshot has (what recalling it
- * would change). A control declared since, or a track added since, does not make it "changed".
+ * would change). A control declared since, or a track added since, does not make it "changed". Nor
+ * does a control whose present value script code put there on its own (`ControlState.scripted`: a poll
+ * listener keeps moving it); a manual move clears that, and then it counts. Recalling applies every value.
  */
 export function differsFromPresent(
   doc: ProjectDocument,
   snapshot: Snapshot,
   declared?: DeclaredCheck,
 ): boolean {
-  return recallOperations(doc, snapshot, declared).length > 0;
+  return recallOperations(doc, snapshot, declared, true).length > 0;
 }

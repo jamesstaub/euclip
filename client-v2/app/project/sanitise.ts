@@ -191,6 +191,9 @@ function controlState(value: unknown, c: Changes): ControlState | undefined {
   const out: ControlState = pick({
     value: stored(value['value'], c),
   });
+  if (out.value !== undefined && value['scripted'] === true) {
+    out.scripted = true;
+  }
   if (options) {
     const perStep = options['perStep'];
     const kept = pick<NonNullable<ControlState['options']>>({

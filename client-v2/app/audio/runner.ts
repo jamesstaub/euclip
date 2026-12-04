@@ -886,17 +886,25 @@ export class ProjectRunner {
       const sequence = runtime.scope.transport.get(binding.name);
       sequence?.update({ steps: fitSteps(value, sequence.steps) });
     } else if (binding.type === 'value') {
-      // a control of the script's own: what listens (`onChange`) hears it
-      for (const listener of runtime.watchers.get(key) ?? []) {
-        try {
-          listener(value);
-        } catch (error) {
-          runtime.error = describeError(error);
-          this.#host.changed();
+      // a control of the script's own: what listens (`onChange`) hears it. A person's gesture runs it.
+      this.#gestures++;
+      try {
+        for (const listener of runtime.watchers.get(key) ?? []) {
+          try {
+            listener(value);
+          } catch (error) {
+            runtime.error = describeError(error);
+            this.#host.changed();
+          }
         }
+      } finally {
+        this.#gestures--;
       }
     }
   }
+
+  /** how many of a person's gestures are running script code now (see `#movedByScript`) */
+  #gestures = 0;
 
   /** The waveform editor each scope's source pane is asked to show, waiting for the next frame. */
   readonly #toShow = new Map<string, string>();
@@ -933,6 +941,10 @@ export class ProjectRunner {
     value: StoredValue,
     glide: number,
   ): void {
+    // Whether a person's gesture is what is running this code (an `onChange` listener, run for their move
+    // of a control of the script's own): its sets are written to the project as they come. Any other
+    // (a poll listener, a step callback, a timer, the script's own run) is the script on its own.
+    const automated = this.#gestures === 0;
     // With a glide the library reports the change for when the glide ends. The control is moved when
     // the set lands (on its step), as it is when a person moves it: only the sound takes the glide.
     const ends = this.#lastChangeAt;
@@ -953,12 +965,12 @@ export class ProjectRunner {
         const bus = busOf(this.engine, runtime, binding.name);
         if (bus) runtime.heard.set(busHeardKey(binding.name), bus.gain.value);
       }
-      this.#host.dispatch({
-        type: 'setControlValue',
-        scope: runtime.id,
-        key,
-        value,
-      });
+      this.#host.dispatch(
+        { type: 'setControlValue', scope: runtime.id, key, value },
+        { automated },
+      );
+      // (what is held back from the document is still on the screen)
+      if (automated) this.#host.changed();
     });
   }
 

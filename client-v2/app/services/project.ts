@@ -10,6 +10,7 @@ import {
   shelveEmbedded,
   withShelfKeys,
 } from 'client-v2/project/file';
+import { AutomatedSets } from 'client-v2/project/automation';
 import {
   applyOperation,
   sameTarget,
@@ -101,6 +102,8 @@ export default class ProjectService extends Service {
   @tracked private future: ProjectDocument[] = [];
 
   #listeners = new Set<(change: ProjectChange) => void>();
+  /** sets script code made on its own, held back from the document (see project/automation.ts) */
+  #automated = new AutomatedSets((op) => this.apply(op, { derived: true }));
   #loading: Promise<void> | undefined;
   /** when the open project was first written; undefined until it has been */
   #createdAt: number | undefined;
@@ -122,8 +125,31 @@ export default class ProjectService extends Service {
   willDestroy(): void {
     super.willDestroy();
     clearTimeout(this.#saveTimer);
+    this.#automated.clear();
     document.removeEventListener('visibilitychange', this.#onHide);
     window.removeEventListener('pagehide', this.#onHide);
+  }
+
+  /**
+   * The document with the sets that script code made on its own and that are not written yet: what the
+   * sound and the screen follow. Everything that is saved, exported or taken as a snapshot reads `doc`,
+   * after `flushAutomated`.
+   */
+  get present(): ProjectDocument {
+    return this.#automated.over(this.doc);
+  }
+
+  /**
+   * A control moved by script code on its own, outside a person's gesture: held, and written to the
+   * document at most once per `AUTOMATED_WRITE_MS` (see project/automation.ts). Not an undo step.
+   */
+  applyAutomated(op: Extract<Operation, { type: 'setControlValue' }>): void {
+    this.#automated.hold(op);
+  }
+
+  /** Writes the sets held back into the document now: before a save, an export, a snapshot, a close. */
+  flushAutomated(): void {
+    this.#automated.flush();
   }
 
   get tracks(): readonly TrackDocument[] {
@@ -182,6 +208,7 @@ export default class ProjectService extends Service {
     this.currentId = record.id;
     this.#createdAt = record.createdAt;
     this.#dirty = false;
+    this.#automated.clear();
     this.doc = record.doc;
     this.past = [];
     this.future = [];
@@ -216,6 +243,13 @@ export default class ProjectService extends Service {
     // Read-only until trusted: the one thing refused is a change to a script's text. (Everything else
     // is data, and no script runs for it.)
     if (!this.trusted && op.type === 'setScript') return;
+    // (a person's move of a control, or a reset, is the later word over a set held back for it)
+    if (
+      (op.type === 'setControlValue' && !op.auto) ||
+      op.type === 'resetControl'
+    ) {
+      this.#automated.drop(op.scope, op.key);
+    }
     const before = this.doc;
     const after = applyOperation(before, op);
     if (after === before) return;
@@ -281,6 +315,7 @@ export default class ProjectService extends Service {
     const entry = this.past.at(-1);
     if (!entry) return;
     this.past = this.past.slice(0, -1);
+    this.#automated.clear();
     this.future = [...this.future, this.doc];
     this.doc = this.#keeping(entry.doc);
     this.#tell({ kind: 'replace', reason: 'undo' });
@@ -291,6 +326,7 @@ export default class ProjectService extends Service {
     const next = this.future.at(-1);
     if (!next) return;
     this.future = this.future.slice(0, -1);
+    this.#automated.clear();
     this.past = [
       ...this.past,
       // the operation is only used to group gestures; a redo never joins one
@@ -309,6 +345,7 @@ export default class ProjectService extends Service {
 
   /** Writes the document to storage now. A failure is logged by the storage and otherwise ignored. */
   flush(): Promise<boolean> {
+    this.flushAutomated(); // (first: it applies, and an apply starts the autosave timer that is cleared next)
     clearTimeout(this.#saveTimer);
     this.#saveTimer = undefined;
     const doc = this.doc;
@@ -351,6 +388,7 @@ export default class ProjectService extends Service {
 
   /** Writes what is not written, until nothing is (a change can arrive while a write is under way). */
   async #settle(): Promise<void> {
+    this.flushAutomated();
     while (this.#dirty) {
       const doc = this.doc;
       if (!(await this.flush())) return;
@@ -421,6 +459,7 @@ export default class ProjectService extends Service {
    * (What is not yet written is in it: it is the open document.)
    */
   exportFile(): Promise<Uint8Array> {
+    this.flushAutomated();
     return buildExport(this.doc, this.files);
   }
 

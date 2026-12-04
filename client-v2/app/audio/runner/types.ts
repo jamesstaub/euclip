@@ -317,8 +317,12 @@ export interface RunnerHost {
    * trusted: the runner then never compiles or runs any of its text (see `ProjectRunner#run`).
    */
   trusted(): boolean;
-  /** Applies an operation that came from a script (`control.set(…)`): stored, but not a step to undo. */
-  dispatch(op: Operation): void;
+  /**
+   * Applies an operation that came from a script (`control.set(…)`): stored, but not a step to undo.
+   * `automated`: the script did it on its own, outside a person's gesture (a poll listener, a step
+   * callback, a timer): the host keeps it out of the document but for now and then (project/automation.ts).
+   */
+  dispatch(op: Operation, options?: { automated?: boolean }): void;
   /** Something the UI shows has changed: controls, values, errors. */
   changed(): void;
   /** The sounds the project waits for: how many are being fetched or decoded now, and how many in this load. */

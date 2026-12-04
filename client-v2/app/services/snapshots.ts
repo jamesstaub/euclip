@@ -88,6 +88,7 @@ export default class SnapshotsService extends Service {
 
   /** Saves the present values as a new snapshot: all of them (PROJECT_SCOPE), or one track's. Resolves its id. */
   take(scope: string = PROJECT_SCOPE): string {
+    this.project.flushAutomated(); // (what script code has set on its own is in the document first)
     const doc = this.project.doc;
     const taken = doc.snapshots.filter((s) => s.scope === scope).length;
     const track = doc.tracks.findIndex((candidate) => candidate.id === scope);
@@ -115,6 +116,7 @@ export default class SnapshotsService extends Service {
 
   /** Overwrites a snapshot's values with the present ones (a track's snapshot: that track's). */
   update(id: string): void {
+    this.project.flushAutomated();
     const snapshot = findSnapshot(this.project.doc, id);
     if (!snapshot) return;
     this.project.apply({
@@ -256,6 +258,7 @@ export default class SnapshotsService extends Service {
       // (looked at again: the project may have changed while a sound loaded)
       const latest = findSnapshot(this.project.doc, id);
       if (!latest) return done?.();
+      this.project.flushAutomated(); // (a set held back must not land after the recalled value)
       const ops = recallOperations(this.#present, latest, (scope, key) =>
         this.audio.declares(scope, key),
       );

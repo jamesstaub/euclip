@@ -4,6 +4,7 @@ import { isDestroying } from '@ember/destroyable';
 import { isTesting, macroCondition } from '@embroider/macros';
 import { buildWaiter, waitForPromise } from '@ember/test-waiters';
 import { createEngine, type Engine } from 'cracked-up';
+import { EUCLIP_NODES } from 'client-v2/audio/engine-nodes';
 import type { Node, NodeTypeInfo } from 'cracked-up';
 import type { ChainGraph } from 'client-v2/audio/chain-view';
 import {
@@ -217,13 +218,16 @@ export default class AudioService extends Service {
     await this.project.load();
     const context = this.contextFactory();
     this.#context = context;
-    const engine = await createEngine({ context });
+    const engine = await createEngine({ context, nodes: EUCLIP_NODES });
     if (isDestroying(this)) return;
     this.engine = engine;
     const runner = new ProjectRunner(engine, {
-      getDoc: () => this.project.doc,
+      getDoc: () => this.project.present,
       trusted: () => this.project.trusted,
-      dispatch: (op) => this.project.apply(op, { derived: true }),
+      dispatch: (op, { automated = false } = {}) =>
+        automated && op.type === 'setControlValue'
+          ? this.project.applyAutomated(op)
+          : this.project.apply(op, { derived: true }),
       changed: () => this.#changed(),
       soundsPending: () => this.#soundsChanged(),
       playheadMoved: () => {

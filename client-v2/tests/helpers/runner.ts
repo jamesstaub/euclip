@@ -1,3 +1,4 @@
+import { EUCLIP_NODES } from 'client-v2/audio/engine-nodes';
 import {
   createEngine,
   defineNode,
@@ -23,6 +24,8 @@ export interface Harness {
   doc: ProjectDocument;
   /** operations that came from scripts (`control.set`): stored, but not steps to undo */
   derived: Operation[];
+  /** those of them the runner says the script did on its own, outside a person's gesture */
+  automated: Operation[];
   /** how many times the runner has said that something the UI shows changed */
   changes: number;
   /** the bytes of audio files the document's pool refers to, by file key */
@@ -76,12 +79,16 @@ export async function startProject(
   more: Partial<RunnerHost> = {},
 ): Promise<Harness> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const engine = await createEngine({ context, nodes });
+  const engine = await createEngine({
+    context,
+    nodes: [...EUCLIP_NODES, ...nodes],
+  });
   const harness: Harness = {
     engine,
     context,
     doc,
     derived: [],
+    automated: [],
     changes: 0,
     files,
     runner: undefined as unknown as ProjectRunner,
@@ -106,8 +113,9 @@ export async function startProject(
   };
   const host: RunnerHost = {
     getDoc: () => harness.doc,
-    dispatch: (op) => {
+    dispatch: (op, options) => {
       harness.derived.push(op);
+      if (options?.automated) harness.automated.push(op);
       harness.doc = applyOperation(harness.doc, op);
       harness.runner.handle(op, true);
     },

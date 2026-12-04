@@ -36,6 +36,12 @@ export interface ControlState {
    * the steps in the `transport.sequence` call) is then the value, and is the default.
    */
   value?: StoredValue;
+  /**
+   * The present value was put there by script code running on its own (a poll listener, a step
+   * callback, a timer), not by a person: set since the last manual move, recall or reset. Snapshots
+   * do not count such a control as changed (project/snapshots.ts); a manual move clears it.
+   */
+  scripted?: true;
   /** Settings the user has changed on the control itself. */
   options?: ControlUserOptions;
 }
