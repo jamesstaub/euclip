@@ -18,6 +18,7 @@ import {
 import config from 'client-v2/config/environment';
 import { CaptureTap, type Tap } from 'client-v2/audio/recording/tap';
 import { NO_WORKLET, TAP_FAILED } from 'client-v2/audio/recording/strings';
+import { LOADING_SHOWN_AFTER_MS } from 'client-v2/audio/sounds-strings';
 import { LibraryClient } from 'client-v2/library/client';
 import { newTrack } from 'client-v2/project/default-project';
 import {
@@ -112,6 +113,58 @@ export default class AudioService extends Service {
   @tracked playing = false;
 
   /**
+   * The project's sounds that are being fetched or decoded now, and how many this load has (it counts
+   * from the first to the last: when none are left, it starts again). Playback may not start while any
+   * are pending (`canStart`); the page, the scripts and the controls never wait for them.
+   */
+  @tracked soundsPending = 0;
+  @tracked soundsTotal = 0;
+  /** Whether the transport shows that sounds are loading: only once it has lasted a moment, so a fast load never flashes. */
+  @tracked loadingShown = false;
+  #loadingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Whether playback may start: no sound the project needs is still on its way. Read from the runner
+   * itself, so it is exact at the moment it is asked; the tracked counts follow a moment later, and
+   * reading them here is what makes a template that asks redraw. (Stop and a running transport are not asked.)
+   */
+  get canStart(): boolean {
+    void this.soundsPending;
+    return (this.runner?.soundsProgress().pending ?? 0) === 0;
+  }
+
+  /**
+   * The runner says how the load stands. What is drawn is updated in a microtask, never inside the call:
+   * a sound can arrive while a render is under way, and a tracked value may not change then.
+   */
+  #soundsChanged(): void {
+    if (this.#soundsFlush) return;
+    this.#soundsFlush = true;
+    queueMicrotask(() => {
+      this.#soundsFlush = false;
+      if (isDestroying(this)) return;
+      const { pending, total } = this.runner?.soundsProgress() ?? {
+        pending: 0,
+        total: 0,
+      };
+      if (pending !== this.soundsPending) this.soundsPending = pending;
+      if (total !== this.soundsTotal) this.soundsTotal = total;
+      if (pending === 0) {
+        clearTimeout(this.#loadingTimer);
+        this.#loadingTimer = undefined;
+        if (this.loadingShown) this.loadingShown = false;
+      } else if (!this.loadingShown && this.#loadingTimer === undefined) {
+        this.#loadingTimer = setTimeout(() => {
+          this.#loadingTimer = undefined;
+          if (!isDestroying(this) && this.soundsPending > 0)
+            this.loadingShown = true;
+        }, LOADING_SHOWN_AFTER_MS);
+      }
+    });
+  }
+  #soundsFlush = false;
+
+  /**
    * The recording tap on the main output, once it is made; null before that, or when it could not be
    * (then `tapError` says why). Tests put a stand-in here.
    */
@@ -157,6 +210,7 @@ export default class AudioService extends Service {
       getDoc: () => this.project.doc,
       dispatch: (op) => this.project.apply(op, { derived: true }),
       changed: () => this.#changed(),
+      soundsPending: () => this.#soundsChanged(),
       playheadMoved: () => {
         if (!isDestroying(this)) this.playheadRevision++;
       },
@@ -224,6 +278,7 @@ export default class AudioService extends Service {
     super.willDestroy();
     this.#capture?.dispose();
     clearTimeout(this.#hearTimer);
+    clearTimeout(this.#loadingTimer);
     for (const { timer, token } of this.#pending.values()) {
       clearTimeout(timer);
       runWaiter.endAsync(token);
@@ -240,7 +295,12 @@ export default class AudioService extends Service {
 
   // --- Transport ---------------------------------------------------------------------------------
 
-  /** Starts playing. Call from a user gesture: this is where the audio context is allowed to start. */
+  /**
+   * Starts playing. Call from a user gesture: this is where the audio context is allowed to start.
+   * Nothing starts while sounds are pending (`canStart`): this is the one gate every way of starting
+   * goes through (the buttons, the keys, MIDI, the clock, the song). Stop is never held back, and a
+   * sound that arrives while playing does not stop it.
+   */
   play(): void {
     const engine = this.engine;
     if (!engine) {
@@ -248,6 +308,7 @@ export default class AudioService extends Service {
       void this.boot().then(() => this.engine && this.play());
       return;
     }
+    if (!this.canStart) return;
     // Song mode: the arrangement applies its first section, then starts the transport (playNow)
     if (this.arrangement.wantsSong()) {
       this.arrangement.playSong();
@@ -259,7 +320,7 @@ export default class AudioService extends Service {
   /** Starts the transport (see `play`; the arrangement calls this once its first section is in). */
   playNow(): void {
     const engine = this.engine;
-    if (!engine) return;
+    if (!engine || !this.canStart) return;
     // not awaited: resume() must be called inside the gesture, and the transport starts on the audio
     // clock, which only runs once the context does
     if (!engine.offline) void engine.resume().catch(() => undefined);

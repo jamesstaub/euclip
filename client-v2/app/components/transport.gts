@@ -2,6 +2,7 @@ import Component from '@glimmer/component';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { tracked } from '@glimmer/tracking';
+import { htmlSafe } from '@ember/template';
 import Icon from 'client-v2/components/icon';
 import PopupMenu, { type MenuItem } from 'client-v2/components/ui/popup-menu';
 import { transportTarget } from 'client-v2/midi/mapping';
@@ -12,6 +13,7 @@ import {
   RECORD_LABEL,
   RECORD_TIME_LABEL,
 } from 'client-v2/audio/recording/strings';
+import { PLAY_LABEL, loadingSoundsLabel } from 'client-v2/audio/sounds-strings';
 import type AudioService from 'client-v2/services/audio';
 import type MidiClockService from 'client-v2/services/midi-clock';
 import type MidiMapService from 'client-v2/services/midi-map';
@@ -72,6 +74,38 @@ export default class Transport extends Component<TransportSignature> {
     return this.midiMap.isLearning(transportTarget('stop'));
   }
 
+  /** Sounds are on their way: Play (and Record) wait. Known at once; `loadingShown` is what is drawn, a moment later. */
+  get loading(): boolean {
+    return !this.audio.canStart;
+  }
+
+  get playLabel(): string {
+    return this.loading
+      ? loadingSoundsLabel(
+          this.audio.soundsTotal - this.audio.soundsPending,
+          this.audio.soundsTotal,
+        )
+      : PLAY_LABEL;
+  }
+
+  /** How far the load has got, for the thin line along the deck's foot. */
+  get progressStyle(): ReturnType<typeof htmlSafe> {
+    const total = this.audio.soundsTotal;
+    const done = total === 0 ? 0 : (total - this.audio.soundsPending) / total;
+    return htmlSafe(`--loaded: ${done.toFixed(3)}`);
+  }
+
+  /**
+   * Record waits for the sounds too, as Play does: its take starts with Play. While the transport runs
+   * (a sound added then does not stop it), or a take is armed or running, it is left alone.
+   */
+  get recordDisabled(): boolean {
+    return (
+      !this.recorder.canRecord ||
+      (this.loading && this.recorder.state === 'idle' && !this.audio.playing)
+    );
+  }
+
   // play() is called straight from the click: that is where a browser lets audio start
   play = (): void => this.audio.play();
   stop = (): void => this.audio.stop();
@@ -122,12 +156,15 @@ export default class Transport extends Component<TransportSignature> {
         class="transport__deck"
         role="group"
         aria-label="Play, stop and record"
+        data-loading={{if this.audio.loadingShown "true"}}
         data-test-transport-deck
       >
         <button
           type="button"
           class="icon-btn transport__btn"
-          aria-label="Play"
+          aria-label={{this.playLabel}}
+          title={{if this.loading this.playLabel}}
+          aria-disabled={{if this.loading "true"}}
           aria-pressed={{if this.audio.playing "true" "false"}}
           data-midi-learning={{if this.learnPlay "true"}}
           data-midi-target={{this.playTarget}}
@@ -156,13 +193,20 @@ export default class Transport extends Component<TransportSignature> {
           aria-label={{RECORD_LABEL}}
           aria-pressed={{if this.recorder.busy "true" "false"}}
           aria-describedby={{if this.recorder.unavailable "transport-rec-why"}}
-          disabled={{if this.recorder.canRecord false true}}
+          disabled={{this.recordDisabled}}
           data-state={{this.recorder.state}}
           data-test-transport-record
           {{on "click" this.recorder.toggle}}
         >
           <Icon @name="record" />
         </button>
+        {{! the load's progress along the deck's foot: drawn only after a moment, and out of the layout }}
+        <span
+          class="transport__loading"
+          aria-hidden="true"
+          style={{this.progressStyle}}
+          data-test-transport-loading
+        ></span>
         {{#if this.recorder.unavailable}}
           <span
             class="sr-only"

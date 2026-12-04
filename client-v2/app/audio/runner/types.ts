@@ -316,6 +316,8 @@ export interface RunnerHost {
   dispatch(op: Operation): void;
   /** Something the UI shows has changed: controls, values, errors. */
   changed(): void;
+  /** The sounds the project waits for: how many are being fetched or decoded now, and how many in this load. */
+  soundsPending?(pending: number, total: number): void;
   /** A playhead moved. Separate, because it happens on every step. */
   playheadMoved(): void;
   /** A step that sounds (not a rest) is being heard in a scope. Nothing is tracked: it is for things drawn by hand. */

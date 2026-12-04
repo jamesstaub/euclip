@@ -18,6 +18,7 @@
 }
 
 .transport__deck {
+  position: relative;
   display: flex;
   border: var(--border-dark);
 
@@ -90,6 +91,54 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
+}
+
+/*
+ * Sounds are loading: Play cannot start anything yet. After a moment (the deck's `data-loading`: a fast
+ * load shows nothing) the Play icon breathes and a thin line along the deck's foot fills as the sounds
+ * arrive. The line is out of the layout (absolute, square, inside the deck's border), so the transport
+ * is the same size in every state. Without motion, Play is dimmed and still, and the line does not slide.
+ */
+.transport__loading {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--border-width-2);
+  inline-size: calc(var(--loaded, 0) * 100%);
+  background: var(--mid-gray);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.transport__deck[data-loading="true"] {
+  & .transport__loading {
+    opacity: 1;
+  }
+
+  & [data-test-transport-play][aria-disabled="true"],
+  & .transport__rec:disabled {
+    cursor: default;
+  }
+
+  & [data-test-transport-play][aria-disabled="true"] {
+    opacity: 0.55;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: transport-loading 0.9s ease-in-out infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    & .transport__loading {
+      transition: inline-size 0.2s linear;
+    }
+  }
+}
+
+@keyframes transport-loading {
+  50% {
+    opacity: 0.3;
+  }
 }
 
 /* A phone: the buttons are touch targets whatever the pointer, and the row is still one row at 320px. */

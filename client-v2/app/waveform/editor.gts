@@ -1597,6 +1597,11 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
 
   togglePlay = (): void => this.audio.toggle();
 
+  /** Sounds are still loading and nothing plays: Play waits (the audio service holds it back as well). */
+  get playBlocked(): boolean {
+    return !this.audio.playing && !this.audio.canStart;
+  }
+
   toggleExpanded = (): void => {
     this.expanded = !this.expanded;
   };
@@ -2106,6 +2111,7 @@ export default class WaveformEditor extends Component<WaveformEditorSignature> {
               type="button"
               class="btn btn--s btn--on-yellow"
               aria-pressed={{if this.audio.playing "true" "false"}}
+              aria-disabled={{if this.playBlocked "true"}}
               data-test-waveform-play
               {{on "click" this.togglePlay}}
             >{{if this.audio.playing "Stop" "Play"}}</button>

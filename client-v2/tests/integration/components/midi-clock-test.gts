@@ -153,6 +153,7 @@ module('Integration | MIDI clock', function (hooks) {
     };
     const canUndo = project.canUndo;
 
+    await audio.runner!.samplesReady();
     pad.send(CLOCK_START);
     await waitUntil(() => audio.playing);
     await project.flush();
@@ -224,6 +225,7 @@ module('Integration | MIDI clock', function (hooks) {
     await settled();
     assert.false(audio.playing);
     assert.strictEqual(project.doc.bpm, bpm);
+    await audio.runner!.samplesReady();
     audio.play();
     await waitUntil(() => audio.playing);
     audio.stop();
@@ -238,6 +240,7 @@ module('Integration | MIDI clock', function (hooks) {
     await openPanel();
     await fillIn(MODE, 'send');
     project.apply({ type: 'setBpm', bpm: 150 });
+    await audio.runner!.samplesReady();
     audio.play();
     await waitUntil(
       () => synth.sent.filter((s) => s.data[0] === CLOCK_TICK).length >= 3,
@@ -268,6 +271,7 @@ module('Integration | MIDI clock', function (hooks) {
     await openPanel();
     await fillIn(MODE, 'send');
 
+    await audio.runner!.samplesReady();
     // the Space key
     await triggerKeyEvent(document.body, 'keydown', ' ');
     await waitUntil(() => audio.playing);
@@ -282,6 +286,7 @@ module('Integration | MIDI clock', function (hooks) {
 
     // the song's end: stopAt
     synth.sent.length = 0;
+    await audio.runner!.samplesReady();
     audio.play();
     await waitUntil(() => audio.playing);
     audio.stopAt(0);
@@ -290,6 +295,7 @@ module('Integration | MIDI clock', function (hooks) {
 
     // Send turned on while playing: Song Position and Continue at a bar, no Start
     await fillIn(MODE, 'off');
+    await audio.runner!.samplesReady();
     audio.play();
     await waitUntil(() => audio.playing);
     synth.sent.length = 0;

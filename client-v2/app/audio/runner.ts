@@ -162,7 +162,10 @@ export class ProjectRunner {
       // a control's range can depend on a sample (a sampler's start and end): say when one arrives
       engine.buffers.on('ready', (ref) => this.#parts.sounds.onReady(ref)),
       engine.buffers.on('slices', (ref) => this.#parts.sounds.onSlices(ref)),
-      engine.buffers.on('error', () => this.#host.changed()),
+      engine.buffers.on('error', (ref) => {
+        this.#parts.sounds.onError(ref);
+        this.#host.changed();
+      }),
       engine.on('error', (error) => {
         // A callback that throws is dealt with per scope (see #onScopeError). What is left is trouble
         // outside any script's run, such as a sound that would not load.
@@ -1304,6 +1307,11 @@ export class ProjectRunner {
         (name) => this.engine.buffers.get(name)?.ready ?? Promise.resolve(),
       ),
     );
+  }
+
+  /** How many sounds the project is waiting for now, and how many in this load. */
+  soundsProgress(): { pending: number; total: number } {
+    return this.#parts.sounds.progress;
   }
 
   /** Resolves when every sound of the pool has loaded (or failed). For tests and offline rendering. */

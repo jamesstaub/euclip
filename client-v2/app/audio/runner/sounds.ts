@@ -32,12 +32,49 @@ export class SoundLibrary {
   #settingSlices = false;
   readonly #missing = new Set<string>();
   readonly #reading = new Set<Promise<void>>();
+  /**
+   * The project sounds being fetched, read or decoded, and how many there have been since the last
+   * time none were: one load's worth (`pending` of `total`). Whatever ends one, a failure too, takes it
+   * out, so a sound that cannot be had never leaves the transport waiting.
+   */
+  readonly #pending = new Set<string>();
+  #total = 0;
+
+  /** How many sounds the project is waiting for now, and how many it has waited for in this load. */
+  get progress(): { pending: number; total: number } {
+    return { pending: this.#pending.size, total: this.#total };
+  }
+
+  #begin(name: string, ref?: BufferRef): void {
+    // (a sound that is ready or has failed already has nothing to wait for)
+    if (ref && ref.state !== 'loading') return;
+    if (this.#pending.has(name)) return;
+    this.#pending.add(name);
+    this.#total++;
+    this.#report();
+  }
+
+  #end(name: string): void {
+    if (!this.#pending.delete(name)) return;
+    if (this.#pending.size === 0) this.#total = 0;
+    this.#report();
+  }
+
+  #report(): void {
+    this.ctx.host.soundsPending?.(this.#pending.size, this.#total);
+  }
+
+  /** A sound could not be had: it is no longer waited for (the way a failure is shown is the store's own). */
+  onError(ref: BufferRef): void {
+    this.#end(ref.key);
+  }
 
   /** A sound arrived in the buffer store: what depends on it follows. */
   onReady(ref: BufferRef): void {
     // (a single sample is the stand-in a missing file's name is given: not its audio)
     const real = ref.buffer !== null && ref.buffer.length > 1;
     if (real) this.#missing.delete(ref.key);
+    this.#end(ref.key);
     const from = this.loadedSamples.get(ref.key);
     if (from !== undefined && ref.buffer && real) {
       this.#decoded.set(from, ref.buffer);
@@ -62,22 +99,35 @@ export class SoundLibrary {
         this.loadedSamples.delete(name);
         this.#missing.delete(name);
         this.ctx.engine.buffers.delete(name);
+        this.#end(name);
       }
+    }
+    // (a sound that left the pool, or was renamed, is not waited for)
+    for (const name of [...this.#pending]) {
+      if (!(name in doc.samples)) this.#end(name);
     }
     for (const [name, source] of Object.entries(doc.samples)) {
       const from = sourceId(source);
       if (this.loadedSamples.get(name) !== from) {
         this.loadedSamples.set(name, from);
         this.#missing.delete(name);
+        // (a name that changed its source is waited for again)
+        this.#end(name);
         const decoded = this.#decoded.get(from);
         if (decoded) {
           // heard already, or in the project under another name: decoded once, shared
           this.ctx.engine.buffers.add(name, decoded);
         } else if (source.file !== undefined) {
           // not awaited: a sampler without its sound yet is silent, and plays once it arrives
-          const reading = this.loadFile(name, source.file).finally(() =>
-            this.#reading.delete(reading),
-          );
+          this.#begin(name);
+          const reading = this.loadFile(name, source.file)
+            .catch((error: unknown) => {
+              console.warn(`Euclip: could not read "${name}".`, error);
+              this.#missing.add(name);
+              this.#end(name);
+              this.ctx.host.changed();
+            })
+            .finally(() => this.#reading.delete(reading));
           this.#reading.add(reading);
         } else {
           // (only an address the document is allowed to name: project/sources.ts)
@@ -85,7 +135,7 @@ export class SoundLibrary {
             this.ctx.host.libraryUrl?.(path),
           );
           if (url !== undefined)
-            this.ctx.engine.buffers.load(url, { key: name });
+            this.#begin(name, this.ctx.engine.buffers.load(url, { key: name }));
         }
       }
       this.applySlices(name);
@@ -125,6 +175,7 @@ export class SoundLibrary {
     if (!source) return;
     const from = sourceId(source);
     let decoded = this.#decoded.get(from);
+    if (!decoded) this.#begin(name);
     if (!decoded) {
       let bytes: ArrayBuffer | null = null;
       try {
@@ -144,9 +195,11 @@ export class SoundLibrary {
       }
     }
     if (!decoded) {
+      this.#end(name);
       this.ctx.host.changed();
       return;
     }
+    this.#end(name);
     this.#decoded.set(from, decoded);
     this.loadedSamples.set(name, from);
     this.#missing.delete(name);
@@ -183,12 +236,16 @@ export class SoundLibrary {
 
   async loadFile(name: string, file: string): Promise<void> {
     const have = this.ctx.engine.buffers.get(name);
-    if (have && have.state === 'ready') return; // (added a moment ago, already decoded)
+    if (have && have.state === 'ready') {
+      this.#end(name); // (added a moment ago, already decoded)
+      return;
+    }
     const bytes = (await this.ctx.host.readFile?.(file)) ?? null;
     if (this.loadedSamples.get(name) !== `file:${file}`) return;
     const decoded = this.#decoded.get(`file:${file}`);
     if (decoded) {
       this.ctx.engine.buffers.add(name, decoded);
+      this.#end(name);
       return;
     }
     if (!bytes) {
@@ -208,11 +265,12 @@ export class SoundLibrary {
           ),
         );
       }
+      this.#end(name);
       this.ctx.host.changed();
       return;
     }
-    // (decoding detaches the bytes it is given: hand it a copy)
-    this.ctx.engine.buffers.add(name, bytes.slice(0));
+    // (decoding detaches the bytes it is given: hand it a copy; the sound is waited for until it is decoded)
+    this.#begin(name, this.ctx.engine.buffers.add(name, bytes.slice(0)));
   }
 
   /** Gives a sound of the pool the slices the document holds for it (none: one slice, the whole sound). */
