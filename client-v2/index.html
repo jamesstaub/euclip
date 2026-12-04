@@ -3,10 +3,41 @@
   <head>
     <meta charset="utf-8">
     <title>Euclip</title>
-    <meta name="description" content="Euclip: a drum machine and live-coding environment in the browser">
+    <meta name="description" content="Euclip is a drum machine and live-coding studio in your browser: draw Euclidean rhythms, shape the sound, and script it in JavaScript. Free, and nothing to install.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Euclip">
+    <meta property="og:title" content="Euclip: a drum machine and live-coding studio in your browser">
+    <meta property="og:description" content="Draw Euclidean rhythms, shape the sound, and script it in JavaScript. Free, and nothing to install.">
+    <meta name="twitter:card" content="summary">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#333333">
     <link rel="icon" href="/favicon.ico" sizes="any">
+    <!--
+      First paint, before any script or stylesheet has arrived: the app's own page background (the
+      body rule in app/styles/base.css and --surface-app, --dark-gray and --dark-blue in
+      app/styles/tokens.css: keep them in step) and the logo, fixed over the page so that it takes no
+      room from the app and the app, when it renders, shifts nothing. The script at the end of the body
+      removes it once the app has put something on the page.
+    -->
+    <style>
+      html {
+        height: 100%;
+      }
+      body {
+        height: 100%;
+        margin: 0;
+        background: radial-gradient(circle, #075f68 0%, #333 100%) #333;
+      }
+      #boot-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle, #075f68 0%, #333 100%) #333;
+      }
+    </style>
 
     {{content-for "head"}}
 
@@ -15,6 +46,17 @@
     {{content-for "head-footer"}}
   </head>
   <body>
+    <div id="boot-shell"><img src="/icons/logo.svg" alt="Euclip" width="180" height="37"></div>
+    <script>
+      (function () {
+        var shell = document.getElementById('boot-shell');
+        new MutationObserver(function (_, observer) {
+          if (!document.body.querySelector(':scope > :not(#boot-shell):not(script)')) return;
+          observer.disconnect();
+          requestAnimationFrame(function () { shell.remove(); });
+        }).observe(document.body, { childList: true });
+      })();
+    </script>
     {{content-for "body"}}
 
     <script src="/@embroider/virtual/vendor.js"></script>
