@@ -19,6 +19,12 @@ export interface ProjectInfo {
 /** A stored project: its list entry and the document. */
 export interface ProjectRecord extends ProjectInfo {
   doc: ProjectDocument;
+  /**
+   * Whether this browser has been told to run the project's scripts. It lives here, beside the document and
+   * never in it (a flag inside a file could be forged): a project that came from a file is stored `false`
+   * until the person trusts it. A record that has no such field is from before it existed and was made here.
+   */
+  trusted: boolean;
 }
 
 /** A key for a project. Never reused. */
@@ -38,11 +44,15 @@ export abstract class ProjectStorage {
   /**
    * Writes a project (a new one, or over the one with this id), stamping it as written now.
    * Resolves its list entry, or null when it could not be written.
+   * @param trusted whether the project's scripts may run. Left out: a project that is there keeps what it
+   *   had, and a new one is trusted (made here). So an ordinary save never changes it; only a caller that says
+   *   so does (an import says `false`, the Trust button `true`).
    */
   abstract writeProject(
     id: string,
     doc: ProjectDocument,
     createdAt?: number,
+    trusted?: boolean,
   ): Promise<ProjectInfo | null>;
   /** Forgets a project. (Its sounds are the shelf's, not the project's: they stay.) */
   abstract removeProject(id: string): Promise<void>;
@@ -159,10 +169,12 @@ function recordOf(id: string, value: unknown): ProjectRecord | null {
     createdAt: Number(stored.createdAt ?? 0),
     updatedAt: Number(stored.updatedAt ?? 0),
     doc,
+    // (only an explicit false holds scripts back: a record from before this field was made here)
+    trusted: stored.trusted !== false,
   };
 }
 
-function infoOf(record: ProjectRecord): ProjectInfo {
+function infoOf(record: ProjectInfo): ProjectInfo {
   const { id, name, createdAt, updatedAt } = record;
   return { id, name, createdAt, updatedAt };
 }
@@ -272,12 +284,14 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
     id: string,
     doc: ProjectDocument,
     createdAt?: number,
+    trusted?: boolean,
   ): Promise<ProjectInfo | null> {
     try {
       const db = await this.#open();
       try {
         const now = Date.now();
         const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
         // a plain copy: the document's objects are shared with the app and may be frozen or proxied
         const record = {
           id,
@@ -286,7 +300,20 @@ export class IndexedDbStorage extends ProjectStorage implements FileStorage {
           updatedAt: now,
           doc: JSON.parse(JSON.stringify(doc)) as ProjectDocument,
         };
-        tx.objectStore(STORE).put(record, id);
+        if (trusted === undefined) {
+          // an ordinary save: what the stored project had stays (read and written in one transaction)
+          const existing = store.get(id);
+          existing.onsuccess = () => {
+            const was: unknown = existing.result;
+            const held =
+              typeof was === 'object' &&
+              was !== null &&
+              (was as { trusted?: unknown }).trusted === false;
+            store.put({ ...record, trusted: !held }, id);
+          };
+        } else {
+          store.put({ ...record, trusted }, id);
+        }
         await done(tx);
         return infoOf(record);
       } finally {
@@ -545,6 +572,7 @@ export class MemoryStorage extends ProjectStorage {
       createdAt: 0,
       updatedAt: 0,
       doc,
+      trusted: true,
     });
   }
 
@@ -574,6 +602,7 @@ export class MemoryStorage extends ProjectStorage {
     id: string,
     doc: ProjectDocument,
     createdAt?: number,
+    trusted?: boolean,
   ): Promise<ProjectInfo | null> {
     // (strictly later than the last write, so "latest first" is an order even within a millisecond)
     const latest = Math.max(
@@ -587,6 +616,7 @@ export class MemoryStorage extends ProjectStorage {
       createdAt: createdAt ?? now,
       updatedAt: now,
       doc: JSON.parse(JSON.stringify(doc)) as ProjectDocument,
+      trusted: trusted ?? this.records.get(id)?.trusted ?? true,
     };
     this.records.set(id, record);
     this.saves++;

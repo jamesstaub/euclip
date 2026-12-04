@@ -123,6 +123,8 @@ export default class RecorderService extends Service {
   arm(): void {
     const tap = this.audio.tap;
     if (this.state !== 'idle' || !tap || this.audio.tapError) return;
+    // (a take starts with Play, which a project that is not trusted cannot do)
+    if (this.audio.scriptsHeld) return;
     this.state = 'armed';
     const begin = (event: { time: number }): void => {
       this.#off = null;

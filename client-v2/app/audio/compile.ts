@@ -8,6 +8,11 @@
  * (`cracked-up/remote`); that is the one place to change: `compile` would hand the text to the sandbox
  * and the runner would `dispatch` the commands it sends back.
  *
+ * Nothing is compiled for a project that is not trusted (a project from a file, before the person
+ * presses Trust): `compile` is told, and throws `UntrustedScriptError` before it touches the text (the loop
+ * guard's parser included). The runner asks the project; this is the second lock, so that a new caller of
+ * `compile` has to say.
+ *
  * Loops are guarded first (`guardLoops`): one that runs for more than a second throws instead of
  * freezing the page. See loop-guard.ts for what that does not cover.
  */
@@ -38,8 +43,20 @@ function build(code: string): (...args: unknown[]) => void {
   ) as (...args: unknown[]) => void;
 }
 
-/** Compiles a script. Throws a SyntaxError, having run nothing, if the text is not valid. */
-export function compile(code: string): Program {
+/** `compile` was asked for the text of a project that is not trusted. */
+export class UntrustedScriptError extends Error {
+  constructor() {
+    super('This project has not been trusted: its scripts do not run.');
+    this.name = 'UntrustedScriptError';
+  }
+}
+
+/**
+ * Compiles a script. Throws a SyntaxError, having run nothing, if the text is not valid, and
+ * `UntrustedScriptError`, having looked at nothing, when `trusted` is false.
+ */
+export function compile(code: string, trusted: boolean): Program {
+  if (!trusted) throw new UntrustedScriptError();
   const program = build(code);
   return (api, controls) =>
     program(

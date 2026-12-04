@@ -47,7 +47,11 @@ module('Unit | Script reference', function () {
         `${entry.name} has a signature`,
       );
       // (a script is compiled, not run: a syntax error would throw here)
-      assert.strictEqual(typeof compile(entry.example), 'function', entry.name);
+      assert.strictEqual(
+        typeof compile(entry.example, true),
+        'function',
+        entry.name,
+      );
     }
   });
 
@@ -117,7 +121,7 @@ module('Unit | Script reference', function () {
         CONTROL_NAMES.map((n) => [n, () => anything]),
       );
       assert.strictEqual(
-        compile(entry.example)(anything as never, controls),
+        compile(entry.example, true)(anything as never, controls),
         undefined,
         `${entry.name}: the example runs`,
       );

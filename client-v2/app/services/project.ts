@@ -36,7 +36,10 @@ const UNDO_LIMIT = 200;
 /** What a listener is told: one operation was applied, or the whole document was replaced. */
 export type ProjectChange =
   | { kind: 'operation'; op: Operation; derived: boolean }
-  | { kind: 'replace'; reason: 'load' | 'undo' | 'redo' | 'switch' };
+  | {
+      kind: 'replace';
+      reason: 'load' | 'undo' | 'redo' | 'switch' | 'trust';
+    };
 
 /** What the project bar says about keeping the project: written, being written, or not writable. */
 export type SaveState = 'saved' | 'saving' | 'failed';
@@ -76,11 +79,24 @@ export default class ProjectService extends Service {
   @tracked doc: ProjectDocument = defaultProject();
   /** The id of the open project. (A project nothing has been written for yet has one already.) */
   @tracked currentId: string = newProjectId();
+  /**
+   * Whether the open project's scripts may run. False for a project that came from a file, until the
+   * person trusts it (`trust`). It is the project's record's, kept in browser storage beside the document
+   * and never in it. Everything that would run a script asks the audio service, which asks this.
+   */
+  @tracked trusted = true;
   /** Whether `load` found a saved project: false on a browser's first visit. */
   restored = false;
   @tracked saveState: SaveState = 'saved';
   /** What the last imported file was held to: sounds left out, numbers brought into range (words for the person). */
   importNotes: string[] = [];
+  /** The id of the project the last import made (what `importNotes` is about); the banner shows the notes while it is open. */
+  @tracked importedId: string | undefined;
+  /**
+   * The imported project whose trust bar is to be announced, once, by taking focus when it is drawn (the
+   * bar clears it). Left unset when the import left something out: the project menu stays open for that.
+   */
+  announceTrustFor: string | undefined;
   @tracked private past: HistoryEntry[] = [];
   @tracked private future: ProjectDocument[] = [];
 
@@ -157,9 +173,12 @@ export default class ProjectService extends Service {
     id: string;
     createdAt: number;
     doc: ProjectDocument;
+    trusted: boolean;
   }): void {
     clearTimeout(this.#saveTimer);
     this.#saveTimer = undefined;
+    // (before the document: nothing may see the new document with the old project's trust)
+    this.trusted = record.trusted;
     this.currentId = record.id;
     this.#createdAt = record.createdAt;
     this.#dirty = false;
@@ -194,6 +213,9 @@ export default class ProjectService extends Service {
       untracked?: boolean;
     } = {},
   ): void {
+    // Read-only until trusted: the one thing refused is a change to a script's text. (Everything else
+    // is data, and no script runs for it.)
+    if (!this.trusted && op.type === 'setScript') return;
     const before = this.doc;
     const after = applyOperation(before, op);
     if (after === before) return;
@@ -291,10 +313,17 @@ export default class ProjectService extends Service {
     this.#saveTimer = undefined;
     const doc = this.doc;
     const id = this.currentId;
+    const trusted = this.trusted;
     this.saveState = 'saving';
     // one write after another: a slow earlier write never lands over a later one
     const writing = this.#writing.then(async () => {
-      const info = await this.storage.writeProject(id, doc, this.#createdAt);
+      // (what the open project's trust is now, so a write that creates the record again keeps it)
+      const info = await this.storage.writeProject(
+        id,
+        doc,
+        this.#createdAt,
+        trusted,
+      );
       if (info && id === this.currentId) {
         this.#createdAt = info.createdAt;
         if (!this.#rememberedOpen) {
@@ -358,10 +387,13 @@ export default class ProjectService extends Service {
     const record = await this.storage.readProject(id);
     if (!record) return null;
     const copy = newProjectId();
-    const info = await this.storage.writeProject(copy, {
-      ...record.doc,
-      name: `${record.doc.name} copy`,
-    });
+    // (a copy of a project that is not trusted is not trusted either: copying is no way to trust it)
+    const info = await this.storage.writeProject(
+      copy,
+      { ...record.doc, name: `${record.doc.name} copy` },
+      undefined,
+      record.trusted,
+    );
     return info ? copy : null;
   }
 
@@ -396,25 +428,49 @@ export default class ProjectService extends Service {
    * Reads a `.euclip` file's bytes (a zip, or the older JSON text) into a NEW project (never over one) and opens it; its embedded sounds
    * join the shelf unless the shelf has them. Throws an ImportError for a file that cannot be used.
    *
-   * It is somebody's script, stored and opened like any project: this adds nothing that runs it any
-   * differently.
-   * TODO(sandbox): an imported project is "opened from someone else". When the sandbox for shared
-   * projects exists (docs/plans/euclip-sandbox-only-in-collaboration), this is where its scripts would
-   * be opened in the sandbox instead of directly: mark the new record as foreign here.
+   * The new project is stored NOT trusted, whatever the file says (nothing in a file is read as trust):
+   * it opens with its scripts not run until the person presses Trust (`trust`). This is "sandbox stage 0";
+   * the sandboxed runner for shared projects (docs/plans/euclip-v2-relaunch.md, Phase 2) is later work.
    */
   async importFile(file: Uint8Array | string): Promise<string> {
     const { doc, sounds, notes } = parseEuclipFile(file);
     this.importNotes = notes;
     const keys = await shelveEmbedded(sounds, this.files);
     await this.#settle();
-    return this.#addAndOpen(withShelfKeys(doc, keys));
+    return this.#addAndOpen(withShelfKeys(doc, keys), false, true);
   }
 
-  async #addAndOpen(doc: ProjectDocument): Promise<string> {
+  /**
+   * The person trusts the open project: its scripts run from now on (the audio service hears a replace and
+   * runs them all). Not a step to undo, and not part of the document. It is written to the project's
+   * record at once, so it survives a reload; when storage cannot be written, the project is trusted for
+   * this visit (it says "not saved" already, and the next visit would not have it at all).
+   */
+  async trust(): Promise<void> {
+    if (this.trusted) return;
+    this.trusted = true;
+    this.#tell({ kind: 'replace', reason: 'trust' });
+    await this.flush();
+  }
+
+  async #addAndOpen(
+    doc: ProjectDocument,
+    trusted = true,
+    imported = false,
+  ): Promise<string> {
     const id = newProjectId();
-    const info = await this.storage.writeProject(id, doc);
+    if (imported) {
+      this.importedId = id;
+      this.announceTrustFor = this.importNotes.length === 0 ? id : undefined;
+    }
+    const info = await this.storage.writeProject(id, doc, undefined, trusted);
     // (if it could not be written it is still opened, from memory, and says so as "not saved")
-    await this.#enter({ id, createdAt: info?.createdAt ?? Date.now(), doc });
+    await this.#enter({
+      id,
+      createdAt: info?.createdAt ?? Date.now(),
+      doc,
+      trusted,
+    });
     if (!info) this.saveState = 'failed';
     return id;
   }
@@ -423,6 +479,7 @@ export default class ProjectService extends Service {
     id: string;
     createdAt: number;
     doc: ProjectDocument;
+    trusted: boolean;
   }): Promise<boolean> {
     this.#become(record);
     this.#rememberedOpen = true;

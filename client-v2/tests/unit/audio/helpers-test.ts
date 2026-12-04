@@ -20,13 +20,16 @@ module('Unit | Audio | the library’s helpers in a script', function () {
     api['probe'] = (key: string, value: unknown) => {
       seen[key] = value;
     };
-    compile(`
+    compile(
+      `
       __.probe('speed', semitonesToSpeed(12));
       __.probe('semitones', speedToSemitones(2));
       __.probe('pitch', noteToPitch('A4'));
       __.probe('between', speedBetween('C4', 'C5'));
       __.probe('dorian', scales('dorian'));
-    `)(api, {});
+    `,
+      true,
+    )(api, {});
     assert.strictEqual(seen['speed'], 2);
     assert.strictEqual(seen['semitones'], 12);
     assert.strictEqual(typeof seen['pitch'], 'number');

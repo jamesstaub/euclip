@@ -312,6 +312,11 @@ export type SourceView =
 export interface RunnerHost {
   /** The current document. */
   getDoc(): ProjectDocument;
+  /**
+   * Whether the project's scripts may run. False for a project that came from a file and has not been
+   * trusted: the runner then never compiles or runs any of its text (see `ProjectRunner#run`).
+   */
+  trusted(): boolean;
   /** Applies an operation that came from a script (`control.set(…)`): stored, but not a step to undo. */
   dispatch(op: Operation): void;
   /** Something the UI shows has changed: controls, values, errors. */

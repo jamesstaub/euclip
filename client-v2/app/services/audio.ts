@@ -129,8 +129,22 @@ export default class AudioService extends Service {
    * reading them here is what makes a template that asks redraw. (Stop and a running transport are not asked.)
    */
   get canStart(): boolean {
+    return !this.scriptsHeld && !this.soundsLoading;
+  }
+
+  /** Sounds the project needs are on their way (what `canStart` waits for, besides trust). Exact when asked. */
+  get soundsLoading(): boolean {
     void this.soundsPending;
-    return (this.runner?.soundsProgress().pending ?? 0) === 0;
+    return (this.runner?.soundsProgress().pending ?? 0) > 0;
+  }
+
+  /**
+   * The open project came from a file and has not been trusted: none of its scripts has run or will
+   * (`ProjectRunner#run`, `#runSoon`), so nothing it would build exists, and nothing starts (`canStart`).
+   * The project service holds the fact; this is the one place the rest of the app asks.
+   */
+  get scriptsHeld(): boolean {
+    return !this.project.trusted;
   }
 
   /**
@@ -208,6 +222,7 @@ export default class AudioService extends Service {
     this.engine = engine;
     const runner = new ProjectRunner(engine, {
       getDoc: () => this.project.doc,
+      trusted: () => this.project.trusted,
       dispatch: (op) => this.project.apply(op, { derived: true }),
       changed: () => this.#changed(),
       soundsPending: () => this.#soundsChanged(),
@@ -297,7 +312,8 @@ export default class AudioService extends Service {
 
   /**
    * Starts playing. Call from a user gesture: this is where the audio context is allowed to start.
-   * Nothing starts while sounds are pending (`canStart`): this is the one gate every way of starting
+   * Nothing starts while sounds are pending, or while the project's scripts are held back because it has
+   * not been trusted (`canStart`): this is the one gate every way of starting
    * goes through (the buttons, the keys, MIDI, the clock, the song). Stop is never held back, and a
    * sound that arrives while playing does not stop it.
    */
@@ -1178,6 +1194,7 @@ export default class AudioService extends Service {
 
   /** Runs a script now instead of after the pause. For tests, and for anything that cannot wait. */
   async runNow(scopeId: string): Promise<void> {
+    if (this.scriptsHeld) return;
     const pending = this.#pending.get(scopeId);
     if (pending) {
       clearTimeout(pending.timer);
@@ -1211,6 +1228,8 @@ export default class AudioService extends Service {
   }
 
   #runSoon(scopeId: string): void {
+    // (an edit to a script of a project that is not trusted: refused by the project already, and no run waits)
+    if (this.scriptsHeld) return;
     const pending = this.#pending.get(scopeId);
     if (pending) {
       clearTimeout(pending.timer);

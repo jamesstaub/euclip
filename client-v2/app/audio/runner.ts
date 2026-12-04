@@ -117,6 +117,9 @@ import {
   busOf,
 } from 'client-v2/audio/runner/access';
 
+/** What a scope runs to be emptied while its project's scripts are held back: no script at all. */
+const NO_SCRIPT = '';
+
 /** Seconds to fade the output over before everything is silenced: short, but enough to avoid a click. */
 const SILENCE_FADE = 0.03;
 
@@ -210,16 +213,34 @@ export class ProjectRunner {
    */
   async run(scopeId: string, force = false, edited = false): Promise<void> {
     const doc = this.#host.getDoc();
-    const code = scriptOf(doc, scopeId);
-    if (code === null) return;
+    const trusted = this.#host.trusted();
+    let code: string;
+    if (trusted) {
+      const text = scriptOf(doc, scopeId);
+      if (text === null) return;
+      code = text;
+    } else {
+      // A project whose scripts are not to run (from a file, not yet trusted): none of its text is read,
+      // compiled or parsed. All that can be here is what an earlier project (or this one, before it was
+      // held back) built in the scope; it is taken down by running nothing in its place, so that what is
+      // shown and heard is never another project's. Where nothing was built, nothing happens.
+      const built = this.#scopes.get(scopeId);
+      if (!built?.built) {
+        if (built) built.lastTried = null;
+        return;
+      }
+      code = NO_SCRIPT;
+    }
     const runtime = this.#runtime(scopeId);
-    if (code === runtime.lastTried && !force) return;
-    runtime.lastTried = code;
+    if (trusted && code === runtime.lastTried && !force) return;
+    // (null when held back: the text of a project that is trusted later is then always new to the scope)
+    runtime.lastTried = trusted ? code : null;
 
     // Compile first. A syntax error touches nothing.
     let program: Program;
     try {
-      program = compile(code);
+      // (the one text that is ours, not the project's, is run without the project's trust: see above)
+      program = compile(code, trusted || code === NO_SCRIPT);
     } catch (error) {
       runtime.error = describeError(error);
       this.#host.changed();

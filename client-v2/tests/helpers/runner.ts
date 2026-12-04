@@ -115,6 +115,7 @@ export async function startProject(
       harness.changes++;
     },
     playheadMoved: () => undefined,
+    trusted: () => true,
     readFile: (id) => Promise.resolve(harness.files.get(id)?.slice(0) ?? null),
     ...more,
   };
