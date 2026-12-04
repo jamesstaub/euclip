@@ -9,6 +9,7 @@ import { modifier } from 'ember-modifier';
 import Icon from 'client-v2/components/icon';
 import {
   REFERENCE_BASICS,
+  REFERENCE_NODES,
   REFERENCE_FUNCTIONS,
   REFERENCE_OPTIONS,
   REFERENCE_TUNING,
@@ -136,6 +137,7 @@ export default class ScriptReference extends Component {
 
   text = REFERENCE_TEXT;
   basics = REFERENCE_BASICS;
+  nodes = REFERENCE_NODES;
   options = REFERENCE_OPTIONS;
   sections = REFERENCE_SECTION_IDS.map((id) => ({
     id,
@@ -405,6 +407,14 @@ export default class ScriptReference extends Component {
               >{{this.text.docsLink}}</a>
             </p>
           </div>
+          {{#each this.nodes key="name" as |entry|}}
+            <Entry
+              @entry={{entry}}
+              @buttonText={{this.copyText}}
+              @buttonLabel={{this.copyLabel}}
+              @onCopy={{this.copy}}
+            />
+          {{/each}}
         </section>
       </div>
     </aside>

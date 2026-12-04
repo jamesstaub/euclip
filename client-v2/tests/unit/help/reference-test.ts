@@ -1,6 +1,12 @@
 import { module, test } from 'qunit';
 import { CONTROL_NAMES } from 'client-v2/controls/script-api';
 import { REFERENCE_TEXT } from 'client-v2/help/reference-text';
+import { POLL_MIN_INTERVAL_MS } from 'client-v2/audio/engine-nodes';
+import { emptyValues, type ProjectDocument } from 'client-v2/project/schema';
+import {
+  arrayDefaultProject,
+  startProject,
+} from 'client-v2/tests/helpers/runner';
 import { compile } from 'client-v2/audio/compile';
 import { helpers } from 'cracked-up/util';
 import { PRESET_TEXTS } from 'client-v2/help/presets-text';
@@ -10,6 +16,7 @@ import { WELCOME_TEXT } from 'client-v2/help/welcome-text';
 import {
   REFERENCE_BASICS,
   REFERENCE_FUNCTIONS,
+  REFERENCE_NODES,
   REFERENCE_OPTIONS,
   REFERENCE_SECTION_IDS,
   REFERENCE_TUNING,
@@ -35,6 +42,7 @@ module('Unit | Script reference', function () {
     for (const entry of [
       ...REFERENCE_FUNCTIONS,
       ...REFERENCE_TUNING,
+      ...REFERENCE_NODES,
       REFERENCE_BASICS,
     ]) {
       const lines = entry.example.split('\n').length;
@@ -60,6 +68,7 @@ module('Unit | Script reference', function () {
     for (const entry of [
       ...REFERENCE_FUNCTIONS,
       ...REFERENCE_TUNING,
+      ...REFERENCE_NODES,
       REFERENCE_BASICS,
     ]) {
       assert.true(
@@ -84,6 +93,7 @@ module('Unit | Script reference', function () {
           : [
               ...REFERENCE_FUNCTIONS,
               ...REFERENCE_TUNING,
+              ...REFERENCE_NODES,
               REFERENCE_BASICS,
             ].filter((entry) => entry.section === id).length;
       assert.true(count > 0, `${id} has content`);
@@ -134,6 +144,7 @@ module('Unit | Script reference', function () {
     const texts: string[] = [
       ...REFERENCE_FUNCTIONS,
       ...REFERENCE_TUNING,
+      ...REFERENCE_NODES,
       REFERENCE_BASICS,
     ].flatMap((e) => [e.summary, e.example, e.signature]);
     texts.push(WELCOME_TEXT.about);
@@ -145,6 +156,35 @@ module('Unit | Script reference', function () {
         /bus\([^)]*\)\.chain\(|\.to\(null\)/.test(text),
         text.slice(0, 40),
       );
+    }
+  });
+
+  test('the poll and fades examples run in a project, and say the 30 ms floor', async function (assert) {
+    assert.deepEqual(
+      REFERENCE_NODES.map((entry) => entry.name),
+      ['poll', 'fades'],
+    );
+    const poll = REFERENCE_NODES[0]!;
+    assert.true(poll.summary.includes(`${POLL_MIN_INTERVAL_MS} ms`));
+    for (const entry of REFERENCE_NODES) {
+      const doc: ProjectDocument = {
+        ...arrayDefaultProject(),
+        tracks: [
+          {
+            id: 't-1',
+            name: 'one',
+            script: entry.example,
+            level: 1,
+            pan: 0,
+            values: emptyValues(),
+          },
+        ],
+      };
+      const h = await startProject(doc, 1);
+      assert.strictEqual(h.runner.error('t-1'), null, entry.name);
+      assert.deepEqual(h.runner.warnings('t-1'), [], entry.name);
+      await h.render();
+      assert.strictEqual(h.runner.error('t-1'), null, `${entry.name} renders`);
     }
   });
 });

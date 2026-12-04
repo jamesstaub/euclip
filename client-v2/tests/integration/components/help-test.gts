@@ -8,6 +8,7 @@ import { VIEW_STORAGE_KEY } from 'client-v2/services/view';
 import { TOUR_STEPS } from 'client-v2/help/tour';
 import {
   REFERENCE_FUNCTIONS,
+  REFERENCE_NODES,
   REFERENCE_TUNING,
 } from 'client-v2/help/reference-data';
 
@@ -211,9 +212,12 @@ module('Integration | Script reference', function (hooks) {
         'Escape and then Tab',
         'the way out of the code editor is written down',
       );
-    assert
-      .dom('[data-test-reference-entry]')
-      .exists({ count: REFERENCE_FUNCTIONS.length + REFERENCE_TUNING.length });
+    assert.dom('[data-test-reference-entry]').exists({
+      count:
+        REFERENCE_FUNCTIONS.length +
+        REFERENCE_TUNING.length +
+        REFERENCE_NODES.length,
+    });
     assert.dom('[data-test-reference-section]').exists({ count: 6 });
     assert
       .dom('[data-test-reference-section="tuning"] [data-test-reference-entry]')

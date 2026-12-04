@@ -312,3 +312,52 @@ __.transport.sequence('steps', { steps: 16, step: '1/16' }, (ev) => {
   if (ev.value) __('#sampler').trigger();
 });`,
 };
+
+/**
+ * Nodes' own calls that are worth a line here, in the "Sound basics" section after the chain: not
+ * functions of Euclip's (the first test does not look for them), so each example is only compiled, and
+ * `tests/unit/help/reference-test.ts` runs them in a project.
+ */
+export const REFERENCE_NODES: readonly ReferenceEntry[] = [
+  {
+    name: 'poll',
+    section: 'basics',
+    signature:
+      "__().lfo({ … }).poll({ id, interval, mode })  __('#id').first().on('value', fn)",
+    summary:
+      "Reads the signal passing through it at a fixed rate and gives the readings to your code: .on('value', (value, time) => …) for each, or .value for the latest. Put it at the end of an LFO's chain (it makes no sound) to make a control, a pattern or a step follow it. interval is in milliseconds or a note length, and Euclip holds it at 30 ms or more: a shorter number, or a note length that comes to less at the tempo, is held at 30. mode: 'last' (the sample at that moment), 'peak' or 'rms'. A .set() on a control or a step grid made by code running on its own (a poll listener, a step callback, a timer) moves the sound and the screen at once, but is written into the project only about every half second (and when you save, export or take a snapshot), is not a step to undo, and does not make a snapshot show as changed; moving the control by hand does. To move an audio parameter, modulate it directly (chain an lfo into it, or .modulate()) rather than polling and setting: a poll is for code and the screen.",
+    options: [
+      {
+        name: 'interval',
+        type: 'number | string',
+        description:
+          'Milliseconds between readings (50 by default, 30 at the least), or a note length such as "1/16".',
+      },
+      {
+        name: 'mode',
+        type: 'string',
+        description:
+          '"last" (default), "peak" (the largest size since the last reading) or "rms" (its loudness).',
+      },
+      {
+        name: 'active',
+        type: 'boolean',
+        description: 'false stops the readings; the signal still passes.',
+      },
+    ],
+    example: `__().lfo({ frequency: 0.2 }).poll({ id: 'watch', interval: 50 });
+const seen = slider('seen', { min: -1, max: 1 });
+__('#watch').first().on('value', (value) => seen.set(value));`,
+  },
+  {
+    name: 'fades',
+    section: 'basics',
+    signature:
+      'sampler({ fadeIn, fadeOut, fadeShape })  trigger({ fadeIn, fadeOut, fadeShape })',
+    summary:
+      "Every sampler voice fades in over fadeIn (2 ms) and out over fadeOut (5 ms), so a cut or the edge of a region does not click; 0 for both gives hard edges. fadeShape is 'linear' or 'hann' (a raised cosine, smoother: the usual window for grains). Set them on the sampler, or on one trigger, which wins. Short overlapping voices make grains: choke: false, and enough voices.",
+    options: [],
+    example: `__().sampler({ id: 'grain', buffer: 'loop', choke: false, voices: 16 }).to('channel');
+__('#grain').trigger({ start: 0.5, duration: 0.1, fadeIn: 0.05, fadeOut: 0.05, fadeShape: 'hann' });`,
+  },
+];
